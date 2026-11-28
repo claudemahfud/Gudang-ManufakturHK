@@ -58,7 +58,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
   const user = session?.user as any;
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 flex items-center pl-3 pr-4 md:px-6 gap-2 sm:gap-3 sticky top-0 z-30 select-none">
+    <header className="h-16 bg-white border-b border-gray-200 flex items-center px-2.5 sm:px-6 gap-1.5 sm:gap-3 sticky top-0 z-30 select-none max-w-full">
       {/* Tombol garis 3: buka/tutup sidebar (desktop & mobile) */}
       <button
         type="button"
@@ -100,8 +100,8 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 text-xs font-semibold shadow-sm transition"
             title="Klik untuk berpindah Cabang / Lokasi Operasional"
           >
-            <Building2 className="w-3.5 h-3.5 text-gray-500" />
-            <span className="truncate max-w-[140px] sm:max-w-none">{cabang}</span>
+            <Building2 className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+            <span className="truncate max-w-[85px] sm:max-w-none">{cabang}</span>
             <ChevronDown className="w-3 h-3 text-gray-400" />
           </button>
         ) : (
@@ -109,8 +109,8 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gray-200 bg-gray-50/80 text-gray-700 text-xs font-semibold shadow-sm"
             title={isCabangLocked ? `Akses Cabang Terkunci: ${cabang}` : `Lokasi Operasional: ${cabang}`}
           >
-            <Building2 className="w-3.5 h-3.5 text-gray-500" />
-            <span className="truncate max-w-[140px] sm:max-w-none">{cabang}</span>
+            <Building2 className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+            <span className="truncate max-w-[85px] sm:max-w-none">{cabang}</span>
             {isCabangLocked && (
               <span className="text-[9px] bg-amber-100 text-amber-800 font-semibold px-1.5 py-0.2 rounded">
                 Terkunci
@@ -200,9 +200,9 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
           <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-slate-500" />
         </button>
 
-        {/* Dropdown User: Setting Akun & Ganti Mode (Permintaan Khusus User) */}
+        {/* Dropdown User: Setting Akun, Setting Perusahaan & Ganti Mode */}
         {showUserMenu && (
-          <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-72 bg-white rounded-2xl shadow-xl border border-gray-200 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
             {/* 1. Header Profile (Triple Line: Nama, Role, Mode) */}
             <div className="px-4 py-3 border-b border-gray-100 space-y-0.5">
               <div className="text-xs font-extrabold text-slate-950 leading-tight">{user?.name}</div>
@@ -231,6 +231,25 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                   </div>
                   <div className="text-[10px] text-slate-500 leading-normal mt-0.5">
                     Edit identitas & ganti kata sandi
+                  </div>
+                </div>
+              </Link>
+
+              {/* 2b. Menu Item: Setting Perusahaan (Per Mode Aktif) */}
+              <Link
+                href={ROUTES.PENGATURAN_PERUSAHAAN}
+                onClick={() => setShowUserMenu(false)}
+                className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-emerald-50/70 transition group text-left"
+              >
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 group-hover:bg-emerald-600 text-emerald-700 group-hover:text-white flex items-center justify-center shrink-0 transition mt-0.5">
+                  <Building2 className="w-3.5 h-3.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold text-slate-900 group-hover:text-emerald-900 leading-tight">
+                    Setting Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})
+                  </div>
+                  <div className="text-[10px] text-slate-500 leading-normal mt-0.5">
+                    Atur KOP surat, logo &amp; PIN mode ini
                   </div>
                 </div>
               </Link>

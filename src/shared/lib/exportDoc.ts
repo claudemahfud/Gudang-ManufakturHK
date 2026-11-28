@@ -8,6 +8,24 @@
 
 import { exportToCsv, ExportColumn } from './export';
 import { canvasToBlob, saveFile } from './simpan-berkas';
+import { getIdentitasPerusahaan } from './identitas-perusahaan';
+
+async function dataUrlKePng(dataUrl: string): Promise<string | null> {
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || 128;
+    c.height = img.naturalHeight || 128;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
 
 export { exportToCsv, type ExportColumn };
 
@@ -32,6 +50,8 @@ export interface RekapPdfOptions {
  */
 export async function exportRekapToPdfA4Landscape(options: RekapPdfOptions) {
   try {
+    const identitas = await getIdentitasPerusahaan(options.divisi);
+    const logoPng = identitas.logo ? await dataUrlKePng(identitas.logo) : null;
     const jspdfMod = await import('jspdf');
     const autoTableMod = await import('jspdf-autotable');
 
@@ -53,13 +73,17 @@ export async function exportRekapToPdfA4Landscape(options: RekapPdfOptions) {
     // ============================================================
     // 1. KOP SURAT RESMI DENGAN INSTRUMEN LENGKAP
     // ============================================================
-    // A. Logo Emblem Badge (Kiri)
-    doc.setFillColor(5, 150, 105); // Emerald-600
-    doc.roundedRect(margin, 8, 15, 15, 2.5, 2.5, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.text('HK', margin + 7.5, 17, { align: 'center' });
+    // A. Logo Perusahaan (Kiri) atau Emblem HK default
+    if (logoPng) {
+      doc.addImage(logoPng, 'PNG', margin, 8, 15, 15);
+    } else {
+      doc.setFillColor(5, 150, 105); // Emerald-600
+      doc.roundedRect(margin, 8, 15, 15, 2.5, 2.5, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.text('HK', margin + 7.5, 17, { align: 'center' });
+    }
 
     // B. Header Teks Utama Kop Surat
     const textStartX = margin + 18;
@@ -68,32 +92,24 @@ export async function exportRekapToPdfA4Landscape(options: RekapPdfOptions) {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
     doc.setTextColor(15, 23, 42); // Slate-900
-    doc.text('GUDANG MANUFAKTUR & F&B HUB INDONESIA', textStartX, 12);
+    doc.text(identitas.namaPerusahaan.toUpperCase(), textStartX, 12);
 
     // Badan Hukum Resmi
     doc.setFontSize(9);
     doc.setTextColor(5, 150, 105); // Emerald-600
-    doc.text(
-      'PT. HIKIMORI KARYA MANUFAKTUR • SISTEM PERGUDANGAN & DISTRIBUSI TERPADU',
-      textStartX,
-      16.5
-    );
+    doc.text(identitas.badanHukum, textStartX, 16.5);
 
     // Deskripsi Bidang Usaha & Izin
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105); // Slate-600
-    doc.text(
-      'Pusat Pergudangan Bahan Baku, Pabrikasi Manufaktur, Distribusi B2B & Supply Chain Food & Beverages',
-      textStartX,
-      20.5
-    );
+    doc.text(identitas.tagline, textStartX, 20.5);
 
     // Alamat, Kontak Resmi & Legalitas
     doc.setFontSize(6.8);
     doc.setTextColor(100, 116, 139); // Slate-500
     doc.text(
-      'Kawasan Industri Terpadu Blok HK No. 88, Jawa Timur | Telp: (031) 8899-7700 | Email: operasional@gudangmanufaktur.id | Web: gudang-manufaktur.vercel.app',
+      `${identitas.alamat} | Telp: ${identitas.telepon} | Email: ${identitas.email} | Web: ${identitas.website}`,
       textStartX,
       24
     );
@@ -104,9 +120,9 @@ export async function exportRekapToPdfA4Landscape(options: RekapPdfOptions) {
     doc.setTextColor(51, 65, 85);
     doc.text('LEGALITAS RESMI PERUSAHAAN', margin + contentWidth, 12, { align: 'right' });
     doc.setFont('helvetica', 'normal');
-    doc.text('NIB: 9120008892183', margin + contentWidth, 16, { align: 'right' });
-    doc.text('NPWP: 01.889.776.4-604.000', margin + contentWidth, 19.5, { align: 'right' });
-    doc.text('Izin Kemenkumham: AHU-0028911', margin + contentWidth, 23, { align: 'right' });
+    doc.text(`NIB: ${identitas.nib}`, margin + contentWidth, 16, { align: 'right' });
+    doc.text(`NPWP: ${identitas.npwp}`, margin + contentWidth, 19.5, { align: 'right' });
+    doc.text(`Izin Kemenkumham: ${identitas.izinKemenkumham}`, margin + contentWidth, 23, { align: 'right' });
 
     // C. Garis Pembatas Kop Resmi (Double Rule Line Tebal-Tipis)
     const lineY = 26.5;

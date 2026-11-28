@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, Image as ImageIcon, Printer, X, FileText, CheckCircle2 } from 'lucide-react';
 import { formatTanggal, formatRupiah } from '@/shared/lib/utils';
 import { exportToPdfA5, exportToPngA5 } from '@/shared/lib/exportDoc';
+import {
+  DEFAULT_IDENTITAS,
+  getIdentitasPerusahaan,
+  normalizeDivisiPerusahaan,
+  type IdentitasPerusahaan,
+} from '@/shared/lib/identitas-perusahaan';
 
 export type DocumentType = 'po_loading' | 'faktur_penjualan' | 'faktur_mutasi' | 'formulir_return';
 
@@ -54,6 +60,14 @@ interface DocumentModalViewerProps {
 export default function DocumentModalViewer({ data, isOpen, onClose }: DocumentModalViewerProps) {
   const [exporting, setExporting] = useState<'pdf' | 'png' | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
+  const [identitas, setIdentitas] = useState<IdentitasPerusahaan>(
+    DEFAULT_IDENTITAS[normalizeDivisiPerusahaan(data?.divisi)]
+  );
+
+  useEffect(() => {
+    if (!isOpen || !data) return;
+    getIdentitasPerusahaan(data.divisi).then(setIdentitas);
+  }, [isOpen, data]);
 
   if (!isOpen || !data) return null;
 
@@ -214,24 +228,39 @@ export default function DocumentModalViewer({ data, isOpen, onClose }: DocumentM
             style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}
           >
             <div>
-              {/* 1. Header Perusahaan & Kop Surat */}
-              <div className="flex items-start justify-between border-b-2 border-gray-900 pb-3">
-                <div className="space-y-0.5">
-                  <h1 className="text-base sm:text-lg font-black tracking-tight text-gray-900 uppercase">
-                    GUDANG MANUFAKTUR &amp; F&amp;B HUB
-                  </h1>
-                  <p className="text-[10px] text-gray-600 font-medium">
-                    Sistem Manajemen Logistik, Inventaris &amp; Distribusi Terpadu
-                  </p>
-                  <p className="text-[9px] text-gray-500">
-                    Kawasan Pergudangan Sentral No. 88 &bull; Telp/WA: (021) 8899-7700 &bull; Cabang: {data.cabang || 'Pusat'}
-                  </p>
+              {/* 1. Header Perusahaan & Kop Surat Resmi (Terhubung ke Setting Perusahaan per Mode) */}
+              <div className="flex items-start justify-between gap-3 border-b-2 border-gray-900 pb-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {identitas.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={identitas.logo}
+                      alt={identitas.namaPerusahaan}
+                      className="w-11 h-11 rounded-lg object-contain border border-gray-200 bg-white shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-emerald-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                      HK
+                    </div>
+                  )}
+                  <div className="space-y-0.5 min-w-0">
+                    <h1 className="text-sm sm:text-base font-black tracking-tight text-gray-900 uppercase leading-tight">
+                      {identitas.namaPerusahaan}
+                    </h1>
+                    <p className="text-[9.5px] text-emerald-700 font-bold leading-tight">
+                      {identitas.badanHukum}
+                    </p>
+                    <p className="text-[8.5px] text-gray-500 leading-snug">
+                      {identitas.alamat} &bull; Telp: {identitas.telepon} &bull; Cabang: {data.cabang || 'Pusat'}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="inline-block px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-gray-900 text-white">
-                    {data.divisi || 'MANUFAKTUR'}
+                    {identitas.divisi}
                   </span>
-                  <div className="text-[9px] text-gray-400 mt-1 font-mono">FORM-A5-STD</div>
+                  <div className="text-[8px] text-gray-500 mt-1 font-mono">NIB: {identitas.nib}</div>
+                  <div className="text-[8px] text-gray-500 font-mono">NPWP: {identitas.npwp}</div>
                 </div>
               </div>
 

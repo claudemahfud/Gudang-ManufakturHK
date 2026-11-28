@@ -529,6 +529,26 @@ export const pengaturanPerusahaan = pgTable('pengaturan_perusahaan', {
 });
 
 // ============================================================
+// IDENTITAS & KOP PERUSAHAAN PER DIVISI (MANUFAKTUR vs FNB terpisah)
+// ============================================================
+export const identitasPerusahaan = pgTable('identitas_perusahaan', {
+  divisi: varchar('divisi', { length: 30 }).primaryKey(), // 'MANUFAKTUR' | 'FNB'
+  namaPerusahaan: varchar('nama_perusahaan', { length: 150 }).notNull(),
+  badanHukum: varchar('badan_hukum', { length: 200 }).notNull(),
+  tagline: varchar('tagline', { length: 250 }).notNull(),
+  alamat: text('alamat').notNull(),
+  telepon: varchar('telepon', { length: 60 }).notNull(),
+  email: varchar('email', { length: 120 }).notNull(),
+  website: varchar('website', { length: 120 }).notNull(),
+  nib: varchar('nib', { length: 60 }).notNull(),
+  npwp: varchar('npwp', { length: 60 }).notNull(),
+  izinKemenkumham: varchar('izin_kemenkumham', { length: 100 }).notNull(),
+  logo: text('logo'),
+  updatedBy: varchar('updated_by', { length: 50 }),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+// ============================================================
 // STOK PER CABANG — sumber stok tiap cabang.
 // inventory.stok = jumlah stok semua cabang (dijaga oleh src/shared/lib/stock.ts).
 // ============================================================

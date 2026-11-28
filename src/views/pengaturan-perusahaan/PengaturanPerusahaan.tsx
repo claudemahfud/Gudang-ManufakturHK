@@ -9,8 +9,33 @@
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { ShieldAlert, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, AlertCircle, Lock, Building2, Upload, Trash2, Factory, Coffee } from 'lucide-react';
 import { punyaRole, roleUtamaDi } from '@/shared/lib/auth/roles';
+import { useDivision } from '@/shared/context/DivisionContext';
+import {
+  DEFAULT_IDENTITAS,
+  invalidateIdentitasCache,
+  type IdentitasPerusahaan,
+} from '@/shared/lib/identitas-perusahaan';
+
+async function kecilkanLogo(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const sisi = 256;
+    const skala = Math.min(1, sisi / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * skala));
+    c.height = Math.max(1, Math.round(img.naturalHeight * skala));
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/png');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 interface PengaturanPin {
   wajibPin: boolean;
@@ -24,10 +49,14 @@ interface PengaturanPin {
 
 export default function PengaturanPerusahaanView() {
   const { data: session } = useSession();
+  const { division, isManufaktur } = useDivision();
   const bolehUbah = punyaRole(session?.user as { role?: string; roles?: string[] } | undefined, ['Direktur Utama']);
   const superuser = roleUtamaDi(session?.user as { role?: string } | undefined, ['Administrator']);
 
   const [data, setData] = useState<PengaturanPin | null>(null);
+  const [identitas, setIdentitas] = useState<IdentitasPerusahaan>(DEFAULT_IDENTITAS[division]);
+  const [savingIdentitas, setSavingIdentitas] = useState(false);
+  const [msgIdentitas, setMsgIdentitas] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [pinBaru, setPinBaru] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -38,6 +67,38 @@ export default function PengaturanPerusahaanView() {
       .then((j) => (j.success ? setData(j.data) : setMessage({ type: 'error', text: j.message })))
       .catch(() => setMessage({ type: 'error', text: 'Gagal memuat pengaturan' }));
   }, []);
+
+  useEffect(() => {
+    setIdentitas(DEFAULT_IDENTITAS[division]);
+    fetch(`/api/pengaturan/identitas?divisi=${division}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.success && j?.data) setIdentitas(j.data);
+      })
+      .catch(() => {});
+  }, [division]);
+
+  const simpanIdentitas = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingIdentitas(true);
+    setMsgIdentitas(null);
+    try {
+      const res = await fetch('/api/pengaturan/identitas', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...identitas, divisi: division }),
+      });
+      const j = await res.json();
+      if (!j.success) throw new Error(j.message || 'Gagal menyimpan identitas perusahaan');
+      setIdentitas(j.data);
+      invalidateIdentitasCache(division);
+      setMsgIdentitas({ type: 'success', text: j.message || 'Identitas & KOP perusahaan disimpan' });
+    } catch (err) {
+      setMsgIdentitas({ type: 'error', text: err instanceof Error ? err.message : 'Gagal menyimpan' });
+    } finally {
+      setSavingIdentitas(false);
+    }
+  };
 
   const simpan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,22 +127,228 @@ export default function PengaturanPerusahaanView() {
     setData((d) => (d ? { ...d, [key]: value } : d));
 
   return (
-    <div className="max-w-2xl mx-auto p-4 sm:p-6 space-y-5">
-      <header className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center">
-          <ShieldAlert className="w-5 h-5" />
+    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <Building2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-extrabold text-gray-900">Pengaturan Perusahaan</h1>
+            <p className="text-xs text-gray-600">Identitas, Logo, KOP Dokumen &amp; PIN Supervisor</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-lg font-extrabold text-gray-900">Pengaturan Perusahaan</h1>
-          <p className="text-xs text-gray-600">PIN supervisor untuk aksi kasir & transaksi yang sensitif</p>
-        </div>
+        <span
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${
+            isManufaktur
+              ? 'bg-blue-50 border-blue-200 text-blue-900'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          {isManufaktur ? <Factory className="w-3.5 h-3.5 text-blue-600" /> : <Coffee className="w-3.5 h-3.5 text-emerald-600" />}
+          Mode Aktif: {isManufaktur ? 'Manufaktur' : 'Food & Beverages (F&B)'}
+        </span>
       </header>
+
+      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+        Pengaturan Identitas, Logo, dan KOP Surat di bawah ini <strong>khusus untuk mode {isManufaktur ? 'Manufaktur' : 'F&B'}</strong> dan otomatis diterapkan ke seluruh dokumen KOP (PDF A4 &amp; Formulir A5). Untuk mengatur perusahaan mode {isManufaktur ? 'F&B' : 'Manufaktur'}, silakan login ke mode tersebut.
+      </div>
 
       {!bolehUbah && (
         <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-700 flex items-center gap-2">
           <Lock className="w-4 h-4" /> Hanya Direktur Utama yang dapat mengubah pengaturan ini.
         </div>
       )}
+
+      {/* 1. IDENTITAS, LOGO & KOP SURAT PERUSAHAAN */}
+      <form onSubmit={simpanIdentitas} className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-gray-900">
+              Profil, Logo &amp; KOP Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})
+            </h2>
+            <p className="text-[11px] text-gray-500">Otomatis terhubung ke semua KOP Surat PDF &amp; Formulir A5</p>
+          </div>
+        </div>
+
+        {msgIdentitas && (
+          <div
+            role="status"
+            className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 border ${
+              msgIdentitas.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {msgIdentitas.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {msgIdentitas.text}
+          </div>
+        )}
+
+        <fieldset disabled={!bolehUbah || savingIdentitas} className="space-y-4">
+          {/* Upload Logo Perusahaan */}
+          <div className="flex flex-wrap items-center gap-4 p-3.5 rounded-xl bg-gray-50 border border-gray-200">
+            {identitas.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={identitas.logo}
+                alt="Logo Perusahaan"
+                className="w-16 h-16 rounded-xl object-contain bg-white border border-gray-200 p-1 shrink-0"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-xl bg-emerald-600 text-white font-black text-lg flex items-center justify-center shrink-0">
+                HK
+              </div>
+            )}
+            <div className="flex-1 min-w-[200px] space-y-1.5">
+              <div className="text-xs font-bold text-gray-800">Logo Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})</div>
+              <p className="text-[11px] text-gray-500">Format JPG, PNG, atau WebP. Otomatis disimpan sebagai WebP untuk semua KOP dokumen.</p>
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{identitas.logo ? 'Ganti Logo' : 'Upload Logo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const dataUrl = await kecilkanLogo(file);
+                        setIdentitas((p) => ({ ...p, logo: dataUrl }));
+                      } catch {
+                        setMsgIdentitas({ type: 'error', text: 'Gagal membaca file logo' });
+                      }
+                    }}
+                  />
+                </label>
+                {identitas.logo && (
+                  <button
+                    type="button"
+                    onClick={() => setIdentitas((p) => ({ ...p, logo: null }))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Hapus Logo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block text-xs font-semibold text-gray-700">
+              Nama Perusahaan / Brand *
+              <input
+                required
+                value={identitas.namaPerusahaan}
+                onChange={(e) => setIdentitas((p) => ({ ...p, namaPerusahaan: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-gray-700">
+              Badan Hukum &amp; Sub-Judul *
+              <input
+                required
+                value={identitas.badanHukum}
+                onChange={(e) => setIdentitas((p) => ({ ...p, badanHukum: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </label>
+          </div>
+
+          <label className="block text-xs font-semibold text-gray-700">
+            Bidang Usaha / Tagline KOP
+            <input
+              value={identitas.tagline}
+              onChange={(e) => setIdentitas((p) => ({ ...p, tagline: e.target.value }))}
+              className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+            />
+          </label>
+
+          <label className="block text-xs font-semibold text-gray-700">
+            Alamat Lengkap *
+            <input
+              required
+              value={identitas.alamat}
+              onChange={(e) => setIdentitas((p) => ({ ...p, alamat: e.target.value }))}
+              className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+            />
+          </label>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="block text-xs font-semibold text-gray-700">
+              Telepon / WA
+              <input
+                value={identitas.telepon}
+                onChange={(e) => setIdentitas((p) => ({ ...p, telepon: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-gray-700">
+              Email Resmi
+              <input
+                value={identitas.email}
+                onChange={(e) => setIdentitas((p) => ({ ...p, email: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-gray-700">
+              Website
+              <input
+                value={identitas.website}
+                onChange={(e) => setIdentitas((p) => ({ ...p, website: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="block text-xs font-semibold text-gray-700">
+              NIB
+              <input
+                value={identitas.nib}
+                onChange={(e) => setIdentitas((p) => ({ ...p, nib: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-gray-700">
+              NPWP
+              <input
+                value={identitas.npwp}
+                onChange={(e) => setIdentitas((p) => ({ ...p, npwp: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-gray-700">
+              Izin Kemenkumham
+              <input
+                value={identitas.izinKemenkumham}
+                onChange={(e) => setIdentitas((p) => ({ ...p, izinKemenkumham: e.target.value }))}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-gray-200 text-sm font-mono"
+              />
+            </label>
+          </div>
+
+          {bolehUbah && (
+            <button
+              type="submit"
+              disabled={savingIdentitas}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+            >
+              {savingIdentitas ? 'Menyimpan...' : `Simpan Profil & KOP (${isManufaktur ? 'Manufaktur' : 'F&B'})`}
+            </button>
+          )}
+        </fieldset>
+      </form>
+
+      {/* 2. PENGATURAN PIN SUPERVISOR */}
+      <div className="flex items-center gap-2 pt-2">
+        <ShieldAlert className="w-4 h-4 text-amber-500" />
+        <h2 className="text-sm font-extrabold text-gray-900">Keamanan PIN Supervisor</h2>
+      </div>
 
       {message && (
         <div
