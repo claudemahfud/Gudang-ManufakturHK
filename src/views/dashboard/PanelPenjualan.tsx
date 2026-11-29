@@ -76,7 +76,7 @@ const angka = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 
 
 export default function PanelPenjualan() {
   const { data: session } = useSession();
-  const { division } = useDivision();
+  const { division, cabang } = useDivision();
   const boleh = punyaRole(session?.user as { role?: string; roles?: string[] } | undefined, PANEL);
 
   const [mode, setMode] = useState<Mode>('harian');
@@ -84,20 +84,22 @@ export default function PanelPenjualan() {
   const [versi, setVersi] = useState(0);
   const [hasil, setHasil] = useState<{ kunci: string; data: Penjualan | null; terlarang: boolean } | null>(null);
 
-  const kunci = `${division}|${mode}|${tgl}|${versi}`;
+  const kunci = `${division}|${cabang}|${mode}|${tgl}|${versi}`;
   const memuat = hasil?.kunci !== kunci;
 
   useEffect(() => {
     if (!boleh) return;
     let batal = false;
-    ambil<Penjualan>(`/api/dashboard/penjualan?divisi=${division}&mode=${mode}&tgl=${tgl}`).then((h) => {
+    const params = new URLSearchParams({ divisi: division, mode, tgl });
+    if (cabang && cabang !== 'SEMUA') params.set('cabang', cabang);
+    ambil<Penjualan>(`/api/dashboard/penjualan?${params.toString()}`, { cache: 'no-store' }).then((h) => {
       if (batal) return;
       setHasil({ kunci, data: h.ok ? h.data : null, terlarang: !h.ok && h.terlarang });
     });
     return () => {
       batal = true;
     };
-  }, [boleh, division, mode, tgl, kunci]);
+  }, [boleh, division, cabang, mode, tgl, kunci]);
 
   if (!boleh || hasil?.terlarang) return null;
 
@@ -151,16 +153,21 @@ export default function PanelPenjualan() {
       <div className="mt-4 grid grid-cols-1 gap-5 border-t border-gray-100 pt-4 lg:grid-cols-3">
         <div>
           <p className="text-sm text-gray-500">
-            Total Penjualan{d?.lingkup === 'sendiri' && <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Milik Anda</span>}
+            Total Penjualan {mode === 'harian' ? 'Harian' : mode === 'mingguan' ? 'Mingguan' : 'Bulanan'}
+            {d?.lingkup === 'sendiri' && <span className="ml-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Milik Anda</span>}
           </p>
           <p className="mt-1 text-3xl font-extrabold tabular-nums text-gray-900 sm:text-4xl">{cell(d ? formatRupiah(d.total) : undefined)}</p>
-          <p className="mt-3 text-xs text-gray-500">
-            Akumulasi dari Awal Bulan <span className="font-semibold tabular-nums text-gray-700">{d ? formatRupiah(d.akumulasi) : '-'}</span>
-          </p>
-          {d && d.proyeksi !== null && (
-            <p className="mt-1 text-xs text-gray-500">
-              Proyeksi Bulan Ini <span className="font-semibold tabular-nums text-gray-700">{formatRupiah(d.proyeksi)}</span>
-            </p>
+          {mode === 'bulan' && (
+            <>
+              <p className="mt-3 text-xs text-gray-500">
+                Akumulasi dari Awal Bulan <span className="font-semibold tabular-nums text-gray-700">{d ? formatRupiah(d.akumulasi) : '-'}</span>
+              </p>
+              {d && d.proyeksi !== null && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Proyeksi Bulan Ini <span className="font-semibold tabular-nums text-gray-700">{formatRupiah(d.proyeksi)}</span>
+                </p>
+              )}
+            </>
           )}
         </div>
 
