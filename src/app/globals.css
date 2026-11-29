@@ -49,6 +49,32 @@ textarea {
   max-width: 100%;
 }
 
+/* Hierarki Teks UI: Title -> Sub-Title -> Sub-Sub-Title */
+.judul-utama {
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.judul-sub {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  color: #0f172a;
+}
+
+.judul-sub-sub {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  color: #64748b;
+}
+
 /* Scrollbar custom */
 ::-webkit-scrollbar {
   width: 6px;

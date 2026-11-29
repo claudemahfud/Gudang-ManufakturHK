@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Receipt } from 'lucide-react';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
+import { AksiHeader, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import { useDivision } from '@/shared/context/DivisionContext';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
@@ -70,20 +71,22 @@ export default function BiayaOperasional() {
   return (
     <div className="space-y-6">
       <Toast toast={toast} />
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-700">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-700">
             <Receipt className="h-5 w-5" />
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900">Biaya Operasional</h1>
-            <p className="text-sm text-gray-500">Catat setiap pengeluaran saat berjualan dan bekerja di lapangan. Serahkan nota fisik ke Finance Pusat.</p>
+          <div className="min-w-0">
+            <h1 className="judul-utama">Biaya Operasional</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">Catat setiap pengeluaran saat berjualan dan bekerja di lapangan. Serahkan nota fisik ke Finance Pusat.</p>
           </div>
         </div>
-        <button type="button" onClick={() => setBaru(true)} disabled={!data} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
-          <Plus className="h-4 w-4" aria-hidden="true" /> Catat Biaya
-        </button>
-      </div>
+        <AksiHeader>
+          <TombolUtama ikon={Plus} warna="merah" onClick={() => setBaru(true)} disabled={!data}>
+            Catat Biaya
+          </TombolUtama>
+        </AksiHeader>
+      </header>
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[

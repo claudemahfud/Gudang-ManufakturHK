@@ -388,10 +388,10 @@ export default function PoLoading() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">PO &amp; Loading Sheet</h1>
-          <p className="text-sm text-gray-500 mt-1">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="judul-utama">PO &amp; Loading Sheet</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
             Purchase Order ke pabrik produsen dan daftar loading muatan masuk
           </p>
         </div>
@@ -404,7 +404,7 @@ export default function PoLoading() {
             Buat PO Baru
           </TombolUtama>
         </AksiHeader>
-      </div>
+      </header>
 
       <DateTimeFilterBar
         onFilterChange={(sIso, eIso, lbl) => {

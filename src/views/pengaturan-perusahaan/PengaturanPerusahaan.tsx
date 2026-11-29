@@ -134,8 +134,8 @@ export default function PengaturanPerusahaanView() {
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-gray-900">Pengaturan Perusahaan</h1>
-            <p className="text-xs text-gray-600">Identitas, Logo, KOP Dokumen &amp; PIN Supervisor</p>
+            <h1 className="judul-utama">Pengaturan Perusahaan</h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Identitas, Logo, KOP Dokumen &amp; PIN Supervisor</p>
           </div>
         </div>
         <span

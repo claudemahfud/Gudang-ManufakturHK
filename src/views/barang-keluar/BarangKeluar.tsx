@@ -373,14 +373,14 @@ export default function BarangKeluar() {
       )}
 
       {/* 1. Header (F-Pattern Top Row — Tata Letak Proporsional & Rapi) */}
-      <header className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full font-semibold text-xs bg-blue-100 text-blue-800 mb-1">
+      <header className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <div className="judul-sub-sub inline-flex items-center gap-1.5 text-blue-700 mb-1">
             <Truck className="w-3.5 h-3.5" />
             <span>Distribusi &amp; Pengeluaran Barang</span>
           </div>
-          <h1 className="text-2xl font-black text-gray-900 tracking-tight">Barang Keluar &amp; Faktur Penjualan</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h1 className="judul-utama">Barang Keluar &amp; Faktur Penjualan</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
             Faktur penjualan grosir ke pelanggan: stok keluar, pembayaran &amp; piutang tercatat otomatis
           </p>
         </div>
