@@ -337,92 +337,54 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
         </div>
       )}
 
-      {/* Modal Faktur Pembelian (konversi dari PO) */}
+      {/* Modal Faktur Pembelian — Redesigned Split-Pane / Mobile Sheet */}
       {po && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 overflow-x-hidden bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="faktur-title"
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-200"
+            className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 animate-in fade-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200"
           >
-            <div className="flex items-start justify-between gap-3 px-4 sm:px-8 py-4 border-b border-gray-100">
+            {/* Architectural Dark Header */}
+            <div className="bg-slate-900 text-white px-4 sm:px-6 py-4 flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <h3 id="faktur-title" className="text-lg font-bold text-gray-900">
-                  Faktur Pembelian
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-mono font-bold">
+                    {po.noPo}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 text-[10px] font-semibold">
+                    {po.supplier}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-white/10 text-slate-300 text-[10px]">
+                    Cabang {po.cabang}
+                  </span>
+                </div>
+                <h3 id="faktur-title" className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                  Penerimaan &amp; Faktur Pembelian
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5 break-words">
-                  Dari <span className="font-mono font-semibold">{po.noPo}</span> · {po.supplier} · Cabang {po.cabang}.
-                  Sesuaikan jumlah dengan barang yang benar-benar datang.
-                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPo(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0"
+                className="w-9 h-9 rounded-xl bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white flex items-center justify-center shrink-0 transition touch-manipulation"
                 aria-label="Tutup"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-8 py-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                  No. Faktur Suplier
-                  <input
-                    value={noFaktur}
-                    onChange={(e) => setNoFaktur(e.target.value)}
-                    placeholder="Otomatis (BM...) jika dikosongkan"
-                    className={`${input} mt-1 font-normal`}
-                  />
-                </label>
-                <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                  Tanggal Terima
-                  <input
-                    type="date"
-                    value={tanggal}
-                    onChange={(e) => setTanggal(e.target.value)}
-                    className={`${input} mt-1 font-normal`}
-                  />
-                </label>
-                <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                  Skema Bayar
-                  <select
-                    value={skemaBayar}
-                    onChange={(e) => setSkemaBayar(e.target.value as 'lunas' | 'hutang')}
-                    className={`${input} mt-1 font-normal bg-white`}
-                  >
-                    <option value="hutang">Hutang (Tempo)</option>
-                    <option value="lunas">Lunas (Tunai)</option>
-                  </select>
-                </label>
-                {skemaBayar === 'hutang' && (
-                  <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                    Jatuh Tempo
-                    <input
-                      type="date"
-                      value={jatuhTempo}
-                      onChange={(e) => setJatuhTempo(e.target.value)}
-                      className={`${input} mt-1 font-normal`}
-                    />
-                    <span className="text-[10px] font-normal text-gray-400">Kosong = 30 hari</span>
-                  </label>
-                )}
-              </div>
+            {/* Body: Split-Pane Desktop / Single-Column Mobile */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Kiri (7 col): Daftar Barang Diterima (Card-based, Touch-First) */}
+                <section aria-label="Daftar barang diterima" className="lg:col-span-7 space-y-3 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <h4 className="judul-sub-sub">Daftar Barang ({rows.length} Item)</h4>
+                    <span className="text-[11px] text-slate-500">Pilih kondisi tiap barang</span>
+                  </div>
 
-              <div className="border border-gray-200 rounded-xl overflow-hidden md:overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 text-gray-500 font-semibold">
-                    <tr>
-                      <th className="p-2.5">Barang</th>
-                      <th className="p-2.5 text-center">Sisa Pesanan</th>
-                      <th className="p-2.5 text-center w-28">Qty Datang</th>
-                      <th className="p-2.5 text-right w-36">Harga Beli</th>
-                      <th className="p-2.5 text-right">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <div className="space-y-3">
                     {rows.map((r, i) => {
                       const q = Number(r.qtyTerima);
                       const salah = !Number.isInteger(q) || q < 0 || q > r.sisa;
@@ -430,38 +392,63 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
                       const dasar = satuanDasarOf(infoProduk);
                       const isi = r.satuan === 'karton' ? isiKartonOf(infoProduk) : 0;
                       const labelSatuan = r.satuan === 'karton' ? 'karton' : dasar;
+                      const subtotal = (Number(r.qtyTerima) || 0) * (Number(r.hargaBeli) || 0);
+
                       return (
-                        <tr key={r.itemId}>
-                          <td className="p-2.5">
-                            <div className="font-semibold text-gray-800">{r.namaBarang}</div>
-                            <div className="text-[10px] font-mono text-gray-400">
-                              {r.sku}
-                              {isi > 1 && <span className="ml-1.5 font-sans text-emerald-700 font-semibold">· 1 karton = {isi} {dasar}</span>}
-                            </div>
-                            {r.satuan === 'karton' && isi <= 1 && q > 0 && (
-                              <div className="mt-1 flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={2}
-                                  placeholder="Isi/krt"
-                                  value={r.isiKarton}
-                                  onChange={(e) => setRow(i, { isiKarton: e.target.value })}
-                                  aria-label={`Isi per karton ${r.namaBarang}`}
-                                  className="w-20 px-2 py-1 rounded border border-amber-300 bg-amber-50 text-[11px] font-semibold outline-none focus:border-emerald-500"
-                                />
-                                <span className="text-[10px] text-amber-700">{dasar}/karton (min. 2)</span>
+                        <article
+                          key={r.itemId}
+                          className={`rounded-2xl border bg-white p-4 shadow-xs transition ${
+                            r.kondisi === 'SEBAGIAN_RUSAK'
+                              ? 'border-red-200 ring-1 ring-red-100'
+                              : r.kondisi === 'KURANG'
+                                ? 'border-amber-200 ring-1 ring-amber-100'
+                                : 'border-slate-200'
+                          }`}
+                        >
+                          {/* Top: Nama Produk & Sisa Pesanan */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-sm font-extrabold text-slate-900 leading-snug">{r.namaBarang}</div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                                <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{r.sku}</span>
+                                {isi > 1 && (
+                                  <span className="text-emerald-700 font-semibold">1 karton = {isi} {dasar}</span>
+                                )}
                               </div>
-                            )}
-                          </td>
-                          <td className="p-2.5 text-center tabular-nums text-gray-600">
-                            {r.sisa} {labelSatuan}
-                          </td>
-                          <td className="p-2.5">
-                            <div className="flex flex-wrap gap-1 mb-1.5">
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pesanan</div>
+                              <div className="text-sm font-extrabold tabular-nums text-slate-800">
+                                {r.sisa} {labelSatuan}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Isi Karton jika belum diset di Master */}
+                          {r.satuan === 'karton' && isi <= 1 && q > 0 && (
+                            <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
+                              <input
+                                type="number"
+                                min={2}
+                                placeholder="Isi/krt"
+                                value={r.isiKarton}
+                                onChange={(e) => setRow(i, { isiKarton: e.target.value })}
+                                aria-label={`Isi per karton ${r.namaBarang}`}
+                                className="w-20 h-9 px-2 rounded-lg border border-amber-300 bg-white text-xs font-bold text-center outline-none focus:border-emerald-500"
+                              />
+                              <span className="text-[11px] font-medium text-amber-800">
+                                {dasar} per karton (min. 2, tersimpan ke Master)
+                              </span>
+                            </div>
+                          )}
+
+                          {/* Segmented 3-Button Status Bar (Touchscreen Friendly) */}
+                          <div className="mt-3">
+                            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
                               {([
-                                { id: 'LENGKAP', label: 'Lengkap', cls: 'bg-emerald-600 text-white border-emerald-600' },
-                                { id: 'KURANG', label: 'Kurang', cls: 'bg-amber-600 text-white border-amber-600' },
-                                { id: 'SEBAGIAN_RUSAK', label: 'Sebagian Rusak', cls: 'bg-red-600 text-white border-red-600' },
+                                { id: 'LENGKAP', label: 'Lengkap', activeCls: 'bg-emerald-600 text-white shadow-sm' },
+                                { id: 'KURANG', label: 'Kurang', activeCls: 'bg-amber-500 text-white shadow-sm' },
+                                { id: 'SEBAGIAN_RUSAK', label: 'Rusak', activeCls: 'bg-red-600 text-white shadow-sm' },
                               ] as const).map((opt) => (
                                 <button
                                   key={opt.id}
@@ -485,10 +472,10 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
                                       });
                                     }
                                   }}
-                                  className={`px-2 py-1 rounded-lg border text-[11px] font-semibold transition ${
+                                  className={`h-10 rounded-lg text-xs font-bold transition touch-manipulation ${
                                     r.kondisi === opt.id
-                                      ? opt.cls
-                                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                      ? opt.activeCls
+                                      : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                                   }`}
                                 >
                                   {opt.label}
@@ -496,30 +483,32 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
                               ))}
                             </div>
 
-                            {r.kondisi === 'LENGKAP' ? (
-                              <div className="text-xs font-bold text-emerald-700">
-                                {r.sisa} {labelSatuan} (Lengkap)
+                            {/* Panel Input Kondisional */}
+                            {r.kondisi === 'KURANG' && (
+                              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/70 border border-amber-200 px-3 py-2">
+                                <span className="text-xs font-semibold text-amber-900">Jumlah Datang ({labelSatuan}):</span>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={r.sisa}
+                                    value={r.qtyTerima}
+                                    onChange={(e) => setRow(i, { qtyTerima: e.target.value })}
+                                    aria-invalid={salah}
+                                    aria-label={`Qty datang ${r.namaBarang}`}
+                                    className={`w-24 h-9 px-2 rounded-lg border text-center tabular-nums font-bold text-sm outline-none bg-white ${
+                                      salah ? 'border-red-400 bg-red-50' : 'border-amber-300 focus:border-emerald-500'
+                                    }`}
+                                  />
+                                  <span className="text-xs text-slate-500">/ {r.sisa}</span>
+                                </div>
                               </div>
-                            ) : r.kondisi === 'KURANG' ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={r.sisa}
-                                  value={r.qtyTerima}
-                                  onChange={(e) => setRow(i, { qtyTerima: e.target.value })}
-                                  aria-invalid={salah}
-                                  aria-label={`Qty datang ${r.namaBarang}`}
-                                  className={`w-24 px-2 py-1 rounded-lg border text-center tabular-nums font-semibold outline-none ${
-                                    salah ? 'border-red-400 bg-red-50' : 'border-amber-300 bg-amber-50/40 focus:border-emerald-500'
-                                  }`}
-                                />
-                                <span className="text-[11px] text-gray-500">datang dari {r.sisa} {labelSatuan}</span>
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <label className="text-[10px] text-gray-600">
-                                  Rusak:
+                            )}
+
+                            {r.kondisi === 'SEBAGIAN_RUSAK' && (
+                              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50/70 border border-red-200 px-3 py-2">
+                                <label className="text-xs font-semibold text-red-900 flex items-center gap-2">
+                                  <span>Qty Rusak ({labelSatuan}):</span>
                                   <input
                                     type="number"
                                     min={1}
@@ -533,82 +522,152 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
                                       });
                                     }}
                                     aria-label={`Qty rusak ${r.namaBarang}`}
-                                    className="ml-1 w-16 px-1.5 py-1 rounded border border-red-300 bg-red-50/40 text-center tabular-nums font-semibold outline-none focus:border-red-500"
+                                    className="w-20 h-9 px-2 rounded-lg border border-red-300 bg-white text-center tabular-nums font-bold text-sm outline-none focus:border-red-500"
                                   />
                                 </label>
-                                <span className="text-[11px] font-semibold text-emerald-700">
-                                  · Masuk baik: {q} {labelSatuan}
+                                <span className="text-xs font-bold text-emerald-700">
+                                  Masuk baik: {q} {labelSatuan}
                                 </span>
                               </div>
                             )}
 
-                            {isi > 1 && !salah && q > 0 && (
-                              <div className="text-[10px] text-emerald-700 mt-0.5 font-medium">
-                                = {(q * isi).toLocaleString('id-ID')} {dasar}
-                              </div>
-                            )}
-                            {salah && <div className="text-[10px] text-red-600 mt-0.5">0 – {r.sisa}</div>}
-                          </td>
-                          <td className="p-2.5 text-right">
-                            {bolehHpp ? (
-                              <div className="px-2 py-1.5 rounded-lg border border-gray-200 bg-gray-100 text-right tabular-nums font-semibold text-gray-700">
-                                {formatRupiah(Number(r.hargaBeli) || 0)}
-                                <div className="text-[9px] font-normal text-gray-500">Terkunci (Master)</div>
-                              </div>
-                            ) : (
-                              <span className="text-gray-400">Harga master</span>
-                            )}
-                          </td>
-                          <td className="p-2.5 text-right tabular-nums font-semibold text-gray-800">
-                            {bolehHpp ? formatRupiah((Number(r.qtyTerima) || 0) * (Number(r.hargaBeli) || 0)) : '-'}
-                          </td>
-                        </tr>
+                            {salah && <div className="text-[11px] text-red-600 font-semibold mt-1">Nilai harus antara 0 – {r.sisa}</div>}
+                          </div>
+
+                          {/* Footer Card: Harga Satuan (Terkunci) & Subtotal */}
+                          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                            <div className="text-slate-500">
+                              {bolehHpp ? (
+                                <>
+                                  Harga: <strong className="text-slate-700 tabular-nums">{formatRupiah(Number(r.hargaBeli) || 0)}</strong>
+                                  <span className="text-[10px] text-slate-400"> / {labelSatuan} · Master</span>
+                                </>
+                              ) : (
+                                <span>Harga terkunci (Master)</span>
+                              )}
+                              {isi > 1 && !salah && q > 0 && (
+                                <span className="ml-2 text-emerald-700 font-semibold">(= {(q * isi).toLocaleString('id-ID')} {dasar})</span>
+                              )}
+                            </div>
+                            <div className="text-right font-extrabold text-slate-900 tabular-nums text-sm">
+                              {bolehHpp ? formatRupiah(subtotal) : '-'}
+                            </div>
+                          </div>
+                        </article>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                </section>
+
+                {/* Kanan (5 col): Pembayaran, Tanggal, Penerima & Bukti Foto */}
+                <aside aria-label="Detail faktur dan serah terima" className="lg:col-span-5 space-y-4 min-w-0">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3.5">
+                    <h4 className="judul-sub-sub">Faktur &amp; Skema Pembayaran</h4>
+
+                    {/* Segmented Skema Bayar */}
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                      {([
+                        { id: 'hutang', label: 'Hutang (Tempo)' },
+                        { id: 'lunas', label: 'Lunas (Tunai)' },
+                      ] as const).map((sk) => (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          onClick={() => setSkemaBayar(sk.id)}
+                          className={`h-10 rounded-lg text-xs font-bold transition touch-manipulation ${
+                            skemaBayar === sk.id
+                              ? 'bg-slate-900 text-white shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {sk.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3">
+                      <label className="block min-w-0 text-xs font-semibold text-slate-700">
+                        Tanggal Terima
+                        <input
+                          type="date"
+                          value={tanggal}
+                          onChange={(e) => setTanggal(e.target.value)}
+                          className={`${input} mt-1 font-normal`}
+                        />
+                      </label>
+                      {skemaBayar === 'hutang' && (
+                        <label className="block min-w-0 text-xs font-semibold text-slate-700">
+                          Jatuh Tempo
+                          <input
+                            type="date"
+                            value={jatuhTempo}
+                            onChange={(e) => setJatuhTempo(e.target.value)}
+                            className={`${input} mt-1 font-normal`}
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    <label className="block min-w-0 text-xs font-semibold text-slate-700">
+                      No. Faktur Suplier
+                      <input
+                        value={noFaktur}
+                        onChange={(e) => setNoFaktur(e.target.value)}
+                        placeholder="Otomatis (BM...) jika dikosongkan"
+                        className={`${input} mt-1 font-mono text-xs`}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3.5">
+                    <h4 className="judul-sub-sub">Serah Terima &amp; Bukti Foto</h4>
+                    <label className="block min-w-0 text-xs font-semibold text-slate-700">
+                      Diterima Oleh *
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nama penerima barang"
+                        value={diterimaOleh}
+                        onChange={(e) => setDiterimaOleh(e.target.value)}
+                        className={`${input} mt-1 font-medium`}
+                      />
+                    </label>
+                    <div className="min-w-0">
+                      <FotoNota
+                        foto={fotoPenerimaan}
+                        onChange={setFotoPenerimaan}
+                        onProses={setProsesFoto}
+                        maks={1}
+                        label="Upload Foto Penerimaan Barang"
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-slate-500 leading-relaxed px-1">
+                    Jika memilih <strong>Kurang</strong> atau <strong>Rusak</strong>, stok &amp; nominal faktur otomatis disesuaikan dan langsung diarahkan ke <strong>Formulir Retur</strong>.
+                  </p>
+                </aside>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <label className="block min-w-0 text-xs font-semibold text-gray-700">
-                  Diterima Oleh *
-                  <input
-                    type="text"
-                    required
-                    placeholder="Nama penerima barang"
-                    value={diterimaOleh}
-                    onChange={(e) => setDiterimaOleh(e.target.value)}
-                    className={`${input} mt-1 font-medium`}
-                  />
-                </label>
-                <div className="min-w-0">
-                  <FotoNota
-                    foto={fotoPenerimaan}
-                    onChange={setFotoPenerimaan}
-                    onProses={setProsesFoto}
-                    maks={1}
-                    label="Upload Foto Penerimaan Barang"
-                  />
-                </div>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                Jika memilih <strong>Kurang</strong> atau <strong>Sebagian Rusak</strong>, jumlah barang masuk &amp; nominal faktur otomatis disesuaikan dan Anda langsung diarahkan ke Formulir Retur.
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-8 py-3.5 border-t border-gray-100 bg-gray-50/60">
-              <div className="text-sm text-gray-600">
+            {/* Sticky Bottom Summary Bar */}
+            <div className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="min-w-0">
                 {bolehHpp && (
                   <>
-                    Total: <strong className="text-gray-900 tabular-nums">{formatRupiah(total)}</strong>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Faktur</div>
+                    <div className="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums leading-tight">
+                      {formatRupiah(total)}
+                    </div>
                   </>
                 )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setPo(null)}
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50"
+                  className="h-11 px-4 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50 touch-manipulation"
                 >
                   Batal
                 </button>
@@ -616,7 +675,7 @@ export default function PoDalamProses({ onReceived, notify }: { onReceived: () =
                   type="button"
                   onClick={submit}
                   disabled={submitting || !adaQty || qtyInvalid || isiKartonInvalid || prosesFoto}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold"
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-sm transition touch-manipulation"
                 >
                   {submitting ? 'Menyimpan...' : 'Submit Faktur Pembelian'}
                 </button>
