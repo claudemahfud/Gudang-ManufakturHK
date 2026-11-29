@@ -8,6 +8,8 @@ import Header from '@/shared/components/layout/Header';
 import { useSession } from 'next-auth/react';
 import AssistivePosButton from '@/shared/components/pos/AssistivePosButton';
 import SesiHabis from '@/shared/components/layout/SesiHabis';
+import TouchGestureLayer from '@/shared/components/layout/TouchGestureLayer';
+import BottomNavMobile from '@/shared/components/layout/BottomNavMobile';
 import { HeartPulse } from 'lucide-react';
 import { rolesOf } from '@/shared/lib/auth/roles';
 import { usePintasanSinkron } from '@/shared/lib/pintasan-sinkron';
@@ -72,6 +74,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
     // sekali per pemuatan halaman (dijaga ref)
   }, [adaSesi, namaSesi, update]);
   const pathname = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Sidebar desktop bisa disembunyikan; pilihan diingat per perangkat
   const desktopSidebarOpen = useSyncExternalStore(subscribeSidebarPref, readSidebarPref, () => true);
@@ -117,18 +120,22 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header onMenuClick={toggleSidebar} />
         
-        <main className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-between">
+        <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-between">
           {/* key = pathname: konten halaman baru muncul dengan fade halus */}
-          <div key={pathname} className="p-4 md:p-6 flex-1 animate-in fade-in slide-in-from-bottom-1 duration-200">
+          <div key={pathname} className="p-3.5 sm:p-4 md:p-6 flex-1 animate-in fade-in slide-in-from-bottom-1 duration-200">
             {children}
           </div>
 
-          {/* Semantic <footer> at base of content */}
-          <footer className="mt-8 py-3.5 px-4 md:px-6 bg-white/70 border-t border-slate-200/80 text-[11px] text-slate-500 text-center">
+          {/* Semantic <footer> at base of content (ruang ekstra bawah untuk bottom nav mobile) */}
+          <footer className="mt-8 pt-3.5 pb-20 md:pb-3.5 px-4 md:px-6 bg-white/70 border-t border-slate-200/80 text-[11px] text-slate-500 text-center">
             ©Hikimori 2026
           </footer>
         </main>
       </div>
+
+      {/* Multi-Touch Gesture Engine (1-5 Jari) & Bottom Nav Smartphone */}
+      <TouchGestureLayer mainRef={mainRef} onToggleSidebar={toggleSidebar} />
+      <BottomNavMobile onOpenMenu={() => setSidebarOpen(true)} />
 
       {/* Floating Assistive Touch Button for POS */}
       <AssistivePosButton />

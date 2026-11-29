@@ -49,6 +49,27 @@ textarea {
   max-width: 100%;
 }
 
+/* Ergonomi Touchscreen Smartphone & Tablet */
+@media (pointer: coarse) {
+  a,
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px; /* cegah auto-zoom Safari iOS saat mengetuk input */
+  }
+  main {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 /* Hierarki Teks UI: Title -> Sub-Title -> Sub-Sub-Title */
 .judul-utama {
   font-size: clamp(1.25rem, 1.8vw, 1.5rem);

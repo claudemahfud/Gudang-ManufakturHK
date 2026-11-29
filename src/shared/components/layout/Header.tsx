@@ -1,7 +1,7 @@
 'use client';
 
 import { signOut, useSession } from 'next-auth/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Menu,
@@ -56,6 +56,12 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
   const [showCabangMenu, setShowCabangMenu] = useState(false);
   const [showMegaMenu, setShowMegaMenu] = useState(false);
   const user = session?.user as any;
+
+  useEffect(() => {
+    const buka = () => setShowMegaMenu(true);
+    window.addEventListener('app:buka-mega-menu', buka);
+    return () => window.removeEventListener('app:buka-mega-menu', buka);
+  }, []);
 
   return (
     <header className="h-16 bg-white border-b border-gray-200 flex items-center px-2.5 sm:px-6 gap-1.5 sm:gap-3 sticky top-0 z-30 select-none max-w-full">
@@ -218,6 +224,28 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                   </div>
                 </div>
               </Link>
+
+              {/* 2c. Menu Item: Panduan Gestur Sentuh (1-5 Jari) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowUserMenu(false);
+                  window.dispatchEvent(new Event('app:buka-panduan-gestur'));
+                }}
+                className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-slate-50 transition group text-left"
+              >
+                <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-slate-900 text-slate-600 group-hover:text-white flex items-center justify-center shrink-0 transition mt-0.5">
+                  <Compass className="w-3.5 h-3.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-bold text-slate-900 leading-tight">
+                    Gestur &amp; Skala Sentuh
+                  </div>
+                  <div className="text-[10px] text-slate-500 leading-normal mt-0.5">
+                    Panduan 1–5 jari &amp; skala layar sentuh
+                  </div>
+                </div>
+              </button>
 
               {/* 3. Menu Item 2: Ganti Mode Operasional */}
               {canSwitchDivision ? (
