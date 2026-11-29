@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory, barangMasuk, barangKeluar } from '@/shared/lib/db/schema';
-import { sql, and, gte, lte, asc, desc, eq } from 'drizzle-orm';
+import { sql, and, gte, lt, asc, desc, eq } from 'drizzle-orm';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { akhirHariWib, awalHariWib, hariIniWib } from '@/shared/lib/laporan-keuangan';
 
 // ============================================================
 // API ROUTE: Dashboard Stats & Summary (Multi-Domain Filtered)
@@ -19,10 +20,10 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const divisiParam = searchParams.get('divisi') || req.cookies.get('app_active_division')?.value || 'MANUFAKTUR';
 
-    // 2. Rentang Waktu Hari Ini (WIB / Local)
-    const now = new Date();
-    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    // 2. Rentang Waktu Hari Ini (WIB / Asia/Jakarta)
+    const hariIni = hariIniWib();
+    const startOfDay = awalHariWib(hariIni);
+    const endOfDay = akhirHariWib(hariIni);
 
     const isFiltered = divisiParam && divisiParam !== 'SEMUA';
     const invDivisiCond = isFiltered ? eq(inventory.divisi, divisiParam) : undefined;
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
     // 4. Query Barang Masuk Hari Ini
     const bmConditions = [
       gte(barangMasuk.tanggal, startOfDay),
-      lte(barangMasuk.tanggal, endOfDay),
+      lt(barangMasuk.tanggal, endOfDay),
     ];
     if (bmDivisiCond) bmConditions.push(bmDivisiCond);
 
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
     // 5. Query Barang Keluar Hari Ini
     const bkConditions = [
       gte(barangKeluar.tanggal, startOfDay),
-      lte(barangKeluar.tanggal, endOfDay),
+      lt(barangKeluar.tanggal, endOfDay),
     ];
     if (bkDivisiCond) bkConditions.push(bkDivisiCond);
 
