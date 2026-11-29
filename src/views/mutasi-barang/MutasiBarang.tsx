@@ -438,31 +438,37 @@ export default function MutasiBarang() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg lg:max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-in zoom-in-95 duration-150">
-            <div className="px-6 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-              <h2 className="font-bold text-gray-800 text-base lg:text-lg">Catat Mutasi Barang</h2>
-              <button 
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg lg:max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="font-extrabold text-white text-base sm:text-lg tracking-tight">Catat Mutasi Barang</h2>
+                <p className="text-xs text-slate-300 mt-0.5">Perpindahan stok antar cabang gudang secara real-time</p>
+              </div>
+              <button
                 type="button"
-                onClick={() => setIsModalOpen(false)} 
-                className="text-gray-400 hover:text-gray-600 font-bold p-1 rounded-lg hover:bg-gray-100 transition"
+                onClick={() => setIsModalOpen(false)}
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition touch-manipulation"
                 aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-6 sm:px-8">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6">
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
                   {/* Kolom Kiri */}
-                  <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-100">
+                      1. Produk &amp; Kuantitas
+                    </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Pilih Produk *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Pilih Produk *</label>
                       <select
                         required
                         value={form.sku}
                         onChange={(e) => handleSkuChange(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none"
+                        className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none bg-white font-semibold"
                       >
                         <option value="">-- Pilih Barang --</option>
                         {inventoryList.map((i) => (
@@ -475,17 +481,17 @@ export default function MutasiBarang() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Tanggal *</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Tanggal *</label>
                         <input
                           type="date"
                           required
                           value={form.tanggal}
                           onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none"
+                          className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none bg-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Jumlah Mutasi *</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Jumlah Mutasi *</label>
                         <input
                           type="number"
                           required
@@ -493,23 +499,26 @@ export default function MutasiBarang() {
                           placeholder="0"
                           value={form.qty}
                           onChange={(e) => setForm({ ...form, qty: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none font-semibold text-blue-700"
+                          className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none font-bold text-blue-700 bg-white"
                         />
                       </div>
                     </div>
                   </div>
 
                   {/* Kolom Kanan */}
-                  <div className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-100">
+                      2. Rute Cabang &amp; Catatan
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Dari Cabang *</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Dari Cabang *</label>
                         <select
                           required
                           value={form.dari}
                           disabled={isCabangLocked}
                           onChange={(e) => setForm({ ...form, dari: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none bg-white disabled:bg-gray-50"
+                          className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none bg-white disabled:bg-slate-100 font-semibold"
                         >
                           <option value="">Pilih cabang asal</option>
                           {availableCabang.map((c) => (
@@ -518,12 +527,12 @@ export default function MutasiBarang() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">Ke Cabang *</label>
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Ke Cabang *</label>
                         <select
                           required
                           value={form.ke}
                           onChange={(e) => setForm({ ...form, ke: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none bg-white"
+                          className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none bg-white font-semibold"
                         >
                           <option value="">Pilih cabang tujuan</option>
                           {allCabangNames.filter((c) => c !== form.dari).map((c) => (
@@ -539,32 +548,32 @@ export default function MutasiBarang() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Catatan / Alasan Mutasi</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Catatan / Alasan Mutasi</label>
                       <textarea
                         rows={2}
                         placeholder="Catatan tambahan bila ada..."
                         value={form.keterangan}
                         onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-blue-500 outline-none resize-none"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-blue-500 outline-none resize-none bg-white"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons (Fixed Footer) */}
-              <div className="px-6 sm:px-8 py-3.5 border-t border-gray-100 bg-gray-50/80 flex justify-end gap-2 shrink-0">
+              {/* Action Buttons (Sticky Footer) */}
+              <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-100 transition"
+                  className="flex-1 sm:flex-none h-11 px-5 border border-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-100 active:scale-95 transition touch-manipulation"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md shadow-blue-600/20 active:scale-95 transition disabled:opacity-50 touch-manipulation"
                 >
                   {submitting ? 'Menyimpan...' : 'Simpan Mutasi'}
                 </button>

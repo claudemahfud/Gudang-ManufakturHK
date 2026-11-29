@@ -271,20 +271,22 @@ export default function CashOpnameView() {
 
       {/* Modal Form Input Cash Opname — Desktop Landscape */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl lg:rounded-3xl w-full max-w-xl lg:max-w-5xl max-h-[92vh] overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-150">
-            <div className="p-5 sm:px-8 border-b border-gray-100 flex items-center justify-between bg-amber-50/50 shrink-0">
-              <div className="flex items-center gap-2">
-                <Coins className="w-5 h-5 text-amber-700 shrink-0" />
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl w-full max-w-xl lg:max-w-5xl max-h-[94dvh] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-200/80 flex flex-col animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                  <Coins className="w-5 h-5" />
+                </div>
                 <div>
-                  <h3 className="font-bold text-base text-gray-900">Form Cash Opname Tutup Shift</h3>
-                  <p className="text-xs text-gray-500">Rekonsiliasi uang fisik di laci kasir</p>
+                  <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">Form Cash Opname Tutup Shift</h3>
+                  <p className="text-xs text-slate-300">Rekonsiliasi uang fisik di laci kasir</p>
                 </div>
               </div>
-              <button 
+              <button
                 type="button"
-                onClick={() => setIsModalOpen(false)} 
-                className="text-gray-400 hover:text-gray-700 p-1 rounded-lg hover:bg-amber-100/50 transition"
+                onClick={() => setIsModalOpen(false)}
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition touch-manipulation"
                 aria-label="Tutup modal"
               >
                 <X className="w-5 h-5" />

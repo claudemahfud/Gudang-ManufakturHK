@@ -809,34 +809,34 @@ export default function BarangMasuk() {
       </section>
 
       {/* ============================================================ */}
-      {/* SECTION: Modal Tambah Barang Masuk (Desktop Landscape 2 Kolom) */}
+      {/* SECTION: Modal Tambah Barang Masuk (Architectural Bottom-Sheet / Split-Pane) */}
       {/* ============================================================ */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl lg:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100 animate-in zoom-in-95 duration-150">
-            {/* Modal Header (Fixed Top) */}
-            <div className="px-6 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-              <div>
-                <h2 className="font-bold text-gray-900 text-base lg:text-lg">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-xl lg:max-w-5xl max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            {/* Architectural Dark Header */}
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <h2 className="font-extrabold text-white text-base sm:text-lg tracking-tight">
                   Catat Barang Masuk ({jenisMasuk === 'RETUR' ? 'Retur Pelanggan' : 'Purchasing'})
                 </h2>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
                   {jenisMasuk === 'RETUR'
                     ? 'Barang dikembalikan pelanggan: stok, piutang, kas, dan menu Retur Barang diperbarui sekaligus.'
-                    : 'Input muatan masuk dari Suplier, tentukan harga beli dan skema pembayaran (Kas / Hutang).'}
+                    : 'Input muatan masuk dari Suplier, harga beli terkunci Master, dan skema pembayaran (Kas / Hutang).'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold p-1 rounded-lg hover:bg-gray-100 transition"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition shrink-0 touch-manipulation"
                 aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
 
-            {/* Modal Body (Landscape 2 Columns on Desktop) */}
+            {/* Modal Body */}
             {jenisMasuk === 'RETUR' ? (
               <FormReturPelanggan
                 inventoryList={inventoryList}
@@ -849,26 +849,26 @@ export default function BarangMasuk() {
                 }}
               />
             ) : (
-            <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-6 sm:px-8">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6">
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
                   {/* Kolom Kiri: Produk, Tanggal & Jumlah */}
-                  <div className="space-y-4">
-                    <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider pb-1 border-b border-emerald-100 flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5" />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Informasi Barang &amp; Qty</span>
                     </div>
 
                     {/* Pilih Produk / SKU */}
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                           Pilih Produk / SKU <span className="text-red-500">*</span>
                         </label>
                         <button
                           type="button"
                           onClick={() => setIsCameraOpen(true)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition touch-manipulation"
                           title="Scan Barcode menggunakan Kamera HP / Web"
                         >
                           <Camera className="w-3.5 h-3.5" />
@@ -879,7 +879,7 @@ export default function BarangMasuk() {
                         required
                         value={form.sku}
                         onChange={(e) => handleSkuChange(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white font-medium text-gray-800"
+                        className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white font-semibold text-slate-800"
                       >
                         <option value="">-- Pilih dari Master Barang --</option>
                         {inventoryList.map((item) => (
@@ -898,7 +898,7 @@ export default function BarangMasuk() {
                     {/* Tanggal & Jumlah Qty */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                           Tanggal Masuk <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -906,11 +906,11 @@ export default function BarangMasuk() {
                           required
                           value={form.tanggal}
                           onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition"
+                          className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                           Jumlah (Qty) <span className="text-red-500">*</span>
                         </label>
                         <div className="relative">
@@ -921,19 +921,19 @@ export default function BarangMasuk() {
                             placeholder="0"
                             value={form.qty}
                             onChange={(e) => setForm({ ...form, qty: e.target.value })}
-                            className="w-full pl-3.5 pr-16 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition font-bold text-gray-800"
+                            className="w-full h-11 pl-3.5 pr-16 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition font-bold text-slate-800 bg-white"
                           />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 pointer-events-none">
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 pointer-events-none">
                             {pakaiKarton ? 'karton' : dasar}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Satuan Barang (tinggal klik pcs / karton, otomatis terhubung Master Barang) */}
-                    <div className={`p-3.5 rounded-xl border space-y-2 ${pakaiKarton ? 'bg-emerald-50/60 border-emerald-200' : 'bg-gray-50 border-gray-200'}`}>
+                    {/* Satuan Barang */}
+                    <div className={`p-3.5 rounded-xl border space-y-2 ${pakaiKarton ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-semibold text-gray-800">Satuan Barang</span>
+                        <span className="text-xs sm:text-sm font-semibold text-slate-800">Satuan Barang</span>
                         <PilihSatuan
                           value={normalizeSatuan(form.satuan)}
                           onChange={(s) => handleKartonToggle(s === 'karton')}
@@ -944,7 +944,7 @@ export default function BarangMasuk() {
                       </div>
                       {pakaiKarton && (
                         isiMaster > 0 ? (
-                          <p className="text-[11px] text-gray-600">
+                          <p className="text-[11px] text-slate-600">
                             Isi per karton: <strong>{isiMaster} pcs</strong> (dari Master Barang)
                           </p>
                         ) : (
@@ -956,14 +956,14 @@ export default function BarangMasuk() {
                               aria-label="Isi pcs per karton"
                               value={form.isiKarton}
                               onChange={(e) => setForm({ ...form, isiKarton: e.target.value })}
-                              className="w-24 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                              className="w-24 h-9 px-3 bg-white border border-slate-300 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                             />
-                            <span className="text-[11px] text-gray-600">pcs per 1 karton (disimpan ke Master Barang)</span>
+                            <span className="text-[11px] text-slate-600">pcs per 1 karton (disimpan ke Master Barang)</span>
                           </div>
                         )
                       )}
                       {(selectedInv || (pakaiKarton && isiKarton > 1)) && (
-                        <div className="space-y-0.5 text-[11px] text-gray-600">
+                        <div className="space-y-0.5 text-[11px] text-slate-600">
                           <p>
                             1 pcs
                             {selectedInv?.gramasi ? ` = ${selectedInv.gramasi}` : ''}
@@ -990,7 +990,7 @@ export default function BarangMasuk() {
 
                     {/* Harga Beli Satuan (Modal ke Suplier) */}
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                         {pakaiKarton ? 'Harga Beli per Karton (Rp)' : 'Harga Beli per Pcs (Rp)'} <span className="text-red-500">*</span>
                       </label>
                       <input
@@ -1000,13 +1000,13 @@ export default function BarangMasuk() {
                         placeholder="Harga beli modal per satuan"
                         value={form.hargaBeli}
                         onChange={(e) => !selectedInv && setForm({ ...form, hargaBeli: e.target.value })}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm outline-none transition font-semibold ${
+                        className={`w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none transition font-semibold ${
                           selectedInv
-                            ? 'bg-gray-100 text-gray-600 cursor-not-allowed'
-                            : 'focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
+                            ? 'bg-slate-100 text-slate-600 cursor-not-allowed'
+                            : 'bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100'
                         }`}
                       />
-                      <p className="text-[10px] text-gray-500 mt-1">
+                      <p className="text-[11px] text-slate-500 mt-1">
                         {selectedInv
                           ? 'Harga beli dikunci dari Master Barang. Perubahan harga hanya dapat dilakukan di menu Master Barang.'
                           : `Harga yang dibayar kepada Suplier untuk 1 ${pakaiKarton ? 'karton' : 'pcs'}.`}
@@ -1018,7 +1018,7 @@ export default function BarangMasuk() {
 
                     {/* Banner Strategi Penerapan: Moving Weighted Average Costing */}
                     {isPriceDifferent && (
-                      <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-xs space-y-1.5 text-blue-900 animate-in fade-in shadow-sm">
+                      <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-xl text-xs space-y-1.5 text-blue-900 animate-in fade-in shadow-xs">
                         <div className="flex items-center gap-1.5 font-bold text-blue-950">
                           <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                           <span>Penerapan Strategi: Moving Average HPP</span>
@@ -1039,37 +1039,37 @@ export default function BarangMasuk() {
                     )}
 
                     {/* Highlight Total Nilai Pembelian */}
-                    <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 flex items-center justify-between">
+                    <div className="p-3.5 rounded-xl bg-slate-900 text-white flex items-center justify-between">
                       <div>
-                        <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                           Total Nilai Pembelian
                         </div>
-                        <div className="text-[10px] text-emerald-600 mt-0.5">
+                        <div className="text-[11px] text-slate-300 mt-0.5 tabular-nums">
                           {form.qty || 0} {form.satuan} &times; {formatRupiah(form.hargaBeli || 0)}
                         </div>
                       </div>
-                      <div className="text-lg font-bold text-emerald-800">
+                      <div className="text-lg font-extrabold text-emerald-400 tabular-nums">
                         {formatRupiah(calculatedTotalBeli)}
                       </div>
                     </div>
                   </div>
 
                   {/* Kolom Kanan: Suplier, Skema Bayar & Catatan */}
-                  <div className="space-y-4">
-                    <div className="text-xs font-bold text-emerald-800 uppercase tracking-wider pb-1 border-b border-emerald-100 flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5" />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-slate-100 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-emerald-600" />
                       <span>Suplier &amp; Skema Pembayaran</span>
                     </div>
 
                     {/* Pilih Suplier Resmi */}
                     <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                           Suplier Pemasok <span className="text-red-500">*</span>
                         </label>
                         <Link
                           href="/suplier"
-                          className="text-[11px] text-emerald-600 hover:text-emerald-700 font-semibold hover:underline"
+                          className="text-[11px] text-emerald-600 hover:text-emerald-700 font-bold hover:underline"
                         >
                           + Kelola Suplier
                         </Link>
@@ -1078,7 +1078,7 @@ export default function BarangMasuk() {
                         required
                         value={form.supplier}
                         onChange={(e) => setForm({ ...form, supplier: e.target.value })}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white font-medium text-gray-800"
+                        className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white font-semibold text-slate-800"
                       >
                         <option value="">-- Pilih Suplier Resmi --</option>
                         {suppliers.map((s) => (
@@ -1089,63 +1089,49 @@ export default function BarangMasuk() {
                       </select>
                     </div>
 
-                    {/* Pilihan Skema Pembayaran: LUNAS vs HUTANG */}
+                    {/* Pilihan Skema Pembayaran: Segmented Pill LUNAS vs HUTANG */}
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
                         Skema Bayar ke Suplier <span className="text-red-500">*</span>
                       </label>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {/* Option 1: Bayar Lunas (Kas) */}
+                      <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
                         <button
                           type="button"
                           onClick={() => setForm({ ...form, skemaBayar: 'lunas' })}
-                          className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
+                          className={`py-2.5 px-3 rounded-lg text-left transition flex items-center justify-between touch-manipulation ${
                             form.skemaBayar === 'lunas'
-                              ? 'border-emerald-500 bg-emerald-50/80 ring-2 ring-emerald-200'
-                              : 'border-gray-200 bg-white hover:bg-gray-50'
+                              ? 'bg-white text-slate-900 shadow-xs ring-1 ring-emerald-200'
+                              : 'text-slate-500 hover:text-slate-800'
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-xs text-gray-900">Bayar Lunas</span>
-                            {form.skemaBayar === 'lunas' ? (
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            ) : (
-                              <div className="w-4 h-4 rounded-full border border-gray-300" />
-                            )}
+                          <div>
+                            <div className="font-bold text-xs">Bayar Lunas</div>
+                            <div className="text-[10px] text-slate-400">Potong Kas / Bank</div>
                           </div>
-                          <p className="text-[10px] text-gray-500 mt-1">
-                            Kas / Bank berkurang otomatis
-                          </p>
+                          {form.skemaBayar === 'lunas' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
                         </button>
 
-                        {/* Option 2: Hutang / Credit */}
                         <button
                           type="button"
                           onClick={() => setForm({ ...form, skemaBayar: 'hutang' })}
-                          className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
+                          className={`py-2.5 px-3 rounded-lg text-left transition flex items-center justify-between touch-manipulation ${
                             form.skemaBayar === 'hutang'
-                              ? 'border-amber-500 bg-amber-50/80 ring-2 ring-amber-200'
-                              : 'border-gray-200 bg-white hover:bg-gray-50'
+                              ? 'bg-white text-slate-900 shadow-xs ring-1 ring-amber-200'
+                              : 'text-slate-500 hover:text-slate-800'
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-xs text-gray-900">Hutang / Credit</span>
-                            {form.skemaBayar === 'hutang' ? (
-                              <CheckCircle2 className="w-4 h-4 text-amber-600" />
-                            ) : (
-                              <div className="w-4 h-4 rounded-full border border-gray-300" />
-                            )}
+                          <div>
+                            <div className="font-bold text-xs">Hutang / Credit</div>
+                            <div className="text-[10px] text-slate-400">Masuk Hutang Dagang</div>
                           </div>
-                          <p className="text-[10px] text-gray-500 mt-1">
-                            Masuk Hutang Dagang &amp; Neraca
-                          </p>
+                          {form.skemaBayar === 'hutang' && <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />}
                         </button>
                       </div>
                     </div>
 
                     {/* Jika Skema Hutang: Input Tanggal Jatuh Tempo */}
                     {form.skemaBayar === 'hutang' && (
-                      <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1.5 animate-in fade-in duration-150">
+                      <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1.5 animate-in fade-in duration-150">
                         <label className="block text-xs font-bold text-amber-900 uppercase tracking-wider">
                           Tanggal Jatuh Tempo Pembayaran <span className="text-red-500">*</span>
                         </label>
@@ -1154,7 +1140,7 @@ export default function BarangMasuk() {
                           required
                           value={form.jatuhTempo}
                           onChange={(e) => setForm({ ...form, jatuhTempo: e.target.value })}
-                          className="w-full px-3 py-2 rounded-lg border border-amber-300 text-sm focus:border-amber-500 outline-none bg-white font-medium"
+                          className="w-full h-10 px-3 rounded-xl border border-amber-300 text-sm focus:border-amber-500 outline-none bg-white font-medium"
                         />
                         <p className="text-[10px] text-amber-700">
                           Batas akhir pelunasan hutang pembelian barang ke suplier.
@@ -1162,23 +1148,23 @@ export default function BarangMasuk() {
                       </div>
                     )}
 
-                    {/* No Faktur, Diterima Oleh, Foto & Catatan */}
+                    {/* No Faktur & Diterima Oleh */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                           Nomor Faktur Suplier
                         </label>
                         <input
                           type="text"
-                          placeholder="Otomatis (BM...) jika dikosongkan"
+                          placeholder="Otomatis (BM...) jika kosong"
                           value={form.noFaktur}
                           onChange={(e) => setForm({ ...form, noFaktur: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none transition font-mono"
+                          className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none transition font-mono bg-white"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                        <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                           Diterima Oleh <span className="text-red-500">*</span>
                         </label>
                         <input
@@ -1187,7 +1173,7 @@ export default function BarangMasuk() {
                           placeholder="Nama penerima barang"
                           value={form.diterimaOleh}
                           onChange={(e) => setForm({ ...form, diterimaOleh: e.target.value })}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none transition font-medium"
+                          className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none transition font-medium bg-white"
                         />
                       </div>
                     </div>
@@ -1201,7 +1187,7 @@ export default function BarangMasuk() {
                     />
 
                     <div>
-                      <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
+                      <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">
                         Catatan / Keterangan
                       </label>
                       <textarea
@@ -1209,30 +1195,30 @@ export default function BarangMasuk() {
                         placeholder="Catatan kondisi muatan, lokasi penerimaan, dll..."
                         value={form.keterangan}
                         onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
-                        className="w-full px-3.5 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm focus:border-emerald-500 outline-none transition resize-none"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-emerald-500 outline-none transition resize-none bg-white"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Action Buttons (Fixed Footer) */}
-              <div className="px-6 sm:px-8 py-3.5 border-t border-gray-100 bg-gray-50/80 flex justify-end gap-3 shrink-0">
+              {/* Sticky Footer */}
+              <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={submitting}
-                  className="px-5 py-2.5 border border-gray-200 text-gray-700 rounded-xl text-xs sm:text-sm font-semibold hover:bg-gray-100 transition"
+                  className="flex-1 sm:flex-none h-11 px-5 border border-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-100 active:scale-95 transition touch-manipulation"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || prosesFoto}
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold transition disabled:opacity-50 shadow-md shadow-emerald-600/20 flex items-center gap-2"
+                  className="flex-1 sm:flex-none h-11 px-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition disabled:opacity-50 shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-95 touch-manipulation"
                 >
                   {submitting && (
-                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   )}
                   <span>Simpan Barang Masuk</span>
                 </button>

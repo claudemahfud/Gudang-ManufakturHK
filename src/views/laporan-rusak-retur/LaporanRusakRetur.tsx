@@ -725,20 +725,23 @@ export default function LaporanRusakReturView() {
 
       {/* Modal Input Catat Barang Rusak Baru — Desktop Landscape */}
       {isInputModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl lg:rounded-3xl w-full max-w-xl lg:max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl border border-gray-100 flex flex-col animate-in zoom-in-95 duration-150">
-            <div className="p-5 sm:px-8 border-b border-gray-100 flex items-center justify-between bg-red-50/50 shrink-0">
-              <div className="flex items-center gap-2">
-                <AlertOctagon className="w-5 h-5 text-red-600 shrink-0" />
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl w-full max-w-xl lg:max-w-4xl max-h-[94dvh] sm:max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200/80 flex flex-col animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-red-500/20 border border-red-400/20 text-red-400 flex items-center justify-center shrink-0">
+                  <AlertOctagon className="w-5 h-5" />
+                </div>
                 <div>
-                  <h3 className="font-bold text-base text-gray-900">Catat Barang Rusak / Afkir</h3>
-                  <p className="text-xs text-gray-500">Stok barang di gudang akan otomatis terpotong</p>
+                  <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">Catat Barang Rusak / Afkir</h3>
+                  <p className="text-xs text-slate-300">Stok barang di gudang akan otomatis terpotong</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsInputModalOpen(false)}
-                className="p-1.5 rounded-xl hover:bg-red-100 text-gray-400 hover:text-gray-700 transition"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition touch-manipulation"
+                aria-label="Tutup modal"
               >
                 <X className="w-5 h-5" />
               </button>

@@ -333,95 +333,106 @@ export default function SuratJalan() {
 
       {/* Modal Buat Surat Jalan */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="font-bold text-gray-800">Terbitkan Surat Jalan</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 font-bold">
-                
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-3xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div>
+                <h2 className="font-extrabold text-white text-base sm:text-lg tracking-tight">Terbitkan Surat Jalan</h2>
+                <p className="text-xs text-slate-300 mt-0.5">Dokumen pengiriman barang resmi ke pelanggan / ekspedisi</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                aria-label="Tutup modal"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition touch-manipulation"
+              >
+                ✕
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:px-8 space-y-4">
+            <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tanggal *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Tanggal *</label>
                   <input
                     type="date"
                     required
                     value={tanggal}
                     onChange={(e) => setTanggal(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none"
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Pelanggan / Penerima *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Pelanggan / Penerima *</label>
                   <input
                     type="text"
                     required
                     placeholder="Nama Toko / Penerima"
                     value={pelanggan}
                     onChange={(e) => setPelanggan(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none"
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Alamat Pengiriman</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Alamat Pengiriman</label>
                 <input
                   type="text"
                   placeholder="Jl. Raya No. 123, Kota..."
                   value={alamat}
                   onChange={(e) => setAlamat(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none"
+                  className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Ekspedisi / Driver</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">Ekspedisi / Driver</label>
                   <input
                     type="text"
                     placeholder="Armada Toko / Nama Ekspedisi"
                     value={ekspedisi}
                     onChange={(e) => setEkspedisi(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none"
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">No. Polisi Kendaraan</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 uppercase tracking-wider">No. Polisi Kendaraan</label>
                   <input
                     type="text"
                     placeholder="B 1234 XYZ"
                     value={armada}
                     onChange={(e) => setArmada(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm focus:border-emerald-500 outline-none"
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none bg-white"
                   />
                 </div>
               </div>
+              </div>
 
-              <div className="border-t border-gray-100 pt-3">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                    Daftar Muatan Barang
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Daftar Muatan Barang ({items.length})
                   </span>
                   <button
                     type="button"
                     onClick={addItemRow}
-                    className="text-xs text-emerald-600 hover:text-emerald-700 font-semibold"
+                    className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition touch-manipulation"
                   >
-                    ＋ Tambah Barang
+                    + Tambah Barang
                   </button>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {items.map((row, idx) => (
-                    <div key={idx} className="flex gap-2 items-center">
+                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
                       <select
                         required
                         value={row.sku}
                         onChange={(e) => updateItemRow(idx, 'sku', e.target.value)}
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-gray-200 text-xs focus:border-emerald-500 outline-none"
+                        className="sm:col-span-6 h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold focus:border-emerald-500 outline-none bg-white"
                       >
                         <option value="">-- Pilih Barang --</option>
                         {inventoryList.map((i) => (
@@ -437,40 +448,44 @@ export default function SuratJalan() {
                         placeholder="Qty"
                         value={row.qty}
                         onChange={(e) => updateItemRow(idx, 'qty', parseInt(e.target.value) || 0)}
-                        className="w-20 px-2 py-1.5 rounded-lg border border-gray-200 text-xs focus:border-emerald-500 outline-none"
+                        className="sm:col-span-2 h-10 px-2.5 rounded-xl border border-slate-200 text-xs font-bold text-center focus:border-emerald-500 outline-none bg-white"
                       />
-                      <PilihSatuan
-                        compact
-                        value={row.satuan}
-                        onChange={(s) => updateItemRow(idx, 'satuan', s)}
-                        produk={inventoryList.find((i) => i.sku === row.sku)}
-                        ariaLabel={`Satuan barang baris ${idx + 1}`}
-                      />
+                      <div className="sm:col-span-3">
+                        <PilihSatuan
+                          compact
+                          value={row.satuan}
+                          onChange={(s) => updateItemRow(idx, 'satuan', s)}
+                          produk={inventoryList.find((i) => i.sku === row.sku)}
+                          ariaLabel={`Satuan barang baris ${idx + 1}`}
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => removeItemRow(idx)}
                         disabled={items.length === 1}
-                        className="text-red-400 hover:text-red-600 disabled:opacity-20 px-1 font-bold"
+                        aria-label={`Hapus baris ${idx + 1}`}
+                        className="sm:col-span-1 h-10 sm:h-9 w-full sm:w-9 rounded-xl text-red-500 hover:text-red-700 hover:bg-red-50 border border-slate-200 sm:border-0 disabled:opacity-25 font-bold flex items-center justify-center touch-manipulation"
                       >
-                        
+                        ✕
                       </button>
                     </div>
                   ))}
                 </div>
               </div>
+              </div>
 
-              <div className="pt-3 border-t border-gray-100 flex justify-end gap-2">
+              <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-gray-200 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-50 transition"
+                  className="flex-1 sm:flex-none h-11 px-5 border border-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-100 active:scale-95 transition touch-manipulation"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md shadow-emerald-600/20 active:scale-95 transition disabled:opacity-50 touch-manipulation"
                 >
                   {submitting ? 'Menyimpan...' : 'Terbitkan Surat Jalan'}
                 </button>
@@ -482,92 +497,99 @@ export default function SuratJalan() {
 
       {/* Modal Detail / Cetak */}
       {selectedDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-100 p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-start justify-between border-b pb-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[94dvh] sm:max-h-[92vh] overflow-hidden border border-slate-200/80 flex flex-col animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-start justify-between shrink-0">
               <div>
-                <h3 className="font-bold text-lg text-gray-800">SURAT JALAN PENGIRIMAN</h3>
-                <div className="text-xs font-mono text-gray-500">No: {selectedDetail.noSj}</div>
+                <h3 className="font-extrabold text-base sm:text-lg text-white tracking-tight">SURAT JALAN PENGIRIMAN</h3>
+                <div className="text-xs font-mono text-slate-300 mt-0.5">No: {selectedDetail.noSj}</div>
               </div>
-              <button onClick={() => setSelectedDetail(null)} className="text-gray-400 hover:text-gray-600 font-bold">
-                
+              <button
+                type="button"
+                onClick={() => setSelectedDetail(null)}
+                aria-label="Tutup detail surat jalan"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition touch-manipulation"
+              >
+                ✕
               </button>
             </div>
 
-            <div className="grid grid-cols-2 text-xs gap-3 text-gray-600">
-              <div>Tanggal: <strong>{formatTanggal(selectedDetail.tanggal)}</strong></div>
-              <div>Penerima: <strong>{selectedDetail.pelanggan}</strong></div>
-              <div>Alamat: <strong>{selectedDetail.alamat || '-'}</strong></div>
-              <div>Armada / NoPol: <strong>{selectedDetail.armada || '-'}</strong></div>
-              <div>Status: <span className="font-bold uppercase text-emerald-700">{selectedDetail.status}</span></div>
-              <div>Petugas: <strong>{selectedDetail.createdBy || '-'}</strong></div>
-            </div>
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs grid grid-cols-2 text-xs gap-3 text-slate-600">
+                <div>Tanggal: <strong className="text-slate-900">{formatTanggal(selectedDetail.tanggal)}</strong></div>
+                <div>Penerima: <strong className="text-slate-900">{selectedDetail.pelanggan}</strong></div>
+                <div>Alamat: <strong className="text-slate-900">{selectedDetail.alamat || '-'}</strong></div>
+                <div>Armada / NoPol: <strong className="text-slate-900">{selectedDetail.armada || '-'}</strong></div>
+                <div>Status: <span className="font-bold uppercase text-emerald-700">{selectedDetail.status}</span></div>
+                <div>Petugas: <strong className="text-slate-900">{selectedDetail.createdBy || '-'}</strong></div>
+              </div>
 
-            <div className="border rounded-xl overflow-hidden text-xs">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 text-gray-500 font-semibold border-b">
-                  <tr>
-                    <th className="p-2">No</th>
-                    <th className="p-2">Barang</th>
-                    <th className="p-2 text-center">Jumlah</th>
-                    <th className="p-2">Keterangan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {selectedDetail.items?.map((it: any, i: number) => (
-                    <tr key={i}>
-                      <td className="p-2 text-gray-400">{i + 1}</td>
-                      <td className="p-2">
-                        <div className="font-semibold text-gray-800">{it.namaBarang}</div>
-                        <div className="text-[10px] text-gray-400 font-mono">{it.sku}</div>
-                      </td>
-                      <td className="p-2 text-center font-bold text-gray-700">{it.qty} {it.satuan}</td>
-                      <td className="p-2 text-gray-500">{it.keterangan || '-'}</td>
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs text-xs">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-900 text-white font-semibold">
+                    <tr>
+                      <th className="p-3">No</th>
+                      <th className="p-3">Barang</th>
+                      <th className="p-3 text-center">Jumlah</th>
+                      <th className="p-3">Keterangan</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {selectedDetail.items?.map((it: any, i: number) => (
+                      <tr key={i}>
+                        <td className="p-3 text-slate-400">{i + 1}</td>
+                        <td className="p-3">
+                          <div className="font-semibold text-slate-800">{it.namaBarang}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">{it.sku}</div>
+                        </td>
+                        <td className="p-3 text-center font-bold text-slate-700 tabular-nums">{it.qty} {it.satuan}</td>
+                        <td className="p-3 text-slate-500">{it.keterangan || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 grid grid-cols-3 text-center text-xs text-slate-500">
+                <div>
+                  <p>Penerima,</p>
+                  <div className="h-14"></div>
+                  <p className="font-bold text-slate-700">( ............................ )</p>
+                </div>
+                <div>
+                  <p>Driver / Ekspedisi,</p>
+                  <div className="h-14"></div>
+                  <p className="font-bold text-slate-700">( ............................ )</p>
+                </div>
+                <div>
+                  <p>Kepala Gudang,</p>
+                  <div className="h-14"></div>
+                  <p className="font-bold text-slate-700">( ............................ )</p>
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 text-center text-xs text-gray-500 pt-6 border-t">
-              <div>
-                <p>Penerima,</p>
-                <div className="h-14"></div>
-                <p className="font-bold">( ............................ )</p>
-              </div>
-              <div>
-                <p>Driver / Ekspedisi,</p>
-                <div className="h-14"></div>
-                <p className="font-bold">( ............................ )</p>
-              </div>
-              <div>
-                <p>Kepala Gudang,</p>
-                <div className="h-14"></div>
-                <p className="font-bold">( ............................ )</p>
-              </div>
-            </div>
-
-            <div className="flex justify-between items-center pt-3 border-t">
-              <div className="flex gap-1">
+            <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap justify-between items-center gap-2.5 shrink-0">
+              <div className="flex gap-2">
                 {selectedDetail.status !== 'selesai' && (
                   <button
                     onClick={() => updateStatus(selectedDetail.id, 'selesai')}
-                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-lg transition"
+                    className="h-10 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold rounded-xl transition touch-manipulation"
                   >
-                     Tandai Selesai
+                    Tandai Selesai
                   </button>
                 )}
               </div>
               <div className="flex gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl transition"
+                  className="h-10 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition touch-manipulation"
                 >
                   Cetak Surat Jalan
                 </button>
                 <button
                   onClick={() => setSelectedDetail(null)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition"
+                  className="h-10 px-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition touch-manipulation"
                 >
                   Tutup
                 </button>

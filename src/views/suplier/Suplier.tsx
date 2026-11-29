@@ -446,20 +446,22 @@ export default function SuplierView() {
       {/* 4. MODAL: Tambah / Edit Suplier — Desktop Landscape Layout */}
       {/* ============================================================ */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl lg:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100 animate-in zoom-in-95 duration-150">
-            {/* Fixed Header */}
-            <div className="px-6 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-              <div className="flex items-center gap-2">
-                <Factory className="w-5 h-5 text-emerald-600" />
-                <h2 className="font-bold text-gray-900 text-base sm:text-lg">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-x-hidden">
+          <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-xl lg:max-w-5xl max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            {/* Architectural Dark Header */}
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/20 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Factory className="w-5 h-5" />
+                </div>
+                <h2 className="font-extrabold text-white text-base sm:text-lg tracking-tight truncate">
                   {modalMode === 'create' ? 'Daftarkan Suplier Pemasok Baru' : `Edit Suplier: ${form.nama}`}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold p-1 rounded-lg hover:bg-gray-100 transition"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition shrink-0 touch-manipulation"
                 aria-label="Tutup modal"
               >
                 ✕
@@ -556,20 +558,20 @@ export default function SuplierView() {
                 </div>
               </div>
 
-              {/* Fixed Footer */}
-              <div className="px-6 sm:px-8 py-3.5 border-t border-gray-100 bg-gray-50/80 flex items-center justify-end gap-3 shrink-0">
+              {/* Sticky Footer */}
+              <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-white flex items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-semibold text-xs sm:text-sm hover:bg-gray-100 transition"
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-100 active:scale-95 transition touch-manipulation"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm rounded-xl transition flex items-center gap-2 shadow-md disabled:opacity-50"
+                  className="flex-1 sm:flex-none h-11 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 active:scale-95 disabled:opacity-50 touch-manipulation"
                 >
                   {submitting && (
                     <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -586,44 +588,57 @@ export default function SuplierView() {
       {/* 5. MODAL: Konfirmasi Hapus Suplier */}
       {/* ============================================================ */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 text-center space-y-4 border border-gray-100 animate-in zoom-in-95 duration-150">
-            <div className="w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
-              <Trash2 className="w-7 h-7" />
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-x-hidden">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+            <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-red-500/20 border border-red-400/20 text-red-400 flex items-center justify-center">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-extrabold text-white">Hapus Suplier Ini?</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition touch-manipulation"
+                aria-label="Tutup konfirmasi hapus"
+              >
+                ✕
+              </button>
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-gray-900">Hapus Suplier Ini?</h3>
-              <p className="text-xs text-gray-600 mt-2 leading-relaxed">
+            <div className="p-5 sm:p-6 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Apakah Anda yakin ingin menghapus suplier{' '}
-                <strong className="text-gray-900">{deleteTarget.nama}</strong>?
+                <strong className="text-slate-900">{deleteTarget.nama}</strong>?
               </p>
-              <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 text-left flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>
                   Suplier hanya dapat dihapus jika tidak ada hutang yang belum lunas dan semua barang dari suplier ini sudah habis (stok 0).
                 </span>
               </div>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={deleting}
-                className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-semibold text-xs hover:bg-gray-100 transition"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                disabled={deleting}
-                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition flex items-center gap-2 shadow-md shadow-red-600/20"
-              >
-                {deleting && (
-                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                )}
-                <span>Ya, Hapus Suplier</span>
-              </button>
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deleting}
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-xs sm:text-sm hover:bg-slate-100 transition touch-manipulation"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDelete}
+                  disabled={deleting}
+                  className="flex-1 sm:flex-none h-11 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-md shadow-red-600/20 touch-manipulation"
+                >
+                  {deleting && (
+                    <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  )}
+                  <span>Ya, Hapus Suplier</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

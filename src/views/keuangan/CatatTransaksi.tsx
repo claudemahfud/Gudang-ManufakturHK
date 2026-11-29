@@ -109,14 +109,19 @@ export default function CatatTransaksi({
   const lengkap = !!baris;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg lg:max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-gray-100 animate-in zoom-in-95 duration-150">
-        <div className="px-6 sm:px-8 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
+      <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg lg:max-w-5xl max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
+        <div className="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div>
-            <h2 className="font-bold text-gray-800 text-base lg:text-lg">Catat Transaksi</h2>
-            <p className="text-xs text-gray-500">Pilih jenisnya, aplikasi menentukan akun & jurnalnya otomatis.</p>
+            <h2 className="font-extrabold text-white text-base sm:text-lg tracking-tight">Catat Transaksi</h2>
+            <p className="text-xs text-slate-300 mt-0.5">Pilih jenisnya, aplikasi menentukan akun &amp; jurnalnya otomatis.</p>
           </div>
-          <button type="button" onClick={onTutup} aria-label="Tutup" className="text-gray-400 hover:text-gray-600 p-1.5 rounded-lg hover:bg-gray-100">
+          <button
+            type="button"
+            onClick={onTutup}
+            aria-label="Tutup"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 active:scale-95 transition touch-manipulation"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>

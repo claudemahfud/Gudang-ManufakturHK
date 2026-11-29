@@ -50,118 +50,115 @@ export default function SelectMode() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-8 select-none relative overflow-hidden">
+    <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-3 sm:p-6 select-none relative overflow-hidden">
       {/* Background Subtle Gradient Blobs */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 left-1/4 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 right-1/4 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Top Bar */}
-      <header className="relative z-10 flex items-center justify-between max-w-5xl mx-auto w-full py-2">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-white text-slate-950 flex items-center justify-center font-bold shadow-md">
+      <header className="relative z-10 flex items-center justify-between max-w-4xl mx-auto w-full shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-white text-slate-950 flex items-center justify-center font-bold shadow-md shrink-0">
             <Boxes className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-white leading-tight">
+          <div className="min-w-0">
+            <h1 className="text-xs sm:text-sm font-bold tracking-tight text-white leading-tight truncate">
               Gudang Manufaktur & F&B Hub
             </h1>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Multi-Domain Platform Terpadu
+            <p className="text-[10px] sm:text-[11px] text-slate-400 font-medium truncate">
+              {userName} · {userRole}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex flex-col text-right">
-            <span className="text-xs font-semibold text-slate-200">{userName}</span>
-            <span className="text-[10px] text-slate-400">{userRole}</span>
-          </div>
-          <button
-            onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 hover:bg-slate-900 transition-all text-xs"
-            title="Keluar dari Akun"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Keluar</span>
-          </button>
-        </div>
+        <button
+          onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })}
+          className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white hover:border-slate-700 transition-all text-xs font-semibold shrink-0 touch-manipulation active:scale-95"
+          title="Keluar dari Akun"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Keluar</span>
+        </button>
       </header>
 
-      {/* Main Choice Section */}
-      <main className="relative z-10 max-w-5xl mx-auto w-full my-auto py-8">
-        <div className="text-center max-w-2xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300 mb-4">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Satu Akun &bull; Dua Domain Operasional Mandiri</span>
+      {/* Main Choice Section — Fits 1 Smartphone Viewport Without Scroll */}
+      <main className="relative z-10 max-w-4xl mx-auto w-full flex-1 min-h-0 flex flex-col justify-center gap-3 sm:gap-5 py-2">
+        <div className="text-center max-w-xl mx-auto shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-[10px] sm:text-xs text-slate-300 mb-1.5">
+            <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" />
+            <span>Satu Akun · Data Terisolasi Penuh</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Pilih Jalur Mode Operasional
+          <h2 className="text-xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
+            Pilih Mode Operasional
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-2">
-            Warehouse dan Point of Sales (POS) dari kedua divisi terisolasi penuh sehingga data barang, stok, penjualan, dan keuangan tidak saling bercampur.
+          <p className="text-[11px] sm:text-xs text-slate-400 mt-1 leading-snug">
+            Stok, penjualan, dan keuangan tiap divisi berjalan mandiri.
           </p>
         </div>
 
-        {/* 2 Big Action Cards (Split Screen / Two-Column Archetype) */}
-        <section aria-label="Pilihan Divisi" className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* 2 Action Cards */}
+        <section aria-label="Pilihan Divisi" className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
           {/* CARD 1: MANUFAKTUR */}
           <article
             onClick={() => !submitting && handleSelect('MANUFAKTUR')}
-            className={`group cursor-pointer relative rounded-3xl p-6 sm:p-8 border transition-all duration-300 flex flex-col justify-between ${
+            className={`group cursor-pointer relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-all duration-200 flex flex-col justify-between touch-manipulation active:scale-[0.99] ${
               selected === 'MANUFAKTUR'
-                ? 'bg-slate-900 border-white ring-2 ring-white shadow-xl scale-[1.01]'
-                : 'bg-slate-900/70 border-slate-800 hover:border-slate-600 hover:bg-slate-900 hover:shadow-lg'
+                ? 'bg-slate-900 border-blue-400 ring-2 ring-blue-400/60 shadow-xl'
+                : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 hover:bg-slate-900'
             }`}
           >
             <div>
-              <div className="flex items-center justify-between mb-5">
-                <span className="text-[11px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  Jalur 1 &bull; Pabrik & Distribusi
-                </span>
-                <div className="w-12 h-12 rounded-2xl bg-blue-600/20 text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
-                  <Factory className="w-6 h-6" />
+              <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-blue-600/20 text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0">
+                    <Factory className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="inline-block text-[10px] font-bold tracking-wider uppercase text-blue-400">
+                      Jalur 1 · Pabrik & Distribusi
+                    </span>
+                    <h3 className="text-base sm:text-xl font-extrabold text-white group-hover:text-blue-400 transition-colors leading-tight truncate">
+                      Divisi Manufaktur
+                    </h3>
+                  </div>
                 </div>
               </div>
 
-              <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors">
-                Divisi Manufaktur
-              </h3>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Manajemen gudang industri, persediaan karton/bal/kemasan, surat jalan logistik, PO loading, dan kasir POS toko grosir.
+              <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed line-clamp-2">
+                Gudang industri, stok karton/bal/pcs, surat jalan logistik, PO loading, dan kasir grosir.
               </p>
 
-              {/* Feature Points */}
-              <div className="mt-6 space-y-2.5 pt-5 border-t border-slate-800/80 text-xs text-slate-300">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
-                  <span>Stok Pabrik & Bahan Kemasan (Pcs/Bal/Karton)</span>
+              <div className="hidden sm:grid grid-cols-2 gap-2 mt-4 pt-3.5 border-t border-slate-800/80 text-[11px] text-slate-300">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                  <span className="truncate">Stok Karton & Bal</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
-                  <span>Surat Jalan & PO Loading Pengiriman</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                  <span className="truncate">Surat Jalan & PO</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
-                  <span>Kasir POS Manufaktur (Nota 58mm Standalone)</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                  <span className="truncate">Kasir POS 58mm</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
-                  <span>Laporan Laba, Margin & Evaluasi Barang Rusak</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                  <span className="truncate">Laba & Margin</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-4">
+            <div className="mt-3 sm:mt-5">
               <button
                 type="button"
                 disabled={submitting}
-                className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+                className={`w-full h-10 sm:h-11 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${
                   selected === 'MANUFAKTUR'
                     ? 'bg-blue-500 text-white'
                     : 'bg-slate-800 text-white group-hover:bg-blue-600'
                 }`}
               >
-                <span>Masuk Mode Manufaktur</span>
+                <span>Masuk Manufaktur</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
@@ -170,61 +167,64 @@ export default function SelectMode() {
           {/* CARD 2: FOOD AND BEVERAGES */}
           <article
             onClick={() => !submitting && handleSelect('FNB')}
-            className={`group cursor-pointer relative rounded-3xl p-6 sm:p-8 border transition-all duration-300 flex flex-col justify-between ${
+            className={`group cursor-pointer relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-all duration-200 flex flex-col justify-between touch-manipulation active:scale-[0.99] ${
               selected === 'FNB'
-                ? 'bg-slate-900 border-white ring-2 ring-white shadow-xl scale-[1.01]'
-                : 'bg-slate-900/70 border-slate-800 hover:border-slate-600 hover:bg-slate-900 hover:shadow-lg'
+                ? 'bg-slate-900 border-emerald-400 ring-2 ring-emerald-400/60 shadow-xl'
+                : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 hover:bg-slate-900'
             }`}
           >
             <div>
-              <div className="flex items-center justify-between mb-5">
-                <span className="text-[11px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Jalur 2 &bull; Cafe, Resto & Bakery
-                </span>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300">
-                  <Coffee className="w-6 h-6" />
+              <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
+                    <Coffee className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="inline-block text-[10px] font-bold tracking-wider uppercase text-emerald-400">
+                      Jalur 2 · Cafe, Resto & Bakery
+                    </span>
+                    <h3 className="text-base sm:text-xl font-extrabold text-white group-hover:text-emerald-400 transition-colors leading-tight truncate">
+                      Divisi Food & Beverages
+                    </h3>
+                  </div>
                 </div>
               </div>
 
-              <h3 className="text-xl font-bold text-white group-hover:text-emerald-400 transition-colors">
-                Divisi Food & Beverages (F&B)
-              </h3>
-              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                Manajemen bahan baku cafe/resto (gram, ml, porsi), kalkulator takaran resep HPP (BOM), kasir POS cafe, dan cash opname laci.
+              <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed line-clamp-2">
+                Bahan baku (gram/ml/porsi), kalkulator HPP & resep BOM, POS cafe, dan cash opname.
               </p>
 
-              {/* Feature Points */}
-              <div className="mt-6 space-y-2.5 pt-5 border-t border-slate-800/80 text-xs text-slate-300">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span>Bahan Baku Kopi, Susu, Pemanis & Cup Plastik</span>
+              <div className="hidden sm:grid grid-cols-2 gap-2 mt-4 pt-3.5 border-t border-slate-800/80 text-[11px] text-slate-300">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Bahan Baku Cafe</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span>Kalkulator HPP & Resep Otomatis (BOM Recipe)</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Resep HPP (BOM)</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span>Kasir POS Cafe/Resto (Potong Stok Bahan Otomatis)</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">POS Potong Stok</span>
                 </div>
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                  <span>Rekonsiliasi Cash Opname Laci Kasir Per Shift</span>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Cash Opname Laci</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 pt-4">
+            <div className="mt-3 sm:mt-5">
               <button
                 type="button"
                 disabled={submitting}
-                className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+                className={`w-full h-10 sm:h-11 px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${
                   selected === 'FNB'
                     ? 'bg-emerald-500 text-white'
                     : 'bg-slate-800 text-white group-hover:bg-emerald-600'
                 }`}
               >
-                <span>Masuk Mode Food & Beverages</span>
+                <span>Masuk Food & Beverages</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
@@ -233,10 +233,8 @@ export default function SelectMode() {
       </main>
 
       {/* Bottom Note */}
-      <footer className="relative z-10 text-center max-w-5xl mx-auto w-full py-4 border-t border-slate-900 text-[11px] text-slate-500">
-        <p>
-          Privasi Terjamin &bull; Mode yang Anda pilih terkunci selama sesi aktif. Untuk berpindah mode, wajib Logout terlebih dahulu.
-        </p>
+      <footer className="relative z-10 text-center max-w-4xl mx-auto w-full pt-2 border-t border-slate-900/80 text-[10px] sm:text-[11px] text-slate-500 shrink-0">
+        <p>Mode terkunci selama sesi aktif · Logout untuk berpindah mode.</p>
       </footer>
     </div>
   );
