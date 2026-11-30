@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, barangRusak, returBarang, inventory } from '@/shared/lib/db/schema';
-import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc } from 'drizzle-orm';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/laporan/produk-terjual
@@ -24,29 +25,25 @@ export async function GET(req: Request) {
     const brand = searchParams.get('brand');
     const divisi = searchParams.get('divisi');
 
-    // 1. Ambil seluruh master inventory (filter divisi jika ada)
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+    const dalamMode = (d: string | null | undefined) => !d || (modes as string[]).includes(d);
+
+    // 1. Ambil seluruh master inventory (filter divisi)
     let masterItems = await db.select().from(inventory).orderBy(inventory.namaBarang);
-    if (divisi && divisi !== 'SEMUA') {
-      masterItems = masterItems.filter((m) => m.divisi === divisi);
-    }
+    masterItems = masterItems.filter((m) => dalamMode(m.divisi));
 
     // 2. Ambil data penjualan (Barang Keluar)
     let keluarList = await db.select().from(barangKeluar);
-    if (divisi && divisi !== 'SEMUA') {
-      keluarList = keluarList.filter((k) => k.divisi === divisi);
-    }
+    keluarList = keluarList.filter((k) => dalamMode(k.divisi));
 
     // 3. Ambil data barang rusak
     let rusakList = await db.select().from(barangRusak);
-    if (divisi && divisi !== 'SEMUA') {
-      rusakList = rusakList.filter((r: any) => !r.divisi || r.divisi === divisi);
-    }
+    rusakList = rusakList.filter((r: any) => dalamMode(r.divisi));
 
     // 4. Ambil data retur barang
     let returList = await db.select().from(returBarang);
-    if (divisi && divisi !== 'SEMUA') {
-      returList = returList.filter((rt: any) => !rt.divisi || rt.divisi === divisi);
-    }
+    returList = returList.filter((rt: any) => dalamMode(rt.divisi));
 
     // Filter tanggal & jam
     const isWithinFilter = (dateObj: Date | string | null) => {

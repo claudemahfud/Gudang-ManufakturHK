@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, inventory } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PROFIT_MARGIN } from '@/shared/lib/auth/rbac';
-import { desc, and, gte, lte, eq, sql } from 'drizzle-orm';
+import { requireAuthRole, ROLES_PROFIT_MARGIN, tolakMode } from '@/shared/lib/auth/rbac';
+import { desc, and, gte, lte, eq, sql, inArray } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/laporan/penjualan
@@ -25,8 +26,9 @@ export async function GET(req: Request) {
     // Filter periode/divisi/salesman di database (sebelumnya: ambil 500 baris terakhir lalu
     // disaring di memori, sehingga total salah begitu data > 500 baris).
     // Batas tanggal dilebarkan 1 hari agar aman untuk zona waktu; halaman menyaring jam persisnya.
-    const syarat = [];
-    if (divisi && divisi !== 'SEMUA') syarat.push(eq(barangKeluar.divisi, divisi));
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+    const syarat = [inArray(barangKeluar.divisi, modes)];
     if (salesman && salesman !== 'all') syarat.push(eq(barangKeluar.salesman, salesman));
     if (startDate && !Number.isNaN(Date.parse(startDate))) {
       syarat.push(gte(barangKeluar.tanggal, new Date(Date.parse(startDate) - 86_400_000)));
@@ -63,10 +65,6 @@ export async function GET(req: Request) {
 
     // Filter tanggal, salesman & divisi in-memory
     let filtered = rows;
-
-    if (divisi && divisi !== 'SEMUA') {
-      filtered = filtered.filter((r) => r.divisi === divisi);
-    }
 
     if (startDate) {
       const s = new Date(startDate);

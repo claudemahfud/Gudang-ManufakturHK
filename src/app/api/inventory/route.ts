@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory, kontak, stokCabang } from '@/shared/lib/db/schema';
-import { sql, or, and, ilike, desc, eq, getTableColumns } from 'drizzle-orm';
-import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
+import { sql, or, and, ilike, desc, eq, getTableColumns, inArray } from 'drizzle-orm';
+import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -40,10 +41,10 @@ export async function GET(req: NextRequest) {
         )
       : undefined;
 
-    // Filter divisi: MANUFAKTUR | FNB (atau SEMUA)
-    const divisiCondition = (divisiParam && divisiParam !== 'SEMUA')
-      ? eq(inventory.divisi, divisiParam)
-      : undefined;
+    // Filter divisi. SEMUA = MANUFAKTUR + FNB (UMKM tidak pernah ikut tercampur)
+    const modes = modeSaringan(authResult.user, divisiParam);
+    if (!modes) return tolakMode();
+    const divisiCondition = inArray(inventory.divisi, modes);
 
     // Filter Cabang: Karyawan cabang HANYA BISA akses data di cabang tempat mereka ditempatkan
     let effectiveCabang: string | undefined = undefined;
@@ -135,6 +136,8 @@ export async function POST(req: NextRequest) {
     const isExecutive = roleUtamaDi(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum']);
 
     const body = await req.json();
+    const divisi = modeDiizinkan(authResult.user, body.divisi || req.cookies.get('app_active_division')?.value);
+    if (!divisi) return tolakMode();
     const {
       sku,
       namaBarang,
@@ -253,7 +256,7 @@ export async function POST(req: NextRequest) {
         pakaiKarton: pakaiKarton === undefined ? true : Boolean(pakaiKarton),
         stokMinimum: stokMinimum !== undefined && stokMinimum !== '' ? Number(stokMinimum) : 10,
         keterangan: keterangan?.trim() || null,
-        divisi: body.divisi || req.cookies.get('app_active_division')?.value || 'MANUFAKTUR',
+        divisi,
         cabang: (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
           ? userCabang
           : (body.cabang || req.cookies.get('app_active_cabang')?.value || 'Pusat'),

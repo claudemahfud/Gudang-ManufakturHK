@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory, barangMasuk, barangKeluar } from '@/shared/lib/db/schema';
-import { sql, and, gte, lt, asc, desc, eq } from 'drizzle-orm';
-import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { sql, and, gte, lt, asc, desc, eq, inArray } from 'drizzle-orm';
+import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { akhirHariWib, awalHariWib, hariIniWib } from '@/shared/lib/laporan-keuangan';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API ROUTE: Dashboard Stats & Summary (Multi-Domain Filtered)
@@ -25,10 +26,11 @@ export async function GET(req: NextRequest) {
     const startOfDay = awalHariWib(hariIni);
     const endOfDay = akhirHariWib(hariIni);
 
-    const isFiltered = divisiParam && divisiParam !== 'SEMUA';
-    const invDivisiCond = isFiltered ? eq(inventory.divisi, divisiParam) : undefined;
-    const bmDivisiCond = isFiltered ? eq(barangMasuk.divisi, divisiParam) : undefined;
-    const bkDivisiCond = isFiltered ? eq(barangKeluar.divisi, divisiParam) : undefined;
+    const modes = modeSaringan(authResult.user, divisiParam);
+    if (!modes) return tolakMode();
+    const invDivisiCond = inArray(inventory.divisi, modes);
+    const bmDivisiCond = inArray(barangMasuk.divisi, modes);
+    const bkDivisiCond = inArray(barangKeluar.divisi, modes);
 
     // 3. Query Statistik Inventory
     const [invStats] = await db

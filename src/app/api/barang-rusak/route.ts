@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangRusak, inventory, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
-import { desc, eq } from 'drizzle-orm';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { decrementStock, errorResponse, normalizeSku, resolveRequestCabang } from '@/shared/lib/stock';
 import { AKUN, posting } from '@/shared/lib/jurnal';
+import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/barang-rusak
@@ -20,15 +21,15 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const divisi = searchParams.get('divisi');
 
-    let items = await db
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+
+    const items = await db
       .select()
       .from(barangRusak)
+      .where(inArray(barangRusak.divisi, modes))
       .orderBy(desc(barangRusak.tanggal))
       .limit(100);
-
-    if (divisi && divisi !== 'SEMUA') {
-      items = items.filter((item: any) => !item.divisi || item.divisi === divisi);
-    }
 
     return NextResponse.json({ success: true, data: items });
   } catch (err: any) {
@@ -42,7 +43,9 @@ export async function POST(req: Request) {
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
-    const { tanggal, sku, namaBarang, qty, keterangan, divisi = 'MANUFAKTUR' } = body;
+    const { tanggal, sku, namaBarang, qty, keterangan } = body;
+    const divisi = modeDiizinkan(authResult.user, body.divisi);
+    if (!divisi) return tolakMode();
 
     if (!sku || !qty) {
       return NextResponse.json(

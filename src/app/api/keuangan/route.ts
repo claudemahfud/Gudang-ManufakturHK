@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { keuangan, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_PEMBUKUAN, tolakMode } from '@/shared/lib/auth/rbac';
 import { and, desc, eq } from 'drizzle-orm';
 import { AKUN_KAS, posting, wajibAkunPosting } from '@/shared/lib/jurnal';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/keuangan (Kas & Bank)
@@ -19,7 +20,8 @@ export async function GET(req: Request) {
     if (!authResult.authorized) return authResult.response;
 
     const { searchParams } = new URL(req.url);
-    const divisi = searchParams.get('divisi') === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+    const divisi = modeDiizinkan(authResult.user, searchParams.get('divisi'));
+    if (!divisi) return tolakMode();
     const cabang = searchParams.get('cabang');
 
     const syarat = [eq(keuangan.divisi, divisi)];
@@ -46,7 +48,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { tanggal, jenis, akunKode, keterangan } = body;
     const akunKasDipilih = AKUN_KAS.includes(body.akunKas) ? String(body.akunKas) : AKUN_KAS[0];
-    const divisi = body.divisi === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+    const divisi = modeDiizinkan(authResult.user, body.divisi);
+    if (!divisi) return tolakMode();
     const cabang = String(body.cabang || 'Pusat');
 
     const parsedJumlah = Math.round(Number(body.jumlah) * 100) / 100;

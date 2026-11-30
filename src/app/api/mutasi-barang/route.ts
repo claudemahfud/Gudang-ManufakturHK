@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { mutasiBarang, masterCabang, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, inArray } from 'drizzle-orm';
 import {
   decrementStock,
@@ -12,6 +12,7 @@ import {
   resolveCabang,
 } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
+import { modeNonUmkm } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/mutasi-barang
@@ -44,6 +45,8 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { tanggal, keterangan } = body;
+    const divisi = modeNonUmkm(body.divisi);
+    if (!divisi) return tolakMode();
     const sku = normalizeSku(body.sku);
     const qty = parsePositiveInt(body.qty);
     const dari = typeof body.dari === 'string' ? body.dari.trim() : '';
@@ -104,7 +107,7 @@ export async function POST(req: Request) {
           qty,
           dari,
           ke,
-          divisi: body.divisi || 'MANUFAKTUR',
+          divisi,
           cabang: dari,
           keterangan: keterangan || null,
           createdBy: user,

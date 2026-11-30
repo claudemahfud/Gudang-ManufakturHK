@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { ajukanBiaya, daftarBiaya, pilihanAkunBiaya } from '@/shared/lib/biaya';
 import { saldoSales } from '@/shared/lib/setoran';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/biaya-operasional — SEMUA karyawan
@@ -15,7 +16,8 @@ export async function GET(req: Request) {
   try {
     const auth = await requireAuthRole();
     if (!auth.authorized) return auth.response;
-    const divisi = new URL(req.url).searchParams.get('divisi') === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+    const divisi = modeDiizinkan(auth.user, new URL(req.url).searchParams.get('divisi'));
+    if (!divisi) return tolakMode();
     const username = String(auth.user?.username ?? '');
     if (!username) throw new BusinessError('Akun tidak punya username', 401);
     const [items, akun, [kas]] = await Promise.all([
@@ -37,6 +39,8 @@ export async function POST(req: Request) {
     const username = String(auth.user?.username ?? '');
     if (!username) throw new BusinessError('Akun tidak punya username', 401);
     const nama = String(auth.user?.name || username);
+    const divisi = modeDiizinkan(auth.user, body.divisi);
+    if (!divisi) return tolakMode();
 
     const row = await db.transaction((tx) =>
       ajukanBiaya(
@@ -49,7 +53,7 @@ export async function POST(req: Request) {
           keterangan: String(body.keterangan ?? ''),
           sumber: String(body.sumber ?? ''),
           metode: body.metode,
-          divisi: String(body.divisi ?? ''),
+          divisi,
           cabang: String(body.cabang || 'Pusat').slice(0, 50),
           foto: body.foto,
         },

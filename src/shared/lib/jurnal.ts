@@ -3,11 +3,12 @@ import { db } from '@/shared/lib/db';
 import { akun, jurnal, jurnalBaris, masterCabang, users } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
+import { modeDari, type ModeUsaha } from '@/shared/lib/mode';
 
 // ============================================================
 // Jurnal akuntansi berpasangan (double-entry). Wajib dipanggil di dalam db.transaction
 // bersama transaksi asalnya, sehingga buku besar selalu sama dengan transaksi operasional.
-// - Entitas MANUFAKTUR & FNB adalah dua perusahaan terpisah (diambil dari divisi).
+// - Entitas MANUFAKTUR, FNB, dan UMKM adalah usaha terpisah (diambil dari divisi).
 // - Transaksi di cabang FRANCHISE milik pewaralaba, bukan buku perusahaan: tidak dijurnal.
 // - Jurnal tidak diubah/dihapus; pembatalan = jurnal pembalik (balikJurnal).
 // ============================================================
@@ -15,7 +16,7 @@ import { nomorUrut } from '@/shared/lib/nomor-urut';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
 
-export type Entitas = 'MANUFAKTUR' | 'FNB';
+export type Entitas = ModeUsaha;
 
 /** Kode akun yang dipakai jurnal otomatis (lihat migrasi 012). */
 export const AKUN = {
@@ -68,7 +69,7 @@ export const LABEL_SUMBER: Record<string, string> = {
 };
 
 export function entitasDari(divisi: string | null | undefined): Entitas {
-  return divisi === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+  return modeDari(divisi);
 }
 
 /** Akun kas sesuai metode bayar (tunai/transfer/qris; tempo dengan uang muka = tunai). */
@@ -100,11 +101,12 @@ export async function cekFinancePusat(ex: Executor, username: string | null | un
  * Manager, gudang, sales) mencatatnya di 1-1350 sampai disetor ke Finance Pusat; transfer/QRIS
  * langsung ke Bank/QRIS perusahaan. Penerimaan ditandai username penerima: tunai untuk saldo
  * setoran, non-tunai untuk Verifikasi Transfer. Hanya Finance Pusat yang langsung ke Kas.
+ * Mode UMKM (satu pengelola, tanpa setoran) selalu langsung ke akun kas.
  */
-export async function penerimaKas(ex: Executor, username: string | null | undefined, metode: string | null | undefined) {
+export async function penerimaKas(ex: Executor, username: string | null | undefined, metode: string | null | undefined, divisi: string) {
   const akunDasar = akunKas(metode);
   const langsung = { akun: akunDasar, sales: undefined as string | undefined };
-  if (!username) return langsung;
+  if (!username || entitasDari(divisi) === 'UMKM') return langsung;
   const [u] = await ex.select({ role: users.role, cabang: users.cabang }).from(users).where(eq(users.username, username)).limit(1);
   if (!u || adalahFinancePusat(u)) return langsung;
   const akunTujuan: string = akunDasar === AKUN.KAS_TUNAI ? AKUN.KAS_SALES : akunDasar;

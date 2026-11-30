@@ -41,16 +41,23 @@ export function ruteUmkmDiizinkan(pathname: string, metode: string): boolean; //
 ```
 Aturan `modeDiizinkan`: role utama `Pengelola UMKM` -> selalu `UMKM`, kecuali `diminta` menyebut Mode lain (ditolak). `diminta === 'UMKM'` hanya untuk `Direktur Utama` atau `Pengelola UMKM`. Selain itu `modeDari(diminta)`.
 
-- [ ] Temuan saat pengerjaan: `app/api/inventory` dan `app/api/dashboard` menerima `divisi=SEMUA` (tanpa saringan), sehingga data UMKM ikut terbaca. Untuk selain pemilik Mode UMKM, `SEMUA` wajib berarti MANUFAKTUR + FNB saja. Periksa juga daftar API yang tidak menyaring divisi sama sekali (mis. `/api/piutang`). `pengaturan/identitas` punya pemeriksaan sendiri (`resolveAuthorizedDivisi`) yang harus memakai `modeDiizinkan`.
-- [ ] Pemanggil `penerimaKas`: `fnb/cash-opname`, `pos/checkout`, `faktur-penjualan.ts`, `piutang.ts`.
+Keputusan saat pengerjaan Tugas 1:
+- `SEMUA` / `ALL` / tanpa pilihan berarti MANUFAKTUR + FNB untuk **semua** akun (termasuk Direktur Utama); Pengelola UMKM berarti UMKM. Fungsinya `modeSaringan`.
+- Modul di luar menu UMKM (POS, mutasi, faktur PO, setoran, verifikasi transfer, retur pelanggan) menolak `UMKM` lewat `modeNonUmkm`.
+- `ruteUmkmDiizinkan(pathname)` tanpa parameter metode (belum ada yang memerlukannya).
+- Profil perusahaan (`pengaturan/identitas`) dan daftar divisi akun (`users`) dipindah ke Tugas 6, bersama Profil Usaha dan pembukaan role.
+- Akses catatan lewat id milik Mode lain (hapus / bayar per id) ditangani tugas pemilik modulnya; Pengelola UMKM sudah tertolak middleware.
+
+- [x] Temuan saat pengerjaan: `app/api/inventory` dan `app/api/dashboard` menerima `divisi=SEMUA` (tanpa saringan), sehingga data UMKM ikut terbaca. Untuk selain pemilik Mode UMKM, `SEMUA` wajib berarti MANUFAKTUR + FNB saja. Periksa juga daftar API yang tidak menyaring divisi sama sekali (mis. `/api/piutang`). `pengaturan/identitas` punya pemeriksaan sendiri (`resolveAuthorizedDivisi`) yang harus memakai `modeDiizinkan`.
+- [x] Pemanggil `penerimaKas`: `fnb/cash-opname`, `pos/checkout`, `faktur-penjualan.ts`, `piutang.ts`.
 - [x] Tulis `scripts/uji/mode.test.ts`: `modeDari('')==='MANUFAKTUR'`; `modeDari('UMKM')==='UMKM'`; Pengelola + `undefined` -> `'UMKM'`; Pengelola + `'MANUFAKTUR'` -> `null`; Manager + `'UMKM'` -> `null`; Direktur Utama + `'UMKM'` -> `'UMKM'`; Salesman + `undefined` -> `'MANUFAKTUR'`; `ruteUmkmDiizinkan('/api/keuangan','GET')===false`; `ruteUmkmDiizinkan('/api/surat-jalan','GET')===false`; `ruteUmkmDiizinkan('/api/profile','PUT')===true`. Jalankan: gagal.
 - [x] Buat `mode.ts` (5/5 tes lulus, belum di-commit); daftar izin awal hanya profil, auth, dan halaman profil. Rute menu ditambahkan oleh tugas yang menyiapkannya. Tes lulus.
-- [ ] `entitasDari` memakai `modeDari`; `Entitas = ModeUsaha`; jurnal manual menerima ketiganya sesuai `modeDiizinkan`.
-- [ ] Middleware: role utama `Pengelola UMKM` yang membuka rute di luar daftar izin mendapat 403 (API) atau dialihkan ke `/profile` (halaman).
-- [ ] Ganti setiap pemetaan Mode di API (daftar dari `git grep -n "'MANUFAKTUR'" -- src/app/api`) dengan `modeDiizinkan`; `null` -> 403. `requireAuthRole` tidak berubah.
-- [ ] `penerimaKas`: Mode UMKM selalu langsung ke akun kas, tanpa `1-1350`. Tambah parameter `divisi` dan ubah semua pemanggil (`faktur-penjualan.ts`, POS checkout, piutang).
-- [ ] Migrasi 022: CHECK `jurnal.entitas` menerima `UMKM`. Uji rollback: insert jurnal UMKM gagal sebelum, lolos sesudah; jalankan dua kali aman.
-- [ ] Uji rollback: faktur divisi UMKM menghasilkan jurnal entitas `UMKM` ke Kas, bukan `1-1350`; saldo akun MANUFAKTUR tidak berubah.
+- [x] `entitasDari` memakai `modeDari`; `Entitas = ModeUsaha`; jurnal manual menerima ketiganya sesuai `modeDiizinkan`.
+- [x] Middleware: role utama `Pengelola UMKM` yang membuka rute di luar daftar izin mendapat 403 (API) atau dialihkan ke `/profile` (halaman).
+- [x] Ganti setiap pemetaan Mode di API (daftar dari `git grep -n "'MANUFAKTUR'" -- src/app/api`) dengan `modeDiizinkan`; `null` -> 403. `requireAuthRole` tidak berubah.
+- [x] `penerimaKas`: Mode UMKM selalu langsung ke akun kas, tanpa `1-1350`. Tambah parameter `divisi` dan ubah semua pemanggil (`faktur-penjualan.ts`, POS checkout, piutang).
+- [x] Migrasi 022: CHECK `jurnal.entitas` menerima `UMKM`. Uji rollback: insert jurnal UMKM gagal sebelum, lolos sesudah; jalankan dua kali aman.
+- [x] Uji rollback: faktur divisi UMKM menghasilkan jurnal entitas `UMKM` ke Kas, bukan `1-1350`; saldo akun MANUFAKTUR tidak berubah.
 - [ ] tsc, build, `/verify`, PR, merge.
 
 ## Tugas 2: Master Barang, kontak terpisah, Barang Masuk dengan pasar

@@ -58,7 +58,8 @@ function faktorFaktur(f: { subtotal: string; grandTotal: string; ongkir: string 
 /** Baris faktur yang masih bisa diretur (qty dalam pcs). */
 export async function barisReturFaktur(ex: Executor, noFaktur: string) {
   const [f] = await ex.select().from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);
-  if (!f) throw new BusinessError('Faktur tidak ditemukan', 404);
+  // Mode UMKM tidak punya Retur Pelanggan: fakturnya tidak boleh tersentuh dari modul ini
+  if (!f || f.divisi === 'UMKM') throw new BusinessError('Faktur tidak ditemukan', 404);
   const faktor = faktorFaktur(f);
 
   const jual = await ex
@@ -120,6 +121,7 @@ export async function daftarFakturRetur(ex: Executor, cari: string | null, limit
   const q = cari?.trim();
   const syarat = [
     sql`NOT EXISTS (SELECT 1 FROM ${orderFranchise} o WHERE o.no_faktur = ${fakturPenjualan.noFaktur})`,
+    sql`${fakturPenjualan.divisi} <> 'UMKM'`,
     q ? sql`(${fakturPenjualan.noFaktur} ILIKE ${'%' + q + '%'} OR ${fakturPenjualan.pelanggan} ILIKE ${'%' + q + '%'})` : undefined,
   ].filter(Boolean);
   return ex

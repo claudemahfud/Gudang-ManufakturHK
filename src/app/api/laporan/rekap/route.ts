@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { requireAuthRole, ROLES_PROFIT_MARGIN } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_PROFIT_MARGIN, tolakMode } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/laporan/rekap?dari=YYYY-MM-DD&sampai=YYYY-MM-DD&divisi=&cabang=
@@ -51,7 +52,8 @@ export async function GET(req: Request) {
     if (dari > sampai) {
       return NextResponse.json({ success: false, message: 'Tanggal awal melewati tanggal akhir' }, { status: 400 });
     }
-    const divisi = p.get('divisi');
+    const modes = modeSaringan(authResult.user, p.get('divisi'));
+    if (!modes) return tolakMode();
 
     // Isolasi cabang sama seperti Laporan Penjualan
     const u = authResult.user as { cabang?: string } | null;
@@ -72,7 +74,7 @@ export async function GET(req: Request) {
       LEFT JOIN faktur_penjualan fp ON fp.no_faktur = bk.trx_id
       WHERE bk.tanggal >= (${dari}::date)::timestamp AT TIME ZONE 'Asia/Jakarta' AT TIME ZONE 'UTC'
         AND bk.tanggal <  ((${sampai}::date + 1))::timestamp AT TIME ZONE 'Asia/Jakarta' AT TIME ZONE 'UTC'
-        ${divisi && divisi !== 'SEMUA' ? sql`AND bk.divisi = ${divisi}` : sql``}
+        AND bk.divisi IN (${sql.join(modes.map((m) => sql`${m}`), sql`, `)})
         ${cabang ? sql`AND bk.cabang = ${cabang}` : sql``}
     `);
     const rows = hasil as unknown as Baris[];

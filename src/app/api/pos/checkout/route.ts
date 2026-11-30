@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory, barangKeluar, keuangan, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_POS } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_POS, tolakMode } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
 import { decrementStock, errorResponse, normalizeSku, parsePositiveInt } from '@/shared/lib/stock';
 import { assertSupervisorPin, getPengaturan } from '@/shared/lib/pengaturan';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
+import { modeNonUmkm } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/pos/checkout
@@ -52,6 +53,8 @@ export async function POST(req: Request) {
       divisi?: 'MANUFAKTUR' | 'FNB';
       cabang?: string;
     };
+
+    if (!modeNonUmkm(divisi)) return tolakMode();
 
     // Isolasi Cabang: Karyawan cabang otomatis dikunci ke cabang penempatannya
     const isExecutive = roleUtamaDi(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum']);
@@ -184,7 +187,7 @@ export async function POST(req: Request) {
 
       // Jurnal: kas + potongan = penjualan; HPP keluar dari persediaan.
       // Tunai yang diterima akun sales masuk Kas di Tangan Sales sampai disetor ke Finance.
-      const terima = await penerimaKas(tx, user.username, metodePembayaran);
+      const terima = await penerimaKas(tx, user.username, metodePembayaran, divisi);
       await posting(tx, {
         tanggal: tanggalTrx,
         divisi,

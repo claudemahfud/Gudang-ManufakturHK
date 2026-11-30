@@ -3,6 +3,7 @@ import { authConfig } from '@/shared/lib/auth/auth.config';
 import { NextResponse } from 'next/server';
 import { ROUTES } from '@/router/routes';
 import { punyaRole } from '@/shared/lib/auth/roles';
+import { ROLE_UMKM, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // MIDDLEWARE — Edge-compatible Auth Guard + Role Based
@@ -86,6 +87,18 @@ export default auth((req: any) => {
   // Cek otorisasi role (prefix matching untuk nested route)
   const userRole = (session.user as any)?.role;
   const sesiUser = session.user as { role?: string; roles?: string[] };
+
+  // Pengelola UMKM: ditolak secara bawaan di luar daftar izin Mode UMKM (mode.ts)
+  if (userRole === ROLE_UMKM && !ruteUmkmDiizinkan(pathname)) {
+    if (isApiRoute) {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak. Akun ini hanya untuk Mode Gudang UMKM.' },
+        { status: 403 }
+      );
+    }
+    return NextResponse.redirect(new URL('/profile', req.nextUrl.origin));
+  }
+
   const matchedRoute = Object.keys(ROUTE_ROLES).find(
     (route) => pathname === route || pathname.startsWith(route + '/')
   );

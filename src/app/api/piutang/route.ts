@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
-import { and, asc, desc, gt, ilike, or } from 'drizzle-orm';
+import { and, asc, desc, gt, ilike, or, inArray } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { fakturPenjualan } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_FINANCE } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { hariTerlambat } from '@/shared/lib/piutang';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: GET /api/piutang?q=&semua=1
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
     const semua = searchParams.get('semua') === '1';
 
     const filter = and(
+      inArray(fakturPenjualan.divisi, modeSaringan(authResult.user, undefined) ?? []),
       semua ? undefined : gt(fakturPenjualan.sisaPiutang, '0'),
       q ? or(ilike(fakturPenjualan.pelanggan, `%${q}%`), ilike(fakturPenjualan.noFaktur, `%${q}%`)) : undefined
     );
