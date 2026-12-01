@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory, kontak, stokCabang } from '@/shared/lib/db/schema';
 import { sql, or, and, ilike, desc, eq, getTableColumns, inArray } from 'drizzle-orm';
-import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
+import { kontakDalamMode } from '@/shared/lib/kontak-mode';
+import { skuUmkmBaru } from '@/shared/lib/stock';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -127,7 +129,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const authResult = await requireAuthRole(ROLES_WAREHOUSE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_WAREHOUSE));
     if (!authResult.authorized) return authResult.response;
     const session = { user: authResult.user };
 
@@ -155,7 +157,9 @@ export async function POST(req: NextRequest) {
     } = body;
 
     // Validasi input wajib
-    if (!sku?.trim() || !namaBarang?.trim()) {
+    const umkm = divisi === 'UMKM';
+    // UMKM: SKU boleh dikosongkan (dibuat otomatis) dan suplier tidak wajib
+    if ((!sku?.trim() && !umkm) || !namaBarang?.trim()) {
       return NextResponse.json(
         { success: false, error: 'SKU dan Nama Barang wajib diisi' },
         { status: 400 }
@@ -166,9 +170,9 @@ export async function POST(req: NextRequest) {
     const [supplierCount] = await db
       .select({ count: sql<number>`COUNT(*)` })
       .from(kontak)
-      .where(or(eq(kontak.tipe, 'supplier'), eq(kontak.tipe, 'keduanya')));
+      .where(and(or(eq(kontak.tipe, 'supplier'), eq(kontak.tipe, 'keduanya')), kontakDalamMode(divisi)));
 
-    if (!supplierCount || Number(supplierCount.count) === 0) {
+    if (!umkm && (!supplierCount || Number(supplierCount.count) === 0)) {
       return NextResponse.json(
         {
           success: false,
@@ -179,7 +183,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!supplier || !supplier.trim()) {
+    if (!umkm && (!supplier || !supplier.trim())) {
       return NextResponse.json(
         {
           success: false,
@@ -201,12 +205,16 @@ export async function POST(req: NextRequest) {
         hargaBeli: inventory.hargaBeli,
       })
       .from(inventory)
-      .where(sql`LOWER(TRIM(${inventory.namaBarang})) = LOWER(TRIM(${namaBarang}))`)
+      // Hanya barang usaha yang sama: pesan galat tidak boleh membocorkan barang / suplier Mode lain
+      .where(and(
+        sql`LOWER(TRIM(${inventory.namaBarang})) = LOWER(TRIM(${namaBarang}))`,
+        inArray(inventory.divisi, umkm ? ['UMKM'] : ['MANUFAKTUR', 'FNB'])
+      ))
       .limit(5);
 
     if (existingWithSameName.length > 0) {
       const differentSupplierItem = existingWithSameName.find(
-        (i) => i.supplier && i.supplier.trim().toLowerCase() !== supplier.trim().toLowerCase()
+        (i) => i.supplier && supplier?.trim() && i.supplier.trim().toLowerCase() !== supplier.trim().toLowerCase()
       );
 
       if (differentSupplierItem && (!brand || !brand.trim())) {
@@ -221,7 +229,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const normalizedSku = sku.trim().toUpperCase();
+    const normalizedSku = sku?.trim().toUpperCase() || (await db.transaction((tx) => skuUmkmBaru(tx)));
 
     // Periksa keunikan SKU
     const [existing] = await db
@@ -257,7 +265,9 @@ export async function POST(req: NextRequest) {
         stokMinimum: stokMinimum !== undefined && stokMinimum !== '' ? Number(stokMinimum) : 10,
         keterangan: keterangan?.trim() || null,
         divisi,
-        cabang: (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
+        cabang: umkm
+          ? 'Pusat'
+          : (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
           ? userCabang
           : (body.cabang || req.cookies.get('app_active_cabang')?.value || 'Pusat'),
         tipeItem: body.tipeItem || (body.divisi === 'FNB' ? 'bahan_mentah' : 'barang_jadi'),

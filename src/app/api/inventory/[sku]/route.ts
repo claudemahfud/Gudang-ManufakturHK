@@ -4,14 +4,9 @@ import { inventory, logs } from '@/shared/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { AKUN, posting } from '@/shared/lib/jurnal';
 import { BusinessError } from '@/shared/lib/stock';
-import {
-  canViewCostPrice,
-  requireAuthRole,
-  ROLES_EXECUTIVE,
-  ROLES_STOCK_ADJUST,
-  ROLES_WAREHOUSE,
-} from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, ROLES_EXECUTIVE, ROLES_STOCK_ADJUST, ROLES_WAREHOUSE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { punyaRole } from '@/shared/lib/auth/roles';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API ROUTE: Detail Item Inventory (Update & Delete)
@@ -26,7 +21,7 @@ interface RouteParams {
 
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   try {
-    const authResult = await requireAuthRole(ROLES_WAREHOUSE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_WAREHOUSE));
     if (!authResult.authorized) return authResult.response;
     const actor = authResult.user?.name || authResult.user?.username || 'System';
 
@@ -47,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       .where(eq(inventory.sku, decodedSku))
       .limit(1);
 
-    if (!existing) {
+    if (!existing || !modeDiizinkan(authResult.user, existing.divisi)) {
       return NextResponse.json(
         { success: false, error: `Barang dengan SKU "${decodedSku}" tidak ditemukan` },
         { status: 404 }
@@ -85,7 +80,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ success: false, error: 'Harga jual tidak valid' }, { status: 400 });
     }
     const hargaJualBerubah = hargaJualBaru !== undefined && hargaJualBaru !== Number(existing.hargaJual ?? 0);
-    if (hargaJualBerubah && !punyaRole(authResult.user, ROLES_STOCK_ADJUST)) {
+    if (hargaJualBerubah && !punyaRole(authResult.user, denganUmkm(ROLES_STOCK_ADJUST))) {
       return NextResponse.json(
         { success: false, error: 'Perubahan harga jual hanya untuk pimpinan / Kepala Gudang.' },
         { status: 403 }
@@ -204,7 +199,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
-    const authResult = await requireAuthRole(ROLES_EXECUTIVE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_EXECUTIVE));
     if (!authResult.authorized) return authResult.response;
 
     const { sku } = await params;
@@ -212,12 +207,12 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     // Pastikan item ada
     const [existing] = await db
-      .select({ id: inventory.id, sku: inventory.sku, namaBarang: inventory.namaBarang, stok: inventory.stok })
+      .select({ id: inventory.id, sku: inventory.sku, namaBarang: inventory.namaBarang, stok: inventory.stok, divisi: inventory.divisi })
       .from(inventory)
       .where(eq(inventory.sku, decodedSku))
       .limit(1);
 
-    if (!existing) {
+    if (!existing || !modeDiizinkan(authResult.user, existing.divisi)) {
       return NextResponse.json(
         { success: false, error: `Barang dengan SKU "${decodedSku}" tidak ditemukan` },
         { status: 404 }

@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { barangRusak, inventory, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, eq, inArray } from 'drizzle-orm';
-import { decrementStock, errorResponse, normalizeSku, resolveRequestCabang } from '@/shared/lib/stock';
+import { decrementStock, errorResponse, normalizeSku, resolveRequestCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { AKUN, posting } from '@/shared/lib/jurnal';
 import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 
@@ -68,6 +68,7 @@ export async function POST(req: Request) {
 
     // Potong stok, catat, dan log dalam satu transaksi atomik
     const row = await db.transaction(async (tx) => {
+      await wajibSkuMode(tx, normalizedSku, divisi);
       const inv = await decrementStock(tx, normalizedSku, parsedQty, cabang);
 
       const [inserted] = await tx

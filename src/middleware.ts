@@ -89,7 +89,9 @@ export default auth((req: any) => {
   const sesiUser = session.user as { role?: string; roles?: string[] };
 
   // Pengelola UMKM: ditolak secara bawaan di luar daftar izin Mode UMKM (mode.ts)
-  if (userRole === ROLE_UMKM && !ruteUmkmDiizinkan(pathname)) {
+  if (userRole === ROLE_UMKM) {
+    // Rute dalam daftar izin dijaga Mode di server; ROUTE_ROLES di bawah milik Mode lain
+    if (ruteUmkmDiizinkan(pathname)) return NextResponse.next();
     if (isApiRoute) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Akun ini hanya untuk Mode Gudang UMKM.' },

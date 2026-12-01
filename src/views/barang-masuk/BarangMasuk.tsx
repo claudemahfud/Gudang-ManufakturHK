@@ -19,6 +19,7 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import PilihSatuan from '@/shared/components/ui/PilihSatuan';
 import { normalizeSatuan, satuanDasarOf } from '@/shared/lib/satuan';
 import FotoNota from '@/views/biaya-operasional/FotoNota';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 // ============================================================
 // PAGE: Barang Masuk (Purchasing & Penerimaan Stok)
@@ -36,6 +37,8 @@ interface ItemMasuk {
   totalBeli?: string | number | null;
   supplier: string | null;
   skemaBayar?: 'lunas' | 'hutang' | 'retur' | null;
+  sumberBeli?: 'pasar' | 'suplier' | null;
+  namaPasar?: string | null;
   jenis?: 'PEMBELIAN' | 'RETUR_PELANGGAN';
   jatuhTempo?: string | null;
   noFaktur: string | null;
@@ -81,6 +84,7 @@ export default function BarangMasuk() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const router = useRouter();
+  const { division, isUmkm } = useDivision();
   const { data: session } = useSession();
   // Dropdown tombol Catat Barang Masuk: PO Loading Baru / Retur Pelanggan
   const [menuCatat, setMenuCatat] = useState(false);
@@ -121,6 +125,9 @@ export default function BarangMasuk() {
     isiKarton: '',
     hargaBeli: '',
     supplier: '',
+    sumberBeli: 'pasar' as 'pasar' | 'suplier', // hanya dipakai Mode UMKM
+    namaPasar: '',
+    metodeBayar: 'tunai' as 'tunai' | 'transfer',
     skemaBayar: 'lunas' as 'lunas' | 'hutang',
     jatuhTempo: defaultJatuhTempo(),
     noFaktur: '',
@@ -180,6 +187,7 @@ export default function BarangMasuk() {
       if (startDate) params.set('startDate', startDate);
       if (endDate) params.set('endDate', endDate);
       if (search) params.set('search', search);
+      if (isUmkm) params.set('divisi', 'UMKM');
 
       const res = await fetch(`/api/barang-masuk?${params.toString()}`);
       const json = await res.json();
@@ -198,7 +206,7 @@ export default function BarangMasuk() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('/api/inventory?limit=500');
+      const res = await fetch(`/api/inventory?limit=500&divisi=${isUmkm ? 'UMKM' : 'SEMUA'}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setInventoryList(json.data);
@@ -208,7 +216,7 @@ export default function BarangMasuk() {
 
   const fetchSuppliers = async () => {
     try {
-      const res = await fetch('/api/suppliers');
+      const res = await fetch(`/api/suppliers?divisi=${division}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setSuppliers(json.data);
@@ -220,7 +228,7 @@ export default function BarangMasuk() {
     fetchData();
     fetchInventory();
     fetchSuppliers();
-  }, [startDate, endDate]);
+  }, [startDate, endDate, division]);
 
   // ============================================================
   // SECTION: Handlers
@@ -235,7 +243,7 @@ export default function BarangMasuk() {
       satuan: 'pcs',
       isiKarton: '',
       hargaBeli: selected?.hargaBeli ? String(selected.hargaBeli) : prev.hargaBeli,
-      supplier: selected?.supplier || prev.supplier || (suppliers[0]?.nama || ''),
+      supplier: selected?.supplier || prev.supplier || (isUmkm ? '' : suppliers[0]?.nama || ''),
     }));
   };
 
@@ -252,7 +260,7 @@ export default function BarangMasuk() {
   };
 
   const openModal = (jenis: 'PEMBELIAN' | 'RETUR' = 'PEMBELIAN') => {
-    if (jenis === 'PEMBELIAN' && suppliers.length === 0) {
+    if (!isUmkm && jenis === 'PEMBELIAN' && suppliers.length === 0) {
       showToast(
         'warning',
         'Belum Ada Suplier Terdaftar!',
@@ -264,13 +272,18 @@ export default function BarangMasuk() {
 
     setForm({
       ...initialForm,
-      supplier: suppliers[0]?.nama || '',
+      supplier: isUmkm ? '' : suppliers[0]?.nama || '',
       diterimaOleh: session?.user?.name || '',
     });
     setFotoPenerimaan([]);
     setJenisMasuk(jenis);
     setIsModalOpen(true);
   };
+
+  // Pembelian pasar (UMKM): tanpa suplier dan selalu lunas
+  const dariPasar = isUmkm && form.sumberBeli === 'pasar';
+  const skemaBayar = dariPasar ? 'lunas' : form.skemaBayar;
+  const saranPasar = [...new Set(data.map((d) => d.namaPasar).filter((n): n is string => Boolean(n)))];
 
   const calculatedTotalBeli = Math.max(0, (Number(form.qty) || 0) * (Number(form.hargaBeli) || 0));
 
@@ -310,7 +323,7 @@ export default function BarangMasuk() {
       return;
     }
 
-    if (!form.supplier?.trim()) {
+    if (!dariPasar && !form.supplier?.trim()) {
       showToast('warning', 'Pilih Suplier!', 'Barang masuk wajib mencantumkan asal suplier pemasok.', 'Validasi Form');
       return;
     }
@@ -331,9 +344,10 @@ export default function BarangMasuk() {
         isiKarton: pakaiKarton && !isiMaster ? isiKarton : null,
         hargaBeli: Number(form.hargaBeli) || 0,
         totalBeli: calculatedTotalBeli,
-        supplier: form.supplier.trim(),
-        skemaBayar: form.skemaBayar,
-        jatuhTempo: form.skemaBayar === 'hutang' ? form.jatuhTempo : null,
+        supplier: dariPasar ? '' : form.supplier.trim(),
+        ...(isUmkm ? { divisi: 'UMKM', sumberBeli: form.sumberBeli, namaPasar: dariPasar ? form.namaPasar.trim() || null : null, metodeBayar: form.metodeBayar } : {}),
+        skemaBayar,
+        jatuhTempo: skemaBayar === 'hutang' ? form.jatuhTempo : null,
         noFaktur: form.noFaktur.trim() || null,
         diterimaOleh: form.diterimaOleh.trim() || null,
         fotoPenerimaan: fotoPenerimaan[0] || null,
@@ -442,7 +456,7 @@ export default function BarangMasuk() {
         const q = search.toLowerCase();
         const matchSku = item.sku.toLowerCase().includes(q);
         const matchNama = item.namaBarang.toLowerCase().includes(q);
-        const matchSup = (item.supplier || '').toLowerCase().includes(q);
+        const matchSup = (item.supplier || item.namaPasar || '').toLowerCase().includes(q);
         const matchFaktur = (item.noFaktur || '').toLowerCase().includes(q);
         if (!matchSku && !matchNama && !matchSup && !matchFaktur) return false;
       }
@@ -467,7 +481,7 @@ export default function BarangMasuk() {
           header: 'Total Pembelian (Rp)',
           accessor: (r) => Number(r.totalBeli || Number(r.qty) * Number(r.hargaBeli || 0)),
         },
-        { header: 'Suplier Pemasok', accessor: (r) => r.supplier || '-' },
+        { header: 'Suplier Pemasok', accessor: (r) => r.supplier || (r.sumberBeli === 'pasar' ? `Pasar${r.namaPasar ? `: ${r.namaPasar}` : ''}` : '-') },
         {
           header: 'Skema Bayar',
           accessor: (r) => (r.skemaBayar === 'hutang' ? 'Hutang (Tempo)' : 'Bayar Lunas (Kas)'),
@@ -581,14 +595,14 @@ export default function BarangMasuk() {
           <div ref={refMenuCatat} className="relative">
             <button
               type="button"
-              onClick={() => setMenuCatat((v) => !v)}
-              aria-haspopup="menu"
-              aria-expanded={menuCatat}
+              onClick={() => (isUmkm ? openModal('PEMBELIAN') : setMenuCatat((v) => !v))}
+              aria-haspopup={isUmkm ? 'dialog' : 'menu'}
+              aria-expanded={isUmkm ? isModalOpen : menuCatat}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-sm transition-colors bg-emerald-600 hover:bg-emerald-700 active:scale-[0.97] print:hidden"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Catat Barang Masuk</span>
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />
+              {!isUmkm && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />}
             </button>
             {menuCatat && (
               <div role="menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl z-40 animate-in fade-in zoom-in-95 duration-150">
@@ -629,10 +643,12 @@ export default function BarangMasuk() {
       </header>
 
       {/* PO Dalam Proses: "Barang Datang" -> Faktur Pembelian -> stok masuk */}
-      <PoDalamProses
-        onReceived={fetchData}
-        notify={(type, message, penyebab) => showToast(type, message, penyebab)}
-      />
+      {!isUmkm && (
+        <PoDalamProses
+          onReceived={fetchData}
+          notify={(type, message, penyebab) => showToast(type, message, penyebab)}
+        />
+      )}
 
       {/* 2. Filter Periode Custom Fleksibel: Jam, Hari, Minggu, Bulan, Tahun */}
       <DateTimeFilterBar
@@ -735,6 +751,10 @@ export default function BarangMasuk() {
                         {row.supplier && row.jenis === 'RETUR_PELANGGAN' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 font-medium border border-amber-200">
                             👤 {row.supplier}
+                          </span>
+                        ) : row.sumberBeli === 'pasar' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800 font-medium border border-teal-200">
+                            Pasar{row.namaPasar ? `: ${row.namaPasar}` : ''}
                           </span>
                         ) : row.supplier ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 font-medium border border-blue-200">
@@ -1061,8 +1081,42 @@ export default function BarangMasuk() {
                       <span>Suplier &amp; Skema Pembayaran</span>
                     </div>
 
+                    {isUmkm && (
+                      <fieldset>
+                        <legend className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Beli dari</legend>
+                        <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                          {(['pasar', 'suplier'] as const).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              aria-pressed={form.sumberBeli === s}
+                              onClick={() => setForm({ ...form, sumberBeli: s })}
+                              className={`h-11 rounded-lg text-xs font-bold touch-manipulation ${form.sumberBeli === s ? 'bg-white text-slate-900 shadow-xs ring-1 ring-emerald-300' : 'text-slate-600 hover:text-slate-900'}`}
+                            >
+                              {s === 'pasar' ? 'Pasar / tanpa suplier' : 'Suplier'}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                    )}
+
+                    {dariPasar && (
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Nama pasar / toko (boleh kosong)
+                        <input
+                          type="text"
+                          list="saran-pasar"
+                          maxLength={150}
+                          value={form.namaPasar}
+                          onChange={(e) => setForm({ ...form, namaPasar: e.target.value })}
+                          className="mt-1.5 w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm font-semibold normal-case text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
+                        />
+                        <datalist id="saran-pasar">{saranPasar.map((n) => <option key={n} value={n} />)}</datalist>
+                      </label>
+                    )}
+
                     {/* Pilih Suplier Resmi */}
-                    <div>
+                    <div className={dariPasar ? 'hidden' : undefined}>
                       <div className="flex items-center justify-between mb-1.5">
                         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
                           Suplier Pemasok <span className="text-red-500">*</span>
@@ -1075,7 +1129,8 @@ export default function BarangMasuk() {
                         </Link>
                       </div>
                       <select
-                        required
+                        required={!dariPasar}
+                        aria-label="Suplier pemasok"
                         value={form.supplier}
                         onChange={(e) => setForm({ ...form, supplier: e.target.value })}
                         className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition bg-white font-semibold text-slate-800"
@@ -1089,8 +1144,23 @@ export default function BarangMasuk() {
                       </select>
                     </div>
 
+                    {dariPasar && <p className="text-[11px] text-slate-600">Pembelian dari pasar selalu dibayar lunas.</p>}
+                    {isUmkm && skemaBayar === 'lunas' && (
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                        Dibayar dengan
+                        <select
+                          value={form.metodeBayar}
+                          onChange={(e) => setForm({ ...form, metodeBayar: e.target.value as 'tunai' | 'transfer' })}
+                          className="mt-1.5 w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold normal-case text-slate-800"
+                        >
+                          <option value="tunai">Tunai</option>
+                          <option value="transfer">Transfer Bank</option>
+                        </select>
+                      </label>
+                    )}
+
                     {/* Pilihan Skema Pembayaran: Segmented Pill LUNAS vs HUTANG */}
-                    <div>
+                    <div className={dariPasar ? 'hidden' : undefined}>
                       <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
                         Skema Bayar ke Suplier <span className="text-red-500">*</span>
                       </label>
@@ -1130,7 +1200,7 @@ export default function BarangMasuk() {
                     </div>
 
                     {/* Jika Skema Hutang: Input Tanggal Jatuh Tempo */}
-                    {form.skemaBayar === 'hutang' && (
+                    {skemaBayar === 'hutang' && (
                       <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1.5 animate-in fade-in duration-150">
                         <label className="block text-xs font-bold text-amber-900 uppercase tracking-wider">
                           Tanggal Jatuh Tempo Pembayaran <span className="text-red-500">*</span>

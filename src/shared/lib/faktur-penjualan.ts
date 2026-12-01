@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, fakturPenjualan, inventory, keuangan, logs } from '@/shared/lib/db/schema';
-import { BusinessError, decrementStock, incrementStock } from '@/shared/lib/stock';
+import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
 import { hitungFaktur, LABEL_METODE, type MetodeBayar } from '@/shared/lib/faktur-hitung';
 import { fakturPunyaRetur } from '@/shared/lib/retur-pelanggan';
 import { AKUN, balikJurnal, barisJurnalAktif, penerimaKas, posting } from '@/shared/lib/jurnal';
@@ -87,6 +87,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
     const hpp = rp(qtyPcs * (Number(p?.hargaBeli ?? 0) || 0));
     totalHpp = rp(totalHpp + hpp);
     // Kurangi stok hanya bila masih cukup (aman dari transaksi bersamaan)
+    await wajibSkuMode(tx, b.sku, f.divisi);
     const inv = await decrementStock(tx, b.sku, qtyPcs, f.cabang);
     const [row] = await tx
       .insert(barangKeluar)

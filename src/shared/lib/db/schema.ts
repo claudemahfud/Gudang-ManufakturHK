@@ -60,7 +60,10 @@ export const barangMasuk = pgTable('barang_masuk', {
   satuan: varchar('satuan', { length: 20 }).notNull().default('pcs'),
   hargaBeli: decimal('harga_beli', { precision: 15, scale: 2 }).default('0'),
   totalBeli: decimal('total_beli', { precision: 15, scale: 2 }).default('0'),
-  supplier: varchar('supplier', { length: 150 }).notNull(), // Wajib ada supplier pemasok
+  supplier: varchar('supplier', { length: 150 }).notNull(), // Wajib ada suplier, kecuali pembelian pasar UMKM ('')
+  sumberBeli: varchar('sumber_beli', { length: 10 }).notNull().default('suplier'), // 'suplier' | 'pasar' (migrasi 023)
+  namaPasar: varchar('nama_pasar', { length: 150 }),
+  metodeBayar: varchar('metode_bayar', { length: 10 }).notNull().default('tunai'), // kas keluar pembelian lunas
   noFaktur: varchar('no_faktur', { length: 100 }),
   skemaBayar: varchar('skema_bayar', { length: 30 }).notNull().default('lunas'), // 'lunas' | 'hutang' | 'retur'
   jenis: varchar('jenis', { length: 30 }).notNull().default('PEMBELIAN'), // PEMBELIAN | RETUR_PELANGGAN
@@ -275,6 +278,7 @@ export const kontak = pgTable('kontak', {
   id: uuid('id').primaryKey().defaultRandom(),
   nama: varchar('nama', { length: 150 }).notNull(),
   tipe: varchar('tipe', { length: 20 }).notNull().default('pelanggan'), // pelanggan | supplier | keduanya
+  divisi: varchar('divisi', { length: 30 }).notNull().default('SEMUA'), // 'UMKM' = daftar terpisah (migrasi 023)
   telepon: varchar('telepon', { length: 30 }),
   alamat: text('alamat'),
   email: varchar('email', { length: 100 }),

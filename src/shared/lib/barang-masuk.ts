@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, hutangSupplier, inventory, keuangan } from '@/shared/lib/db/schema';
-import { BusinessError, incrementStock } from '@/shared/lib/stock';
-import { AKUN, posting } from '@/shared/lib/jurnal';
+import { BusinessError, incrementStock, wajibSatuUsaha } from '@/shared/lib/stock';
+import { AKUN, akunKas, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 
 // ============================================================
@@ -20,7 +20,10 @@ export interface BarangMasukInput {
   qty: number;
   satuan: string;
   hargaBeli: number;
-  supplier: string;
+  supplier: string; // '' hanya untuk pembelian pasar UMKM
+  sumberBeli?: 'suplier' | 'pasar';
+  namaPasar?: string | null;
+  metodeBayar?: MetodeBeli;
   noFaktur: string | null;
   skemaBayar: 'lunas' | 'hutang';
   jatuhTempo: Date | null;
@@ -32,6 +35,35 @@ export interface BarangMasukInput {
   user: string;
   /** Isi per karton dari form, dipakai (dan disimpan ke master) bila master belum punya */
   isiKarton?: number | null;
+}
+
+export type MetodeBeli = 'tunai' | 'transfer';
+
+/** Teks asal pembelian untuk keterangan kas dan jurnal. */
+export function labelAsal(supplier: string | null | undefined, namaPasar?: string | null) {
+  if (supplier?.trim()) return `suplier ${supplier.trim()}`;
+  const nama = namaPasar?.trim();
+  if (!nama) return 'Pasar';
+  return /^(pasar|toko|warung)/i.test(nama) ? nama : `Pasar ${nama}`;
+}
+
+/**
+ * Aturan asal pembelian. Suplier wajib, kecuali Mode UMKM yang boleh membeli dari pasar.
+ * Pembelian tanpa suplier selalu lunas: permintaan hutang ditolak, bukan diubah diam-diam.
+ */
+export function asalPembelian(
+  divisi: string,
+  p: { sumberBeli?: unknown; supplier?: unknown; namaPasar?: unknown; skemaBayar: 'lunas' | 'hutang' }
+): { sumberBeli: 'suplier' | 'pasar'; supplier: string; namaPasar: string | null } {
+  const supplier = typeof p.supplier === 'string' ? p.supplier.trim() : '';
+  const pasar = divisi === 'UMKM' && (p.sumberBeli === 'pasar' || (p.sumberBeli !== 'suplier' && !supplier));
+  if (!pasar) {
+    if (!supplier) throw new BusinessError('Suplier wajib dipilih');
+    return { sumberBeli: 'suplier', supplier, namaPasar: null };
+  }
+  if (p.skemaBayar === 'hutang') throw new BusinessError('Pembelian tanpa suplier selalu lunas. Pilih suplier bila ingin mencatat hutang.');
+  const nama = typeof p.namaPasar === 'string' ? p.namaPasar.trim().slice(0, 150) : '';
+  return { sumberBeli: 'pasar', supplier: '', namaPasar: nama || null };
 }
 
 const ALIAS_KARTON = ['karton', 'krt', 'ctn', 'dus', 'dos', 'box'];
@@ -75,6 +107,7 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
     .where(eq(inventory.sku, input.sku))
     .for('update')
     .limit(1);
+  if (existingInv) wajibSatuUsaha(input.sku, existingInv.divisi, input.divisi);
 
   // Stok & HPP selalu disimpan per pcs; catatan menyimpan qty/harga per pcs
   const k = konversiKePcs(input.satuan, input.qty, input.hargaBeli, existingInv, input.isiKarton);
@@ -105,6 +138,9 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
       hargaBeli: String(it.hargaBeli),
       totalBeli: String(totalBeli),
       supplier: it.supplier,
+      sumberBeli: it.sumberBeli ?? 'suplier',
+      namaPasar: it.namaPasar ?? null,
+      metodeBayar: it.metodeBayar ?? 'tunai',
       noFaktur: it.noFaktur,
       skemaBayar: it.skemaBayar,
       jatuhTempo: it.jatuhTempo,
@@ -134,7 +170,8 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
       .update(inventory)
       .set({
         hargaBeli: String(finalHargaBeli),
-        supplier: it.supplier,
+        // pembelian pasar tidak menghapus suplier yang sudah tercatat di master
+        ...(it.supplier ? { supplier: it.supplier } : {}),
         ...(simpanIsiKeMaster ? { pakaiKarton: true, settingPcs: k.isi } : {}),
         updatedAt: new Date(),
       })
@@ -146,7 +183,7 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
       stok: 0, // diisi incrementStock di bawah
       hargaBeli: String(it.hargaBeli),
       hargaJual: '0',
-      supplier: it.supplier,
+      supplier: it.supplier || null,
       divisi: it.divisi,
       cabang: it.cabang,
       tipeItem: it.divisi === 'FNB' ? 'bahan_baku' : 'barang_jadi',
@@ -171,6 +208,8 @@ export interface PembayaranPembelianInput {
   divisi: string;
   cabang: string;
   uraian: string; // ringkasan barang untuk keterangan kas / catatan hutang
+  namaPasar?: string | null;
+  metodeBayar?: MetodeBeli;
   user: string;
 }
 
@@ -179,7 +218,10 @@ export interface PembayaranPembelianInput {
  * Jurnal: Dr Persediaan / Cr Kas Tunai (lunas) atau Cr Hutang Usaha (kredit).
  */
 export async function catatPembayaranPembelian(tx: Tx, p: PembayaranPembelianInput) {
+  if (p.skemaBayar === 'hutang' && !p.supplier.trim()) throw new BusinessError('Hutang wajib punya suplier');
   if (p.total <= 0) return;
+  const asal = labelAsal(p.supplier, p.namaPasar);
+  const akunBayar = akunKas(p.metodeBayar ?? 'tunai');
   // Nomor faktur hutang wajib sama dengan barang_masuk.no_faktur (pembatalan mencari hutang lewat nomor ini)
   const noFaktur = p.noFaktur || (await nomorUrut(tx, 'BM', p.tanggal));
 
@@ -191,7 +233,7 @@ export async function catatPembayaranPembelian(tx: Tx, p: PembayaranPembelianInp
       jumlah: String(p.total),
       divisi: p.divisi,
       cabang: p.cabang,
-      keterangan: `Pembelian lunas ${p.uraian} dari suplier ${p.supplier}. Faktur: ${p.noFaktur || '-'}`,
+      keterangan: `Pembelian lunas ${p.uraian} dari ${asal}. Faktur: ${p.noFaktur || '-'}`,
       createdBy: p.user,
     });
   } else {
@@ -214,11 +256,11 @@ export async function catatPembayaranPembelian(tx: Tx, p: PembayaranPembelianInp
     cabang: p.cabang,
     sumber: 'PEMBELIAN',
     referensi: noFaktur,
-    keterangan: `Pembelian ${p.skemaBayar === 'lunas' ? 'tunai' : 'kredit'} dari ${p.supplier}: ${p.uraian}`,
+    keterangan: `Pembelian ${p.skemaBayar === 'lunas' ? p.metodeBayar ?? 'tunai' : 'kredit'} dari ${asal}: ${p.uraian}`,
     user: p.user,
     baris: [
       { akun: AKUN.PERSEDIAAN, debit: p.total },
-      { akun: p.skemaBayar === 'lunas' ? AKUN.KAS_TUNAI : AKUN.HUTANG_USAHA, kredit: p.total },
+      { akun: p.skemaBayar === 'lunas' ? akunBayar : AKUN.HUTANG_USAHA, kredit: p.total },
     ],
   });
 }

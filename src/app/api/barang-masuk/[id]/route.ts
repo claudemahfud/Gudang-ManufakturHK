@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, hutangSupplier, inventory, keuangan, logs, returBarang } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_WAREHOUSE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { and, eq } from 'drizzle-orm';
 import { BusinessError, decrementStock, errorResponse } from '@/shared/lib/stock';
 import { batalkanReturPelanggan } from '@/shared/lib/retur-pelanggan';
-import { AKUN, cabangFranchise, posting } from '@/shared/lib/jurnal';
+import { AKUN, akunKas, cabangFranchise, posting } from '@/shared/lib/jurnal';
+import { labelAsal } from '@/shared/lib/barang-masuk';
+import { ROLE_UMKM, modeDiizinkan } from '@/shared/lib/mode';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -20,7 +22,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authResult = await requireAuthRole(ROLES_WAREHOUSE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_WAREHOUSE));
     if (!authResult.authorized) return authResult.response;
 
     const { id } = await params;
@@ -30,12 +32,16 @@ export async function DELETE(
       // Retur pelanggan: batalkan returnya utuh (stok, piutang, refund, catatan retur)
       const [retur] = await tx.select({ id: returBarang.id }).from(returBarang).where(eq(returBarang.barangMasukId, id)).limit(1);
       if (retur) {
+        // Retur Pelanggan bukan menu UMKM
+        if (authResult.userRole === ROLE_UMKM) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
         await batalkanReturPelanggan(tx, retur.id, user);
         return;
       }
       // Hapus & ambil barisnya dalam satu langkah (aman dari klik ganda)
       const [item] = await tx.delete(barangMasuk).where(eq(barangMasuk.id, id)).returning();
-      if (!item) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
+      // Catatan milik Mode yang bukan hak akun diperlakukan seperti tidak ada (transaksi dibatalkan)
+      if (!item || !modeDiizinkan(authResult.user, item.divisi)) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
+      const asal = labelAsal(item.supplier, item.namaPasar);
 
       // Rollback stok; ditolak bila barangnya sudah terjual/terpakai
       try {
@@ -53,7 +59,7 @@ export async function DELETE(
       // Cabang franchise: barang kiriman Dapur Pusat, bukan pembelian perusahaan.
       const nilaiBeli = rp(Number(item.totalBeli) || 0);
       if (nilaiBeli > 0 && !(await cabangFranchise(tx, item.cabang))) {
-        let akunLawan: string = AKUN.KAS_TUNAI;
+        let akunLawan: string = akunKas(item.metodeBayar);
         if (item.skemaBayar === 'hutang') {
           const [h] = await tx
             .select()
@@ -63,7 +69,9 @@ export async function DELETE(
             .limit(1);
           if (!h || Number(h.sisaHutang) + 0.009 < nilaiBeli) {
             throw new BusinessError(
-              'Barang masuk tidak bisa dihapus: hutang fakturnya tidak ditemukan atau sudah dibayar. Catat retur ke suplier lewat Jurnal Manual.'
+              item.divisi === 'UMKM'
+                ? 'Barang masuk tidak bisa dihapus: hutangnya sudah dibayar sebagian. Batalkan dulu pembayarannya di menu Hutang.'
+                : 'Barang masuk tidak bisa dihapus: hutang fakturnya tidak ditemukan atau sudah dibayar. Catat retur ke suplier lewat Jurnal Manual.'
             );
           }
           const sisa = rp(Number(h.sisaHutang) - nilaiBeli);
@@ -80,7 +88,7 @@ export async function DELETE(
             jumlah: String(nilaiBeli),
             divisi: item.divisi,
             cabang: item.cabang,
-            keterangan: `Pembatalan barang masuk ${item.sku} x${item.qty} dari ${item.supplier}. Faktur: ${item.noFaktur || '-'}`,
+            keterangan: `Pembatalan barang masuk ${item.sku} x${item.qty} dari ${asal}. Faktur: ${item.noFaktur || '-'}`,
             createdBy: authResult.user?.username ?? null,
           });
         }
@@ -94,7 +102,7 @@ export async function DELETE(
           cabang: item.cabang,
           sumber: 'BATAL_PEMBELIAN',
           referensi: item.noFaktur ?? item.id,
-          keterangan: `Batal barang masuk ${item.sku} x${item.qty} dari ${item.supplier}`,
+          keterangan: `Batal barang masuk ${item.sku} x${item.qty} dari ${asal}`,
           user,
           baris: [
             { akun: akunLawan, debit: nilaiBeli },

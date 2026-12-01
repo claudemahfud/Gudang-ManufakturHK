@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 // ============================================================
 // PAGE: Manajemen Kontak Mitra & Pelanggan
@@ -20,6 +21,7 @@ interface KontakItem {
 }
 
 export default function Kontak() {
+  const { division } = useDivision();
   const [data, setData] = useState<KontakItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -41,7 +43,7 @@ export default function Kontak() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/kontak');
+      const res = await fetch(`/api/kontak?divisi=${division}`);
       const json = await res.json();
       if (json.success) setData(json.data);
     } catch {
@@ -53,7 +55,7 @@ export default function Kontak() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [division]);
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
@@ -83,7 +85,7 @@ export default function Kontak() {
       const res = await fetch('/api/kontak', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, divisi: division }),
       });
       const json = await res.json();
       if (json.success) {

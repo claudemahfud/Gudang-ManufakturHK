@@ -92,7 +92,7 @@ function parseSatuanMaster(raw: string): { angka: string; unit: string } {
 }
 
 export default function Inventory() {
-  const { division, isManufaktur, isFnb } = useDivision();
+  const { division, isManufaktur, isFnb, isUmkm } = useDivision();
 
   // State Data & Query
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -191,7 +191,7 @@ export default function Inventory() {
   useEffect(() => {
     async function loadSuppliers() {
       try {
-        const res = await fetch('/api/suppliers');
+        const res = await fetch(`/api/suppliers?divisi=${division}`);
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
           setSuppliers(json.data);
@@ -201,7 +201,7 @@ export default function Inventory() {
       }
     }
     loadSuppliers();
-  }, [refreshKey]);
+  }, [refreshKey, division]);
 
   // Handle Search Input dengan Debounce Timer Ref
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -229,7 +229,7 @@ export default function Inventory() {
   // ============================================================
 
   const openCreateModal = () => {
-    if (suppliers.length === 0) {
+    if (!isUmkm && suppliers.length === 0) {
       showToast(
         'warning',
         'Belum Ada Suplier Terdaftar!',
@@ -241,7 +241,7 @@ export default function Inventory() {
     setModalMode('create');
     setForm({
       ...initialForm,
-      supplier: suppliers[0]?.nama || '',
+      supplier: isUmkm ? '' : suppliers[0]?.nama || '',
     });
     setFormError(null);
     setModalOpen(true);
@@ -252,7 +252,7 @@ export default function Inventory() {
     setForm({
       sku: item.sku,
       namaBarang: item.namaBarang,
-      supplier: item.supplier || suppliers[0]?.nama || '',
+      supplier: item.supplier || (isUmkm ? '' : suppliers[0]?.nama || ''),
       brand: item.brand || '',
       gramasi: item.gramasi || '',
       varian: item.varian || '',
@@ -299,7 +299,7 @@ export default function Inventory() {
     setFormError(null);
 
     // Validasi sederhana
-    if (!form.sku.trim()) {
+    if (!isUmkm && !form.sku.trim()) {
       setFormError('Kode SKU wajib diisi');
       return;
     }
@@ -307,7 +307,7 @@ export default function Inventory() {
       setFormError('Nama Barang wajib diisi');
       return;
     }
-    if (!form.supplier?.trim()) {
+    if (!isUmkm && !form.supplier?.trim()) {
       setFormError('Suplier wajib dipilih sebagai sumber asal barang');
       return;
     }
@@ -380,7 +380,7 @@ export default function Inventory() {
       showToast(
         'success',
         modalMode === 'create'
-          ? `Barang ${payload.sku} berhasil ditambahkan!`
+          ? `Barang ${json.data?.sku ?? payload.sku} berhasil ditambahkan!`
           : `Barang ${payload.sku} berhasil diperbarui!`
       );
 
@@ -995,7 +995,7 @@ export default function Inventory() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                          Suplier Asal Barang <span className="text-red-500">*</span>
+                          Suplier Asal Barang {isUmkm ? '(boleh kosong)' : <span className="text-red-500">*</span>}
                         </label>
                         <a
                           href="/suplier"
@@ -1005,13 +1005,14 @@ export default function Inventory() {
                         </a>
                       </div>
                       <select
-                        required
+                        required={!isUmkm}
                         disabled={submitting}
+                        aria-label="Suplier asal barang"
                         value={form.supplier}
                         onChange={(e) => setForm((p) => ({ ...p, supplier: e.target.value }))}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm bg-white font-medium text-gray-800"
                       >
-                        <option value="">-- Pilih Suplier Resmi --</option>
+                        <option value="">{isUmkm ? 'Tanpa suplier (beli di pasar)' : '-- Pilih Suplier Resmi --'}</option>
                         {suppliers.map((s) => (
                           <option key={s.id} value={s.nama}>
                             {s.nama} {s.kode ? `(${s.kode})` : ''}
@@ -1027,15 +1028,16 @@ export default function Inventory() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
-                          Kode SKU <span className="text-red-500">*</span>
+                          Kode SKU {isUmkm ? '(boleh kosong)' : <span className="text-red-500">*</span>}
                         </label>
                         <input
                           type="text"
-                          required
+                          required={!isUmkm}
+                          aria-label="Kode SKU"
                           disabled={modalMode === 'edit' || submitting}
                           value={form.sku}
                           onChange={(e) => setForm((p) => ({ ...p, sku: e.target.value.toUpperCase() }))}
-                          placeholder="Contoh: SKU-001"
+                          placeholder={isUmkm ? 'Kosongkan: dibuat otomatis (UMKM-0001)' : 'Contoh: SKU-001'}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm disabled:bg-gray-100 font-mono"
                         />
                         {modalMode === 'edit' && (

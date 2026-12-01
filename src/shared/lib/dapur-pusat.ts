@@ -10,7 +10,7 @@ import {
   resepItems,
   stokCabang,
 } from '@/shared/lib/db/schema';
-import { BusinessError, decrementStock, incrementStock, normalizeSku } from '@/shared/lib/stock';
+import { BusinessError, decrementStock, incrementStock, normalizeSku, wajibSkuMode } from '@/shared/lib/stock';
 import { evaluasiHarga, hitungHpp, pemakaianBahan } from '@/shared/lib/resep-hitung';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, posting } from '@/shared/lib/jurnal';
@@ -204,7 +204,11 @@ export async function buatProduksi(
   const hppTotal = Math.round((biayaBahan + biayaLain) * 100) / 100;
   const hppPerUnit = Math.round((hppTotal / hasilQty) * 100) / 100;
 
-  for (const b of pemakaian) await decrementStock(tx, b.sku, b.qty, DAPUR_PUSAT);
+  await wajibSkuMode(tx, menuSku, 'FNB');
+  for (const b of pemakaian) {
+    await wajibSkuMode(tx, b.sku, 'FNB');
+    await decrementStock(tx, b.sku, b.qty, DAPUR_PUSAT);
+  }
 
   // Rata-rata tertimbang harga beli produk jadi (stok lama × harga lama + hasil × HPP)
   const stokLama = Math.max(0, Number(produk.stok) || 0);

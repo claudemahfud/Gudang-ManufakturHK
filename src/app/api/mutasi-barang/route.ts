@@ -3,14 +3,7 @@ import { db } from '@/shared/lib/db';
 import { mutasiBarang, masterCabang, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, inArray } from 'drizzle-orm';
-import {
-  decrementStock,
-  errorResponse,
-  incrementStock,
-  normalizeSku,
-  parsePositiveInt,
-  resolveCabang,
-} from '@/shared/lib/stock';
+import { decrementStock, errorResponse, incrementStock, normalizeSku, parsePositiveInt, resolveCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { modeNonUmkm } from '@/shared/lib/mode';
 
@@ -94,6 +87,7 @@ export async function POST(req: Request) {
 
     // Kurangi stok asal & tambah stok tujuan dalam satu transaksi
     const row = await db.transaction(async (tx) => {
+      await wajibSkuMode(tx, sku, divisi);
       const inv = await decrementStock(tx, sku, qty, dari);
       await incrementStock(tx, sku, qty, ke);
 

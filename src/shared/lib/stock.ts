@@ -28,6 +28,36 @@ export function normalizeSku(sku: unknown): string {
   return typeof sku === 'string' ? sku.trim().toUpperCase() : '';
 }
 
+/**
+ * Stok tidak mengenal Mode, jadi setiap jalur tulis yang menerima SKU dari klien wajib memanggil ini:
+ * barang UMKM tidak boleh disentuh Mode lain, dan sebaliknya. SKU yang belum ada diloloskan.
+ * Silang MANUFAKTUR - FNB sengaja dibiarkan seperti sebelumnya.
+ */
+export async function wajibSkuMode(ex: Executor, sku: string, mode: string) {
+  const [inv] = await ex.select({ divisi: inventory.divisi }).from(inventory).where(eq(inventory.sku, sku)).limit(1);
+  if (inv) wajibSatuUsaha(sku, inv.divisi, mode);
+}
+
+export function wajibSatuUsaha(sku: string, divisiBarang: string, mode: string) {
+  if ((divisiBarang === 'UMKM') !== (mode === 'UMKM')) {
+    throw new BusinessError(`SKU ${sku} sudah dipakai usaha lain. Pakai SKU lain.`);
+  }
+}
+
+/** SKU otomatis barang UMKM (UMKM-0001, ...). Nomor tidak pernah dipakai ulang. Panggil di dalam transaksi. */
+export async function skuUmkmBaru(tx: Executor): Promise<string> {
+  for (let i = 0; i < 100; i++) {
+    const rows = await tx.execute(sql`
+      INSERT INTO nomor_urut (prefix, tanggal, terakhir) VALUES ('SKUUMKM', '2000-01-01', 1)
+      ON CONFLICT (prefix, tanggal) DO UPDATE SET terakhir = nomor_urut.terakhir + 1
+      RETURNING terakhir`);
+    const sku = `UMKM-${String((rows as unknown as { terakhir: number }[])[0].terakhir).padStart(4, '0')}`;
+    const [ada] = await tx.select({ id: inventory.id }).from(inventory).where(eq(inventory.sku, sku)).limit(1);
+    if (!ada) return sku; // nomor yang sudah diketik manual dilewati
+  }
+  throw new BusinessError('Gagal membuat SKU otomatis. Isi SKU secara manual.');
+}
+
 /** Bilangan bulat > 0, selain itu null. */
 export function parsePositiveInt(value: unknown): number | null {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;

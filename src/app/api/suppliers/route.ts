@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { kontak, logs, hutangSupplier, inventory } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_EXECUTIVE } from '@/shared/lib/auth/rbac';
-import { desc, or, eq, sql } from 'drizzle-orm';
+import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm, tolakMode } from '@/shared/lib/auth/rbac';
+import { desc, or, eq, sql, and, inArray } from 'drizzle-orm';
+import { modeDiizinkan } from '@/shared/lib/mode';
+import { divisiKontak, kontakDalamMode } from '@/shared/lib/kontak-mode';
 
 // ============================================================
 // API: /api/suppliers
@@ -16,11 +18,15 @@ export async function GET(req: NextRequest) {
     const authResult = await requireAuthRole();
     if (!authResult.authorized) return authResult.response;
 
+    const mode = modeDiizinkan(authResult.user, new URL(req.url).searchParams.get('divisi'));
+    if (!mode) return tolakMode();
+    const divisiData = mode === 'UMKM' ? ['UMKM'] : ['MANUFAKTUR', 'FNB'];
+
     // Ambil data supplier dari tabel kontak
     const suppliers = await db
       .select()
       .from(kontak)
-      .where(or(eq(kontak.tipe, 'supplier'), eq(kontak.tipe, 'keduanya')))
+      .where(and(or(eq(kontak.tipe, 'supplier'), eq(kontak.tipe, 'keduanya')), kontakDalamMode(mode)))
       .orderBy(desc(kontak.createdAt));
 
     // Ambil rekap hutang berjalan per supplier
@@ -30,7 +36,7 @@ export async function GET(req: NextRequest) {
         totalSisaHutang: sql<number>`COALESCE(SUM(${hutangSupplier.sisaHutang}), 0)`,
       })
       .from(hutangSupplier)
-      .where(sql`${hutangSupplier.status} != 'lunas'`)
+      .where(and(sql`${hutangSupplier.status} != 'lunas'`, inArray(hutangSupplier.divisi, divisiData)))
       .groupBy(hutangSupplier.supplier);
 
     const debtMap = new Map<string, number>();
@@ -45,7 +51,7 @@ export async function GET(req: NextRequest) {
         count: sql<number>`COUNT(*)`,
       })
       .from(inventory)
-      .where(sql`${inventory.supplier} IS NOT NULL`)
+      .where(and(sql`${inventory.supplier} IS NOT NULL`, inArray(inventory.divisi, divisiData)))
       .groupBy(inventory.supplier);
 
     const prodMap = new Map<string, number>();
@@ -78,11 +84,13 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const authResult = await requireAuthRole(ROLES_EXECUTIVE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_EXECUTIVE));
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
     const { nama, telepon, alamat, email, keterangan } = body;
+    const mode = modeDiizinkan(authResult.user, body.divisi);
+    if (!mode) return tolakMode();
 
     if (!nama || !nama.trim()) {
       return NextResponse.json(
@@ -101,7 +109,7 @@ export async function POST(req: NextRequest) {
     const [existing] = await db
       .select({ id: kontak.id, nama: kontak.nama })
       .from(kontak)
-      .where(sql`LOWER(TRIM(${kontak.nama})) = LOWER(TRIM(${trimmedName}))`)
+      .where(and(sql`LOWER(TRIM(${kontak.nama})) = LOWER(TRIM(${trimmedName}))`, kontakDalamMode(mode)))
       .limit(1);
 
     if (existing) {
@@ -122,6 +130,7 @@ export async function POST(req: NextRequest) {
       .values({
         nama: trimmedName,
         tipe: 'supplier',
+        divisi: divisiKontak(mode),
         telepon: telepon?.trim() || null,
         alamat: alamat?.trim() || null,
         email: email?.trim() || null,

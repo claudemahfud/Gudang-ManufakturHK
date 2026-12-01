@@ -1,8 +1,10 @@
 // ============================================================
-// IDENTITAS & KOP PERUSAHAAN PER DIVISI (MANUFAKTUR vs FNB)
+// IDENTITAS & KOP PERUSAHAAN PER MODE (MANUFAKTUR, FNB, UMKM)
 // ============================================================
 
-export type DivisiPerusahaan = 'MANUFAKTUR' | 'FNB';
+import type { ModeUsaha } from '@/shared/lib/mode';
+
+export type DivisiPerusahaan = ModeUsaha;
 
 export interface IdentitasPerusahaan {
   divisi: DivisiPerusahaan;
@@ -50,10 +52,25 @@ export const DEFAULT_IDENTITAS: Record<DivisiPerusahaan, IdentitasPerusahaan> = 
     izinKemenkumham: 'AHU-0028912',
     logo: null,
   },
+  UMKM: {
+    divisi: 'UMKM',
+    namaPerusahaan: 'USAHA SAYA',
+    badanHukum: 'Usaha Rumahan',
+    tagline: '-',
+    alamat: '-',
+    telepon: '-',
+    email: '-',
+    website: '-',
+    nib: '-',
+    npwp: '-',
+    izinKemenkumham: '-',
+    logo: null,
+  },
 };
 
 export function normalizeDivisiPerusahaan(raw: unknown): DivisiPerusahaan {
   const s = String(raw ?? '').trim().toUpperCase();
+  if (s === 'UMKM') return 'UMKM';
   return s.includes('FNB') || s.includes('FOOD') ? 'FNB' : 'MANUFAKTUR';
 }
 
