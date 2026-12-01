@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
-import { modeDiizinkan } from '@/shared/lib/mode';
+import { modeDiizinkan, peranUmkmBerubah } from '@/shared/lib/mode';
 
 // ============================================================
 // RBAC: Role-Based Access Control Definitions & Privacy Bounds
@@ -219,6 +219,14 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
           { success: false, message: 'Akun tidak aktif atau tidak ditemukan. Silakan login kembali.' },
           { status: 401 }
         ),
+      };
+    }
+    if (peranUmkmBerubah(user.role, segar.role)) {
+      return {
+        authorized: false as const,
+        user: null,
+        userRole: null,
+        response: NextResponse.json({ success: false, message: 'Hak akses akun Anda berubah. Silakan login ulang.' }, { status: 401 }),
       };
     }
     user.role = segar.role;

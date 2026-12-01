@@ -6,6 +6,7 @@ import { desc, eq } from 'drizzle-orm';
 import { hashPassword } from '@/shared/lib/auth/password';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { PENENTU_MULTI_ROLE } from '@/shared/lib/auth/roles';
+import { ROLE_UMKM } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/users
@@ -57,6 +58,11 @@ export async function POST(req: Request) {
       );
     }
 
+    const pengelolaUmkm = role === ROLE_UMKM;
+    if (!pengelolaUmkm && body.divisiAssigned === 'UMKM') {
+      return NextResponse.json({ success: false, message: 'Divisi Gudang UMKM hanya untuk role Pengelola UMKM' }, { status: 400 });
+    }
+
     // Cek username unik
     const [exist] = await db
       .select()
@@ -87,8 +93,9 @@ export async function POST(req: Request) {
         role,
         email: email || null,
         passwordHash,
-        divisiAssigned: body.divisiAssigned || (['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'].includes(role) ? 'ALL' : 'MANUFAKTUR'),
-        cabang: body.cabang || 'Pusat',
+        // Pengelola UMKM selalu terkunci di Gudang UMKM tanpa cabang
+        divisiAssigned: pengelolaUmkm ? 'UMKM' : body.divisiAssigned || (['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'].includes(role) ? 'ALL' : 'MANUFAKTUR'),
+        cabang: pengelolaUmkm ? 'Pusat' : body.cabang || 'Pusat',
         aktif: true,
       })
       .returning({

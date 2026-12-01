@@ -24,11 +24,14 @@ export interface ItemBalancing {
   keterangan: string | null;
 }
 
-/** Kunci barang lalu kembalikan stok saat ini; penjualan bersamaan antre di sini. */
+/**
+ * Kunci barang lalu kembalikan stok saat ini; penjualan bersamaan antre di sini.
+ * Urutannya harus sama dengan decrementStock (stok_cabang dulu, lalu inventory) agar tidak saling mengunci.
+ */
 async function kunciBarang(tx: Tx, sku: string) {
+  const [sc] = await tx.select({ stok: stokCabang.stok }).from(stokCabang).where(and(eq(stokCabang.sku, sku), eq(stokCabang.cabang, CABANG))).for('update').limit(1);
   const [inv] = await tx.select().from(inventory).where(eq(inventory.sku, sku)).for('update').limit(1);
   if (!inv || inv.divisi !== 'UMKM') throw new BusinessError(`Barang ${sku} tidak ditemukan di Gudang UMKM`, 404);
-  const [sc] = await tx.select({ stok: stokCabang.stok }).from(stokCabang).where(and(eq(stokCabang.sku, sku), eq(stokCabang.cabang, CABANG))).for('update').limit(1);
   return { inv, stok: sc?.stok ?? 0 };
 }
 

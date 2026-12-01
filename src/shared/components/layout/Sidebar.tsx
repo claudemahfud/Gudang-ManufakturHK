@@ -332,6 +332,26 @@ export const MENU_HIERARCHY: ParentMenuItem[] = [
   },
 ];
 
+/** Menu Gudang UMKM: satu pengelola, datar tanpa dropdown. */
+const MENU_UMKM: ParentMenuItem[] = [
+  { id: 'u-beranda', title: 'Beranda', icon: LayoutDashboard, href: ROUTES.DASHBOARD },
+  { id: 'u-jual', title: 'Penjualan', icon: ShoppingBag, href: '/penjualan' },
+  { id: 'u-masuk', title: 'Barang Masuk', icon: ArrowDownToLine, href: ROUTES.BARANG_MASUK },
+  { id: 'u-keluar', title: 'Barang Keluar', icon: ArrowUpFromLine, href: ROUTES.BARANG_KELUAR },
+  { id: 'u-rusak', title: 'Barang Rusak', icon: AlertTriangle, href: ROUTES.BARANG_RUSAK },
+  { id: 'u-barang', title: 'Master Barang', icon: Package, href: ROUTES.INVENTORY },
+  { id: 'u-balancing', title: 'Stock Balancing', icon: Scale, href: '/stock-balancing' },
+  { id: 'u-biaya', title: 'Pengeluaran', icon: Receipt, href: '/pengeluaran' },
+  { id: 'u-laporan', title: 'Laporan Penjualan', icon: BarChart3, href: ROUTES.LAPORAN_PENJUALAN },
+  { id: 'u-hutang', title: 'Hutang Suplier', icon: Truck, href: ROUTES.HUTANG },
+  { id: 'u-bon', title: 'Hutang Pelanggan', icon: HandCoins, href: ROUTES.PIUTANG },
+  { id: 'u-uang', title: 'Uang', icon: Wallet, href: '/uang' },
+  { id: 'u-saldo', title: 'Saldo Awal', icon: ClipboardList, href: '/saldo-awal' },
+  { id: 'u-suplier', title: 'Suplier', icon: Building2, href: ROUTES.SUPLIER },
+  { id: 'u-pelanggan', title: 'Pelanggan', icon: BookUser, href: ROUTES.KONTAK },
+  { id: 'u-profil', title: 'Profil Usaha', icon: Store, href: '/profil-usaha' },
+];
+
 interface SidebarProps {
   /** Semua role pengguna (utama + tambahan); kosong = belum dimuat. */
   userRoles?: string[];
@@ -346,6 +366,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
     division,
     isManufaktur,
     isFnb,
+    isUmkm,
     cabang,
     isCabangLocked,
   } = useDivision();
@@ -391,10 +412,10 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
         </div>
         <div className="truncate">
           <div className="font-bold text-slate-900 text-sm tracking-tight leading-tight truncate">
-            {isManufaktur ? 'Gudang Manufaktur' : 'SRasa F&B Hub'}
+            {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Gudang Manufaktur' : 'SRasa F&B Hub'}
           </div>
           <div className="text-xs font-medium text-slate-600 truncate mt-0.5">
-            {isManufaktur ? 'Sistem Inventory & Distribusi' : 'Sistem Cafe, Resto & Resep'}
+            {isUmkm ? 'Catatan usaha rumahan' : isManufaktur ? 'Sistem Inventory & Distribusi' : 'Sistem Cafe, Resto & Resep'}
           </div>
         </div>
         {onClose && (
@@ -409,7 +430,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
       </div>
 
       {/* Mode Status & Cabang Info Card (Read-Only di Sidebar) */}
-      <div className="p-3 border-b border-gray-100 bg-gray-50/70 space-y-2">
+      <div className={isUmkm ? 'hidden' : 'p-3 border-b border-gray-100 bg-gray-50/70 space-y-2'}>
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
             Domain Operasional
@@ -463,7 +484,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
       {/* Navigation Tree (Accordion Dropdown) */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-        {MENU_HIERARCHY.map((parent) => {
+        {(isUmkm ? MENU_UMKM : MENU_HIERARCHY).map((parent) => {
           // Otorisasi role parent
           if (!bolehLihat(parent.roles)) {
             return null;

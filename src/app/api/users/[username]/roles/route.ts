@@ -5,6 +5,7 @@ import { logs, users } from '@/shared/lib/db/schema';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { PENENTU_MULTI_ROLE, rapikanRoleTambahan } from '@/shared/lib/auth/roles';
 import { errorResponse } from '@/shared/lib/stock';
+import { ROLE_UMKM } from '@/shared/lib/mode';
 
 // ============================================================
 // PUT /api/users/[username]/roles  { rolesTambahan: UserRole[] }
@@ -25,6 +26,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ username
       .where(eq(users.username, username))
       .limit(1);
     if (!target) return NextResponse.json({ success: false, message: 'Pengguna tidak ditemukan' }, { status: 404 });
+
+    if (target.role === ROLE_UMKM) {
+      return NextResponse.json({ success: false, message: 'Pengelola UMKM tidak bisa diberi role tambahan' }, { status: 400 });
+    }
 
     const baru = rapikanRoleTambahan(body?.rolesTambahan, target.role);
     const lama = target.rolesTambahan ?? [];

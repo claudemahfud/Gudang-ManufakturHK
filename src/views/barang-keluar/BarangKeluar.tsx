@@ -80,11 +80,12 @@ export default function BarangKeluar() {
   const [pinWajib, setPinWajib] = useState(false);
 
   useEffect(() => {
+    if (isUmkm) return;
     fetch('/api/pengaturan')
       .then((r) => r.json())
       .then((j) => setPinWajib(Boolean(j?.data?.wajibPin && j?.data?.pinHapusTransaksi)))
       .catch(() => setPinWajib(false));
-  }, []);
+  }, [isUmkm]);
 
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 

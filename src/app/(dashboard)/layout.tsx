@@ -1,7 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
+import { ruteUmkmDiizinkan } from '@/shared/lib/mode';
 import { SessionProvider } from 'next-auth/react';
 import Sidebar from '@/shared/components/layout/Sidebar';
 import Header from '@/shared/components/layout/Header';
@@ -74,6 +77,13 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
     // sekali per pemuatan halaman (dijaga ref)
   }, [adaSesi, namaSesi, update]);
   const pathname = usePathname();
+  const router = useRouter();
+  const { isUmkm, siap } = useDivision();
+  // Halaman di luar menu UMKM tidak dibuka dalam Mode UMKM (server tetap penjaga utamanya)
+  const diLuarMenu = siap && isUmkm && !ruteUmkmDiizinkan(pathname);
+  useEffect(() => {
+    if (diLuarMenu) router.replace('/dashboard');
+  }, [diLuarMenu, router]);
   const mainRef = useRef<HTMLElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Sidebar desktop bisa disembunyikan; pilihan diingat per perangkat
@@ -123,7 +133,8 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
         <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-between">
           {/* key = pathname: konten halaman baru muncul dengan fade halus */}
           <div key={pathname} className="p-3.5 sm:p-4 md:p-6 flex-1 animate-in fade-in slide-in-from-bottom-1 duration-200">
-            {children}
+            {/* layar baru dimuat sesudah Mode diketahui, agar tidak meminta data Mode yang salah */}
+            {siap && !diLuarMenu ? children : <MemuatProgres />}
           </div>
 
           {/* Semantic <footer> at base of content (ruang ekstra bawah untuk bottom nav mobile) */}

@@ -42,6 +42,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
   const {
     isManufaktur,
     isFnb,
+    isUmkm,
     cabang,
     setCabang,
     availableCabang,
@@ -128,6 +129,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
       )}
 
       {/* 2. Creative Mega Menu Quick Access */}
+      {!isUmkm && (
       <button
         onClick={() => setShowMegaMenu(true)}
         className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold shadow-sm transition group"
@@ -139,14 +141,19 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
           Mega Menu
         </span>
       </button>
+      )}
 
       {/* Spacer */}
       <div className="flex-1 min-w-0" />
 
       {/* Notifications & Account */}
       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-        <AksesCepat />
-        <LoncengNotifikasi />
+        {!isUmkm && (
+          <>
+            <AksesCepat />
+            <LoncengNotifikasi />
+          </>
+        )}
 
       {/* User avatar + dropdown */}
       <div className="relative shrink-0">
@@ -181,7 +188,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                 {rolesOf(user).join(' · ')}
               </div>
               <div className="text-[11px] text-slate-500 pt-0.5">
-                Mode: <strong className="text-slate-900">{isManufaktur ? 'Manufaktur' : 'Food & Beverages'}</strong>
+                Mode: <strong className="text-slate-900">{isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur' : 'Food & Beverages'}</strong>
               </div>
             </div>
 
@@ -208,7 +215,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
 
               {/* 2b. Menu Item: Setting Perusahaan (Per Mode Aktif) */}
               <Link
-                href={ROUTES.PENGATURAN_PERUSAHAAN}
+                href={isUmkm ? '/profil-usaha' : ROUTES.PENGATURAN_PERUSAHAAN}
                 onClick={() => setShowUserMenu(false)}
                 className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-emerald-50/70 transition group text-left"
               >
@@ -217,10 +224,10 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-slate-900 group-hover:text-emerald-900 leading-tight">
-                    Setting Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})
+                    {isUmkm ? 'Profil Usaha' : `Setting Perusahaan (${isManufaktur ? 'Manufaktur' : 'F&B'})`}
                   </div>
                   <div className="text-[10px] text-slate-500 leading-normal mt-0.5">
-                    Atur KOP surat, logo &amp; PIN mode ini
+                    {isUmkm ? 'Nama, alamat & logo untuk struk' : 'Atur KOP surat, logo & PIN mode ini'}
                   </div>
                 </div>
               </Link>
@@ -267,14 +274,14 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                       Ganti Mode Operasional
                     </div>
                     <div className="text-[10px] text-blue-600/80 leading-normal mt-0.5">
-                      Logout & pilih Manufaktur / F&B
+                      Logout & pilih mode lain
                     </div>
                   </div>
                 </button>
               ) : (
                 <div className="px-4 py-2 flex items-center gap-2 text-[11px] text-slate-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  <span>Mode Terkunci: {isManufaktur ? 'Manufaktur' : 'F&B'}</span>
+                  <span>Mode Terkunci: {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur' : 'F&B'}</span>
                 </div>
               )}
             </div>

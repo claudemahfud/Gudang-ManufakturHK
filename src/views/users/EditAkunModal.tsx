@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import { SEMUA_ROLE } from '@/shared/lib/auth/roles';
+import { ROLE_UMKM } from '@/shared/lib/mode';
 
 export interface AkunDiedit {
   username: string;
@@ -12,7 +13,7 @@ export interface AkunDiedit {
   rolesTambahan?: string[];
   email: string | null;
   aktif: boolean;
-  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB';
+  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM';
   cabang?: string;
 }
 
@@ -62,8 +63,14 @@ export default function EditAkunModal({
   const ubah = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((p) => ({ ...p, [k]: v }));
   const gantiRole = (role: string) => {
     const exec = PIMPINAN.includes(role);
-    setForm((p) => ({ ...p, role, divisiAssigned: exec ? 'ALL' : p.divisiAssigned === 'ALL' ? 'MANUFAKTUR' : p.divisiAssigned, cabang: exec ? 'Pusat' : p.cabang }));
-    setTambahan((t) => t.filter((r) => r !== role));
+    const umkm = role === ROLE_UMKM;
+    setForm((p) => ({
+      ...p,
+      role,
+      divisiAssigned: umkm ? 'UMKM' : exec ? 'ALL' : p.divisiAssigned === 'ALL' || p.divisiAssigned === 'UMKM' ? 'MANUFAKTUR' : p.divisiAssigned,
+      cabang: exec || umkm ? 'Pusat' : p.cabang,
+    }));
+    setTambahan((t) => (umkm ? [] : t.filter((r) => r !== role)));
   };
   const toggleTambahan = (r: string) => setTambahan((p) => (p.includes(r) ? p.filter((x) => x !== r) : [...p, r]));
 
@@ -188,21 +195,22 @@ export default function EditAkunModal({
             <label className="block text-xs font-semibold text-gray-700">
               Role Utama
               <select className={`${kelasInput} mt-1 font-semibold`} value={form.role} disabled={diriSendiri || profilKunci || menyimpan} onChange={(e) => gantiRole(e.target.value)}>
-                {SEMUA_ROLE.map((r) => <option key={r} value={r}>{r}</option>)}
+                {[...SEMUA_ROLE, ROLE_UMKM].map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-xs font-semibold text-gray-700">
                 Divisi
-                <select className={`${kelasInput} mt-1`} value={form.divisiAssigned} onChange={(e) => ubah('divisiAssigned', e.target.value as typeof form.divisiAssigned)}>
+                <select className={`${kelasInput} mt-1`} disabled={form.role === ROLE_UMKM} value={form.divisiAssigned} onChange={(e) => ubah('divisiAssigned', e.target.value as typeof form.divisiAssigned)}>
                   <option value="MANUFAKTUR">Manufaktur</option>
                   <option value="FNB">F&amp;B</option>
                   <option value="ALL">Semua Divisi</option>
+                  {form.role === ROLE_UMKM && <option value="UMKM">Gudang UMKM</option>}
                 </select>
               </label>
               <label className="block text-xs font-semibold text-gray-700">
                 Cabang
-                <select className={`${kelasInput} mt-1`} value={form.cabang} onChange={(e) => ubah('cabang', e.target.value)}>
+                <select className={`${kelasInput} mt-1`} disabled={form.role === ROLE_UMKM} value={form.cabang} onChange={(e) => ubah('cabang', e.target.value)}>
                   <option value="Pusat">Pusat</option>
                   {cabangOpsi.filter((b) => b.namaCabang !== 'Pusat').map((b) => (
                     <option key={b.id} value={b.namaCabang}>{b.namaCabang} ({b.kodeCabang})</option>
@@ -244,7 +252,7 @@ export default function EditAkunModal({
         )}
 
         {/* Role tambahan */}
-        <fieldset disabled={!bolehAturRole || menyimpan}>
+        <fieldset disabled={!bolehAturRole || menyimpan} hidden={form.role === ROLE_UMKM}>
           <legend className="flex items-center gap-1.5 text-xs font-bold text-gray-900 uppercase tracking-wider pb-1 mb-2 border-b border-gray-100 w-full">
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Role Tambahan (Multi-Role)
             {!bolehAturRole && <span className="normal-case font-normal text-gray-500">diatur Direktur Utama</span>}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { punyaRole } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM, modeDari, modeDiizinkan, modeNonUmkm, modeSaringan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ROLE_UMKM, modeDari, modeDiizinkan, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 const pengelola = { role: ROLE_UMKM };
 
@@ -37,7 +37,7 @@ test('akun lain tetap seperti sekarang', () => {
 });
 
 test('daftar izin Pengelola UMKM menolak secara bawaan', () => {
-  for (const p of ['/', '/api/keuangan', '/api/surat-jalan', '/api/logs', '/api/users', '/api/mutasi-barang', '/api/inventoryx', '/keuangan', '/api/profilex']) {
+  for (const p of ['/api/keuangan', '/api/surat-jalan', '/api/logs', '/api/users', '/api/mutasi-barang', '/api/inventoryx', '/keuangan', '/api/profilex', '/api/rahasia.json', '/api/pengaturan', '/pos', '/users']) {
     assert.equal(ruteUmkmDiizinkan(p), false, p);
   }
   assert.equal(ruteUmkmDiizinkan('/api/profile'), true);
@@ -74,6 +74,13 @@ test('daftar izin memuat menu barang UMKM, bukan modul lain', () => {
   for (const p of ['/api/keuangan', '/api/mutasi-barang', '/api/users', '/api/po-loading', '/api/retur-barang']) {
     assert.equal(ruteUmkmDiizinkan(p), false, p);
   }
+});
+
+test('token lama wajib login ulang bila peran berpindah dari atau ke Pengelola UMKM', () => {
+  assert.equal(peranUmkmBerubah('Staff Gudang', ROLE_UMKM), true);
+  assert.equal(peranUmkmBerubah(ROLE_UMKM, 'Manager'), true);
+  assert.equal(peranUmkmBerubah(ROLE_UMKM, ROLE_UMKM), false);
+  assert.equal(peranUmkmBerubah('Staff Gudang', 'Manager'), false); // perilaku lama: langsung berlaku
 });
 
 test('modul di luar menu UMKM menolak UMKM', () => {

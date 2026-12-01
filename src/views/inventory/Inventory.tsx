@@ -582,16 +582,18 @@ export default function Inventory() {
               }`}
             >
               {isManufaktur ? <Factory className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
-              {isManufaktur ? 'Divisi Manufaktur' : 'Divisi Food & Beverages'}
+              {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Divisi Manufaktur' : 'Divisi Food & Beverages'}
             </span>
             <span className="text-gray-400">&bull;</span>
             <span className="text-gray-500">Warehouse Terisolasi</span>
           </div>
           <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-            {isManufaktur ? 'Master Barang & Stok Pabrik' : 'Master Barang: Bahan Baku & Menu F&B'}
+            {isUmkm ? 'Master Barang' : isManufaktur ? 'Master Barang & Stok Pabrik' : 'Master Barang: Bahan Baku & Menu F&B'}
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            {isManufaktur
+            {isUmkm
+              ? 'Daftar barang usaha: satuan, isi per karton, harga modal, dan harga jual.'
+              : isManufaktur
               ? 'Kelola master SKU barang manufaktur, stok fisik karton/bal, dan konversi packing.'
               : 'Kelola stok bahan mentah cafe/resto (gram, ml, pcs, cup) dan menu siap jual.'}
           </p>

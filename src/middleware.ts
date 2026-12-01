@@ -98,7 +98,7 @@ export default auth((req: any) => {
         { status: 403 }
       );
     }
-    return NextResponse.redirect(new URL('/profile', req.nextUrl.origin));
+    return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
   }
 
   const matchedRoute = Object.keys(ROUTE_ROLES).find(
