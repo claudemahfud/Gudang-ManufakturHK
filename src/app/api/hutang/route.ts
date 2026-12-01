@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { hutangBayar, hutangSupplier } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_PEMBUKUAN, tolakMode } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // GET /api/hutang?divisi=MANUFAKTUR|FNB&status=belum_lunas|lunas|semua
 export async function GET(req: Request) {
@@ -11,7 +12,8 @@ export async function GET(req: Request) {
     const auth = await requireAuthRole(ROLES_PEMBUKUAN);
     if (!auth.authorized) return auth.response;
     const q = new URL(req.url).searchParams;
-    const divisi = q.get('divisi') === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+    const divisi = modeDiizinkan(auth.user, q.get('divisi'));
+    if (!divisi) return tolakMode();
     const status = q.get('status') || 'belum_lunas';
 
     const syarat = [eq(hutangSupplier.divisi, divisi)];

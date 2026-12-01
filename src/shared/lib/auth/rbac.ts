@@ -160,6 +160,11 @@ export function canViewCostPrice(u?: { role?: string | null; roles?: readonly st
   return punyaRole(typeof u === 'string' ? { role: u } : u, ROLES_PROFIT_MARGIN);
 }
 
+/** 403 baku bila akun meminta Mode usaha yang bukan haknya (lihat mode.ts). */
+export function tolakMode() {
+  return NextResponse.json({ success: false, message: 'Akses ditolak. Mode usaha ini tidak tersedia untuk akun Anda.' }, { status: 403 });
+}
+
 /**
  * Validasi otorisasi sesi dan role pada API Route Handler.
  * Mengembalikan objek Session atau NextResponse (401/403) jika tidak berhak.

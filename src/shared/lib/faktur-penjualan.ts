@@ -156,7 +156,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
   }
 
   // Jurnal: kas (uang muka/lunas) + piutang + potongan = penjualan + PPN + ongkir; HPP keluar dari persediaan
-  const terima = await penerimaKas(tx, f.username, f.metodeBayar);
+  const terima = await penerimaKas(tx, f.username, f.metodeBayar, f.divisi);
   await posting(tx, {
     tanggal: f.tanggal,
     divisi: f.divisi,

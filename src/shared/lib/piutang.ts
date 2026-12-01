@@ -104,7 +104,7 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
     createdBy: user,
   });
 
-  const terima = await penerimaKas(tx, p.username, p.metode);
+  const terima = await penerimaKas(tx, p.username, p.metode, f.divisi);
   await posting(tx, {
     tanggal: p.tanggal,
     divisi: f.divisi,
@@ -204,6 +204,7 @@ export async function auditPiutang(ex: Executor = db) {
              SUM(CASE jenis WHEN 'refund' THEN jumlah WHEN 'batal_refund' THEN -jumlah ELSE 0 END) AS refund
       FROM piutang_mutasi WHERE jenis <> 'ubah_tempo' GROUP BY no_faktur
     ) m ON m.no_faktur = f.no_faktur
+    WHERE f.divisi <> 'UMKM'
   `)) as unknown as {
     no_faktur: string; pelanggan: string; grand: number; dibayar: number; sisa: number;
     status: string; kas_net: number; cicilan: number; retur: number; refund: number;

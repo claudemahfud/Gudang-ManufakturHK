@@ -1,14 +1,15 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, logs, kontak } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
-import { eq, desc, and, gte, lte, or } from 'drizzle-orm';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { eq, desc, and, gte, lte, or, inArray } from 'drizzle-orm';
 import { catatBarangMasuk, catatPembayaranPembelian, resolveJatuhTempo } from '@/shared/lib/barang-masuk';
 import { catatReturPelanggan } from '@/shared/lib/retur-pelanggan';
 import { BusinessError, errorResponse, normalizeSku, parsePositiveInt, resolveRequestCabang } from '@/shared/lib/stock';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { keWebp } from '@/shared/lib/webp';
+import { modeDiizinkan, modeNonUmkm, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/barang-masuk
@@ -34,9 +35,9 @@ export async function GET(req: Request) {
 
     let conditions: any[] = [];
 
-    if (divisi && divisi !== 'SEMUA') {
-      conditions.push(eq(barangMasuk.divisi, divisi));
-    }
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+    conditions.push(inArray(barangMasuk.divisi, modes));
 
     // Filter Cabang: Karyawan cabang HANYA BISA akses data di cabang tempat mereka ditempatkan
     let effectiveCabang: string | null = null;
@@ -96,9 +97,13 @@ export async function POST(req: Request) {
     const session = { user: authResult.user };
 
     const body = await req.json();
+    // Penjaga awal: berlaku juga untuk cabang Retur Pelanggan di bawah
+    const divisiToSave = modeDiizinkan(authResult.user, body.divisi);
+    if (!divisiToSave) return tolakMode();
 
     // Jenis Retur Pelanggan: stok/rusak, piutang, refund & retur tercatat dalam satu transaksi
     if (body?.jenis === 'RETUR_PELANGGAN') {
+      if (!modeNonUmkm(divisiToSave)) return tolakMode();
       return await postReturPelanggan(body, authResult.user);
     }
 
@@ -152,7 +157,6 @@ export async function POST(req: Request) {
     const cabangToSave = (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
       ? userCabang
       : (body.cabang || 'Pusat');
-    const divisiToSave = body.divisi || 'MANUFAKTUR';
     const skuNorm = sku.trim().toUpperCase();
     const diterimaOleh = typeof body.diterimaOleh === 'string' && body.diterimaOleh.trim() ? body.diterimaOleh.trim().slice(0, 100) : user;
     let fotoPenerimaan: string | null = null;

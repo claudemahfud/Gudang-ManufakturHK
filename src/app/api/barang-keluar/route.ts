@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_STOCK_OUT } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_STOCK_OUT, tolakMode } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse, normalizeSku, parsePositiveInt } from '@/shared/lib/stock';
 import { buatFakturPenjualan, type BarisInput } from '@/shared/lib/faktur-penjualan';
 import type { MetodeBayar } from '@/shared/lib/faktur-hitung';
-import { eq, desc, and, gte, lte } from 'drizzle-orm';
+import { eq, desc, and, gte, lte, inArray } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
+import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/barang-keluar
@@ -34,9 +35,9 @@ export async function GET(req: Request) {
 
     let conditions: any[] = [];
 
-    if (divisi && divisi !== 'SEMUA') {
-      conditions.push(eq(barangKeluar.divisi, divisi));
-    }
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+    conditions.push(inArray(barangKeluar.divisi, modes));
 
     if (channel && channel !== 'ALL' && channel !== 'SEMUA') {
       conditions.push(eq(barangKeluar.channel, channel));
@@ -104,6 +105,8 @@ export async function POST(req: Request) {
     const sessionUser = authResult.user as { name?: string; username?: string; role?: string; roles?: string[]; cabang?: string };
 
     const body = await req.json();
+    const divisi = modeDiizinkan(authResult.user, body.divisi);
+    if (!divisi) return tolakMode();
     const { items } = body;
     const pelanggan = typeof body.pelanggan === 'string' ? body.pelanggan.trim() : '';
     const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -191,7 +194,7 @@ export async function POST(req: Request) {
         ongkir: angka(body.ongkir, 'Ongkos kirim'),
         metodeBayar,
         dibayar: body.dibayar === undefined || body.dibayar === '' ? undefined : angka(body.dibayar, 'Jumlah dibayar'),
-        divisi: body.divisi || 'MANUFAKTUR',
+        divisi,
         cabang: cabangToSave,
         catatan: str(body.keterangan),
         user,

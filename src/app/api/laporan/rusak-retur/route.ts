@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangRusak, returBarang, inventory } from '@/shared/lib/db/schema';
-import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, eq } from 'drizzle-orm';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/laporan/rusak-retur
@@ -19,6 +20,10 @@ export async function GET(req: Request) {
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
     const divisi = searchParams.get('divisi');
+
+    const modes = modeSaringan(authResult.user, divisi);
+    if (!modes) return tolakMode();
+    const dalamMode = (d: string | null | undefined) => !d || (modes as string[]).includes(d);
 
     // 1. Ambil data barang rusak join inventory untuk tahu estimasi kerugian (harga beli)
     let rusakList = await db
@@ -37,9 +42,7 @@ export async function GET(req: Request) {
       .leftJoin(inventory, eq(barangRusak.sku, inventory.sku))
       .orderBy(desc(barangRusak.tanggal));
 
-    if (divisi && divisi !== 'SEMUA') {
-      rusakList = rusakList.filter((r) => !r.divisi || r.divisi === divisi);
-    }
+    rusakList = rusakList.filter((r) => dalamMode(r.divisi));
 
     // 2. Ambil data retur barang
     let returList = await db
@@ -47,9 +50,7 @@ export async function GET(req: Request) {
       .from(returBarang)
       .orderBy(desc(returBarang.tanggal));
 
-    if (divisi && divisi !== 'SEMUA') {
-      returList = returList.filter((rt: any) => !rt.divisi || rt.divisi === divisi);
-    }
+    returList = returList.filter((rt: any) => dalamMode(rt.divisi));
 
     // Filter tanggal
     const isWithin = (dateObj: Date | string | null) => {

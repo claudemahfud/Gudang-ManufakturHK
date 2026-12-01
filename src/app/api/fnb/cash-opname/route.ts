@@ -106,7 +106,7 @@ export async function POST(req: Request) {
       .returning();
 
     // Selisih laci (lebih/kurang) dibukukan ke Selisih Kas, pada akun kas yang dipegang kasir
-    const laci = await penerimaKas(tx, authResult.user?.username, 'tunai');
+    const laci = await penerimaKas(tx, authResult.user?.username, 'tunai', 'FNB');
     await posting(tx, {
       tanggal: row.tanggal,
       divisi: 'FNB',

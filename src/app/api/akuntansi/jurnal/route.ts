@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_PEMBUKUAN, tolakMode } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
-import { entitasDari, posting, wajibAkunPosting } from '@/shared/lib/jurnal';
+import { posting, wajibAkunPosting } from '@/shared/lib/jurnal';
 import { daftarJurnal, hariIniWib, tanggalQuery } from '@/shared/lib/laporan-keuangan';
+import { MODE, modeDiizinkan } from '@/shared/lib/mode';
 
 // GET  /api/akuntansi/jurnal?entitas=&dari=&sampai=&cari=&sumber=  (Jurnal Umum)
 // POST /api/akuntansi/jurnal  jurnal manual: modal awal, prive, pinjaman, aset tetap, penyesuaian
@@ -12,10 +13,12 @@ export async function GET(req: Request) {
   try {
     const auth = await requireAuthRole(ROLES_PEMBUKUAN);
     if (!auth.authorized) return auth.response;
+    const entitas = modeDiizinkan(auth.user, new URL(req.url).searchParams.get('entitas'));
+    if (!entitas) return tolakMode();
     const q = new URL(req.url).searchParams;
     const hari = hariIniWib();
     const data = await daftarJurnal(
-      entitasDari(q.get('entitas')),
+      entitas,
       tanggalQuery(q.get('dari'), `${hari.slice(0, 8)}01`),
       tanggalQuery(q.get('sampai'), hari),
       { cari: q.get('cari'), sumber: q.get('sumber') || null }
@@ -36,7 +39,8 @@ export async function POST(req: Request) {
     const user = auth.user?.name || auth.user?.username || 'System';
 
     const body = await req.json();
-    if (body.entitas !== 'MANUFAKTUR' && body.entitas !== 'FNB') throw new BusinessError('Entitas wajib MANUFAKTUR atau FNB');
+    if (!MODE.includes(body.entitas)) throw new BusinessError('Entitas usaha tidak dikenal');
+    if (!modeDiizinkan(auth.user, body.entitas)) return tolakMode();
     const keterangan = String(body.keterangan || '').trim();
     if (!keterangan) throw new BusinessError('Keterangan jurnal wajib diisi');
     const tanggal = body.tanggal ? new Date(`${String(body.tanggal).slice(0, 10)}T12:00:00+07:00`) : new Date();

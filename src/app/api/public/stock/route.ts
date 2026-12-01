@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { inventory } from '@/shared/lib/db/schema';
-import { asc } from 'drizzle-orm';
+import { asc, inArray } from 'drizzle-orm';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
+import { modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/public/stock
@@ -27,6 +28,7 @@ export async function GET() {
         price: inventory.hargaJual,
       })
       .from(inventory)
+      .where(inArray(inventory.divisi, modeSaringan(authResult.user, undefined) ?? []))
       .orderBy(asc(inventory.namaBarang));
 
     return NextResponse.json({ success: true, data: list });

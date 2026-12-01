@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { users } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_PEMBUKUAN, tolakMode } from '@/shared/lib/auth/rbac';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { adalahFinancePusat, cekFinancePusat } from '@/shared/lib/jurnal';
 import { errorResponse } from '@/shared/lib/stock';
 import { daftarBiaya } from '@/shared/lib/biaya';
 import { awalHariWib, akhirHariWib, hariIniWib, tanggalQuery } from '@/shared/lib/laporan-keuangan';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // GET /api/laporan-operasional?divisi=&dari=&sampai=
 // Catatan biaya seluruh karyawan. Pimpinan pembukuan melihat; Finance Pusat memproses.
@@ -20,7 +21,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, message: 'Hanya pimpinan pembukuan dan Finance Pusat' }, { status: 403 });
     }
     const q = new URL(req.url).searchParams;
-    const divisi = q.get('divisi') === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+    const divisi = modeDiizinkan(auth.user, q.get('divisi'));
+    if (!divisi) return tolakMode();
     const hari = hariIniWib();
     const dari = tanggalQuery(q.get('dari'), `${hari.slice(0, 8)}01`);
     const sampai = tanggalQuery(q.get('sampai'), hari);

@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { canViewCostPrice, requireAuthRole, ROLES_PANEL_PENJUALAN } from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, ROLES_PANEL_PENJUALAN, tolakMode } from '@/shared/lib/auth/rbac';
 import { punyaRole, roleUtamaDi } from '@/shared/lib/auth/roles';
 import { errorResponse } from '@/shared/lib/stock';
-import { entitasDari } from '@/shared/lib/jurnal';
+import { modeDiizinkan } from '@/shared/lib/mode';
 import { akhirHariWib, awalHariWib, hariIniWib, labaRugi, tanggalQuery, tsWib } from '@/shared/lib/laporan-keuangan';
 
 // ============================================================
@@ -73,7 +73,8 @@ export async function GET(req: Request) {
     const auth = await requireAuthRole(ROLES_PANEL_PENJUALAN);
     if (!auth.authorized) return auth.response;
     const q = new URL(req.url).searchParams;
-    const divisi = entitasDari(q.get('divisi'));
+    const divisi = modeDiizinkan(auth.user, q.get('divisi'));
+    if (!divisi) return tolakMode();
     const mode = (MODE as readonly string[]).includes(q.get('mode') ?? '') ? (q.get('mode') as Mode) : 'harian';
     const hari = hariIniWib();
     const tgl = tanggalQuery(q.get('tgl'), hari);

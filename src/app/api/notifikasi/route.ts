@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { requireAuthRole, ROLES_FINANCE, ROLES_PEMBUKUAN, ROLES_PENYETOR, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_FINANCE, ROLES_PEMBUKUAN, ROLES_PENYETOR, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { saldoSales } from '@/shared/lib/setoran';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
 import { daftarTransferSales } from '@/shared/lib/verifikasi-transfer';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { PO_STATUS } from '@/shared/lib/po-status';
 import { ROUTES } from '@/router/routes';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: Notifikasi lonceng header
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest) {
   if (!auth.authorized) return auth.response;
   const user = auth.user;
 
-  const divisi = new URL(req.url).searchParams.get('divisi') === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+  const divisi = modeDiizinkan(auth.user, new URL(req.url).searchParams.get('divisi'));
+  if (!divisi) return tolakMode();
   const daftar: Notif[] = [];
 
   try {
