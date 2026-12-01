@@ -28,6 +28,8 @@ interface DivisionContextType {
   isFnb: boolean;
   isUmkm: boolean;
   divisionLabel: string;
+  /** false selama pilihan Mode belum dibaca; layar yang bercabang per Mode menunggu ini. */
+  siap: boolean;
   cabang: string;
   setCabang: (branch: string) => void;
   availableCabang: string[];
@@ -47,6 +49,7 @@ const DivisionContext = createContext<DivisionContextType>({
   isFnb: false,
   isUmkm: false,
   divisionLabel: 'Manufaktur',
+  siap: false,
   cabang: 'Pusat',
   setCabang: () => {},
   availableCabang: ['Pusat'],
@@ -63,7 +66,7 @@ const COOKIE_NAME = 'app_active_division';
 const CABANG_COOKIE_NAME = 'app_active_cabang';
 
 export function DivisionProvider({ children }: { children: React.ReactNode }) {
-  const { data: session } = useSession();
+  const { data: session, status: statusSesi } = useSession();
   const user = session?.user as any;
   const divisiAssigned = user?.divisiAssigned as 'ALL' | 'MANUFAKTUR' | 'FNB' | undefined;
   const userCabang = user?.cabang || 'Pusat';
@@ -77,6 +80,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
   const isBranchEmployee = !isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat';
 
   const [division, setDivisionState] = useState<DivisionMode>('MANUFAKTUR');
+  const [siap, setSiap] = useState(false);
   const [cabang, setCabangState] = useState<string>(isBranchEmployee ? userCabang : 'Pusat');
   const [allCabangList, setAllCabangList] = useState<CabangItem[]>([]);
   const [availableCabang, setAvailableCabang] = useState<string[]>(['Pusat']);
@@ -136,6 +140,8 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    if (statusSesi !== 'loading') setSiap(true);
+
     // 2. Inisialisasi Cabang (hanya kalau sudah login)
     if (!session) return;
 
@@ -147,7 +153,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
     } else {
       refetchCabang();
     }
-  }, [session, divisiAssigned, isBranchEmployee, userCabang, refetchCabang]);
+  }, [session, statusSesi, divisiAssigned, isBranchEmployee, userCabang, refetchCabang]);
 
   const setDivision = (mode: DivisionMode) => {
     if (isBawahan) return;
@@ -192,6 +198,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
         isFnb,
         isUmkm,
         divisionLabel,
+        siap,
         cabang,
         setCabang,
         availableCabang,

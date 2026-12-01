@@ -96,10 +96,10 @@ type AlasanSelisih = 'belum_tahu' | 'salah_catat' | 'hilang' | 'lupa_catat' | 'l
 ```
 Sumber jurnal baru: `PAKAI_SENDIRI`, `BALANCING` (selisih lewat akun `5-1200`), tanpa kas. Pengeluaran UMKM: lunas, langsung dibukukan, bisa dibatalkan.
 
-- [ ] Migrasi 025: `stok_fisik_sesi.divisi`, `stok_fisik_sesi.pembalik_dari`, `stok_fisik.nilai numeric(15,2)`, `stok_fisik.alasan varchar(20)`; trigger menolak UPDATE/DELETE baris hitungan.
-- [ ] Uji rollback: kurang dan lebih mengubah stok dan jurnal seimbang; selisih nol tetap tercatat; `stokTercatat` basi -> 409 tanpa perubahan; batal mengembalikan stok dan menambah sesi pembalik; batal bayar hutang memulihkan sisa; saldo kas tidak berubah oleh balancing.
-- [ ] Input aktual memakai `isiKartonOf` (karton + pcs).
-- [ ] Daftar izin, tsc, build, `/verify`, PR, merge.
+- [x] Migrasi 025: `stok_fisik_sesi.divisi`, `stok_fisik_sesi.pembalik_dari`, `stok_fisik.nilai numeric(15,2)`, `stok_fisik.alasan varchar(20)`; trigger menolak UPDATE/DELETE baris hitungan.
+- [x] Uji rollback: kurang dan lebih mengubah stok dan jurnal seimbang; selisih nol tetap tercatat; `stokTercatat` basi -> 409 tanpa perubahan; batal mengembalikan stok dan menambah sesi pembalik; batal bayar hutang memulihkan sisa; saldo kas tidak berubah oleh balancing.
+- [x] Input aktual memakai `isiKartonOf` (karton + pcs).
+- [x] Daftar izin, tsc, build, `/verify`, PR, merge.
 
 ## Tugas 5: Saldo Awal dan Uang
 **Berkas:** buat `shared/lib/uang-umkm.ts`, `app/api/uang/**`, `app/api/saldo-awal/**`, `views/uang/`, `views/saldo-awal/`; migrasi `026` bila perlu penanda selesai.

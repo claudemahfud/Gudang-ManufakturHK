@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // RBAC: Role-Based Access Control Definitions & Privacy Bounds
@@ -167,6 +168,14 @@ export function canViewCostPrice(u?: { role?: string | null; roles?: readonly st
  */
 export function denganUmkm(roles: UserRole[]): UserRole[] {
   return [...roles, 'Pengelola UMKM'];
+}
+
+/** Rute khusus menu UMKM: hanya akun yang berhak atas Mode UMKM (role utama). */
+export async function requireUmkm() {
+  const hasil = await requireAuthRole();
+  if (!hasil.authorized) return hasil;
+  if (!modeDiizinkan(hasil.user, 'UMKM')) return { ...hasil, authorized: false as const, response: tolakMode() };
+  return hasil;
 }
 
 /** 403 baku bila akun meminta Mode usaha yang bukan haknya (lihat mode.ts). */

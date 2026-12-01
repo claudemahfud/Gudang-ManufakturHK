@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangRusak, inventory, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { desc, eq, inArray } from 'drizzle-orm';
 import { decrementStock, errorResponse, normalizeSku, resolveRequestCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { AKUN, posting } from '@/shared/lib/jurnal';
@@ -39,7 +39,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const authResult = await requireAuthRole(ROLES_WAREHOUSE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_WAREHOUSE));
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
@@ -64,7 +64,8 @@ export async function POST(req: Request) {
 
     const normalizedSku = normalizeSku(sku);
     const user = authResult.user?.name || authResult.user?.username || 'System';
-    const cabang = await resolveRequestCabang(authResult.user, body.cabang);
+    // Usaha rumahan tidak punya cabang
+    const cabang = divisi === 'UMKM' ? 'Pusat' : await resolveRequestCabang(authResult.user, body.cabang);
 
     // Potong stok, catat, dan log dalam satu transaksi atomik
     const row = await db.transaction(async (tx) => {

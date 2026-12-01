@@ -30,9 +30,13 @@ export async function DELETE(
     const user = authResult.user?.name || authResult.user?.username || 'System';
 
     // Catatan milik Mode yang bukan hak akun diperlakukan seperti tidak ada
-    const [target] = await db.select({ divisi: barangKeluar.divisi }).from(barangKeluar).where(eq(barangKeluar.id, id)).limit(1);
+    const [target] = await db.select({ divisi: barangKeluar.divisi, channel: barangKeluar.channel }).from(barangKeluar).where(eq(barangKeluar.id, id)).limit(1);
     if (!target || !modeDiizinkan(authResult.user, target.divisi)) {
       return NextResponse.json({ success: false, message: 'Data pengeluaran tidak ditemukan' }, { status: 404 });
+    }
+
+    if (target.channel === 'PAKAI') {
+      return NextResponse.json({ success: false, message: 'Batalkan lewat menu Barang Keluar.' }, { status: 400 });
     }
 
     // Hapus transaksi wajib PIN supervisor bila Direktur mewajibkannya (usaha rumahan: tanpa persetujuan)

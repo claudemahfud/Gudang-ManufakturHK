@@ -39,6 +39,7 @@ export const AKUN = {
   HPP: '5-1100',
   SELISIH_PERSEDIAAN: '5-1200',
   KERUGIAN_RUSAK: '5-1300',
+  PEMAKAIAN_SENDIRI: '5-1500',
   OVERHEAD_DIBEBANKAN: '5-1400',
   SELISIH_KAS: '6-2100',
 } as const;
@@ -61,6 +62,8 @@ export const LABEL_SUMBER: Record<string, string> = {
   VERIFIKASI: 'Transfer Tidak Ditemukan',
   KOREKSI_KAS: 'Batal Sesudah Disetor (Kas Kantor)',
   RUSAK: 'Barang Rusak',
+  PAKAI_SENDIRI: 'Dipakai Sendiri / Bonus',
+  BALANCING: 'Stock Balancing',
   PRODUKSI: 'Produksi Dapur',
   REVALUASI: 'Revaluasi HPP',
   KAS_OPNAME: 'Selisih Kas Opname',

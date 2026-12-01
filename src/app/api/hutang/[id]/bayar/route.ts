@@ -1,74 +1,46 @@
 import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { hutangBayar, hutangSupplier, keuangan, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { hutangSupplier } from '@/shared/lib/db/schema';
+import { requireAuthRole, ROLES_PEMBUKUAN, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
-import { AKUN, akunKas, posting } from '@/shared/lib/jurnal';
+import { batalBayarHutang, bayarHutang } from '@/shared/lib/hutang';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
-const rp = (n: number) => Math.round(n * 100) / 100;
-
-// POST /api/hutang/[id]/bayar {jumlah, metode: tunai|transfer, tanggal, catatan}
+// POST /api/hutang/[id]/bayar {jumlah, metode: tunai|transfer, tanggal, catatan} | {batalkan: bayarId} (UMKM)
 // Kas keluar + jurnal Dr Hutang Usaha / Cr Kas; sisa hutang berkurang.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireAuthRole(ROLES_PEMBUKUAN);
+    const auth = await requireAuthRole(denganUmkm(ROLES_PEMBUKUAN));
     if (!auth.authorized) return auth.response;
     const user = auth.user?.name || auth.user?.username || 'System';
     const { id } = await params;
     const body = await req.json();
-    const jumlah = rp(Number(body.jumlah));
-    const metode = body.metode === 'transfer' ? 'transfer' : 'tunai';
-    const tanggal = body.tanggal ? new Date(`${String(body.tanggal).slice(0, 10)}T12:00:00+07:00`) : new Date();
-    if (!Number.isFinite(jumlah) || jumlah <= 0) throw new BusinessError('Jumlah pembayaran harus lebih dari 0');
-    if (Number.isNaN(tanggal.getTime())) throw new BusinessError('Tanggal tidak valid');
-    const catatan = body.catatan ? String(body.catatan).slice(0, 500) : null;
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BusinessError('Hutang tidak ditemukan', 404);
+    // Hutang milik Mode yang bukan hak akun diperlakukan seperti tidak ada
+    const [pemilik] = await db.select({ divisi: hutangSupplier.divisi }).from(hutangSupplier).where(eq(hutangSupplier.id, id)).limit(1);
+    if (!pemilik || !modeDiizinkan(auth.user, pemilik.divisi)) throw new BusinessError('Hutang tidak ditemukan', 404);
+    const pelaku = { nama: user, username: auth.user?.username ?? user };
 
-    const hasil = await db.transaction(async (tx) => {
-      // FOR UPDATE: dua pembayaran bersamaan antre, sisa tidak bisa minus
-      const [h] = await tx.select().from(hutangSupplier).where(eq(hutangSupplier.id, id)).for('update').limit(1);
-      if (!h) throw new BusinessError('Hutang tidak ditemukan', 404);
-      const sisa = rp(Number(h.sisaHutang));
-      if (sisa <= 0) throw new BusinessError('Hutang ini sudah lunas');
-      if (jumlah > sisa) throw new BusinessError(`Pembayaran melebihi sisa hutang Rp ${sisa.toLocaleString('id-ID')}`);
-      const sisaBaru = rp(sisa - jumlah);
+    if (body.batalkan) {
+      if (typeof body.batalkan !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.batalkan)) throw new BusinessError('Pembayaran tidak ditemukan', 404);
+      const { hutang } = await db.transaction((tx) => batalBayarHutang(tx, id, body.batalkan, pelaku));
+      return NextResponse.json({ success: true, data: hutang, message: 'Pembayaran dibatalkan' });
+    }
 
-      const [u] = await tx
-        .update(hutangSupplier)
-        .set({ sisaHutang: String(sisaBaru), status: sisaBaru <= 0 ? 'lunas' : 'belum_lunas', updatedAt: new Date() })
-        .where(eq(hutangSupplier.id, id))
-        .returning();
-      await tx.insert(hutangBayar).values({ hutangId: id, tanggal, jumlah: String(jumlah), metode, catatan, createdBy: auth.user?.username ?? user });
-      await tx.insert(keuangan).values({
-        tanggal,
-        jenis: 'keluar',
-        kategori: 'Pembayaran Hutang Supplier',
-        jumlah: String(jumlah),
-        divisi: h.divisi,
-        cabang: 'Pusat',
-        keterangan: `${sisaBaru <= 0 ? 'Pelunasan' : 'Cicilan'} hutang ${h.supplier} faktur ${h.noFaktur || '-'} (${metode})`,
-        createdBy: auth.user?.username ?? user,
-      });
-      await posting(tx, {
-        tanggal,
-        divisi: h.divisi,
-        cabang: 'Pusat',
-        sumber: 'BAYAR_HUTANG',
-        referensi: h.noFaktur,
-        keterangan: `${sisaBaru <= 0 ? 'Pelunasan' : 'Cicilan'} hutang ${h.supplier} faktur ${h.noFaktur || '-'} (${metode})`,
-        user,
-        baris: [
-          { akun: AKUN.HUTANG_USAHA, debit: jumlah },
-          { akun: akunKas(metode), kredit: jumlah },
-        ],
-      });
-      await tx.insert(logs).values({
-        user,
-        aksi: sisaBaru <= 0 ? 'PELUNASAN_HUTANG' : 'CICILAN_HUTANG',
-        detail: `Bayar hutang ${h.supplier} faktur ${h.noFaktur || '-'}: Rp ${jumlah.toLocaleString('id-ID')} (${metode}), sisa Rp ${sisaBaru.toLocaleString('id-ID')}`,
-      });
-      return u;
-    });
+    const { hutang: hasil } = await db.transaction((tx) =>
+      bayarHutang(
+        tx,
+        id,
+        {
+          jumlah: Number(body.jumlah),
+          metode: body.metode === 'transfer' ? 'transfer' : 'tunai',
+          tanggal: body.tanggal ? new Date(`${String(body.tanggal).slice(0, 10)}T12:00:00+07:00`) : new Date(),
+          catatan: body.catatan ? String(body.catatan).slice(0, 500) : null,
+        },
+        pelaku
+      )
+    );
 
     return NextResponse.json({ success: true, data: hasil });
   } catch (err) {
