@@ -725,3 +725,19 @@ export const setoranSales = pgTable('setoran_sales', {
   jurnalId: uuid('jurnal_id'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
+
+// Saldo Awal Mode UMKM (migrasi 026)
+export const saldoAwal = pgTable('saldo_awal', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  jenis: varchar('jenis', { length: 10 }).notNull(), // stok | uang | hutang | bon | selesai
+  uraian: varchar('uraian', { length: 250 }).notNull(),
+  sku: varchar('sku', { length: 50 }),
+  qty: integer('qty'),
+  jumlah: decimal('jumlah', { precision: 15, scale: 2 }).notNull().default('0'),
+  rujukan: varchar('rujukan', { length: 100 }),
+  jurnalId: uuid('jurnal_id'),
+  dibuatOleh: varchar('dibuat_oleh', { length: 50 }),
+  dibuatPada: timestamp('dibuat_pada').notNull().defaultNow(),
+  dibatalkanPada: timestamp('dibatalkan_pada'),
+  dibatalkanOleh: varchar('dibatalkan_oleh', { length: 50 }),
+});
