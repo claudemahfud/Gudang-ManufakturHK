@@ -44,7 +44,7 @@ interface UserItem {
   rolesTambahan?: UserRole[];
   email: string | null;
   aktif: boolean;
-  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB';
+  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM';
   cabang?: string;
   createdAt: string;
 }
@@ -75,6 +75,7 @@ const ROLES: UserRole[] = [
   'Sales Agent',
   'Admin Agen',
   'Staff Admin Agen',
+  'Pengelola UMKM',
 ];
 
 export default function Users() {
@@ -98,7 +99,7 @@ export default function Users() {
     role: 'Staff Gudang' as UserRole,
     email: '',
     password: '',
-    divisiAssigned: 'MANUFAKTUR' as 'ALL' | 'MANUFAKTUR' | 'FNB',
+    divisiAssigned: 'MANUFAKTUR' as 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM',
     cabang: 'Pusat',
   });
 
@@ -140,8 +141,9 @@ export default function Users() {
     setForm((prev) => ({
       ...prev,
       role: selectedRole,
-      divisiAssigned: isExec ? 'ALL' : 'MANUFAKTUR',
-      cabang: isExec ? 'Pusat' : prev.cabang || 'Pusat',
+      // Pengelola UMKM selalu terkunci di Gudang UMKM tanpa cabang
+      divisiAssigned: selectedRole === 'Pengelola UMKM' ? 'UMKM' : isExec ? 'ALL' : 'MANUFAKTUR',
+      cabang: isExec || selectedRole === 'Pengelola UMKM' ? 'Pusat' : prev.cabang || 'Pusat',
     }));
   };
 
@@ -568,6 +570,7 @@ export default function Users() {
                           Divisi Operasional
                         </label>
                         <select
+                          disabled={form.role === 'Pengelola UMKM'}
                           value={form.divisiAssigned}
                           onChange={(e) => setForm({ ...form, divisiAssigned: e.target.value as any })}
                           className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50 focus:bg-white focus:ring-2 focus:ring-gray-900/10 focus:border-gray-900 outline-none"
@@ -575,6 +578,7 @@ export default function Users() {
                           <option value="MANUFAKTUR">Divisi Manufaktur</option>
                           <option value="FNB">Divisi F&B</option>
                           <option value="ALL">Pimpinan (Semua Divisi)</option>
+                          {form.role === 'Pengelola UMKM' && <option value="UMKM">Gudang UMKM</option>}
                         </select>
                       </div>
 
@@ -583,6 +587,7 @@ export default function Users() {
                           Penempatan Cabang <span className="text-red-500">*</span>
                         </label>
                         <select
+                          disabled={form.role === 'Pengelola UMKM'}
                           value={form.cabang}
                           onChange={(e) => setForm({ ...form, cabang: e.target.value })}
                           className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50 focus:bg-white focus:ring-2 focus:ring-gray-900/10 focus:border-gray-900 outline-none font-semibold"

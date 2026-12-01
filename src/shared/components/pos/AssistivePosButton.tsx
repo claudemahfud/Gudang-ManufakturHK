@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ROUTES } from '@/router/routes';
 import { ShoppingBag, Sparkles } from 'lucide-react';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 // ============================================================
 // COMPONENT: AssistivePosButton
@@ -44,6 +45,7 @@ function tinggiLayar() {
 
 export default function AssistivePosButton() {
   const pathname = usePathname();
+  const { isUmkm } = useDivision();
   const [isHovered, setIsHovered] = useState(false);
   // Server & hidrasi awal: mode desktop; setelah itu mengikuti media query
   const sentuh = useSyncExternalStore(langgananSentuh, () => window.matchMedia(Q_SENTUH).matches, () => false);
@@ -67,7 +69,7 @@ export default function AssistivePosButton() {
   }, []);
 
   // Jangan tampilkan floating button jika sudah berada di halaman POS
-  if (pathname === ROUTES.POS || pathname?.startsWith('/pos')) {
+  if (isUmkm || pathname === ROUTES.POS || pathname?.startsWith('/pos')) {
     return null;
   }
 

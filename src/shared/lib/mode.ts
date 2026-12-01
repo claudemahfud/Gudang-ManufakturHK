@@ -18,6 +18,14 @@ export function modeDari(nilai: unknown): ModeUsaha {
   return nilai === 'FNB' || nilai === 'UMKM' ? nilai : 'MANUFAKTUR';
 }
 
+/**
+ * Middleware membaca peran dari token. Bila peran berpindah dari atau ke Pengelola UMKM,
+ * token lama tidak boleh dipakai (tolak-secara-bawaan tidak akan berlaku): wajib login ulang.
+ */
+export function peranUmkmBerubah(peranToken: unknown, peranSekarang: unknown): boolean {
+  return peranToken !== peranSekarang && (peranToken === ROLE_UMKM || peranSekarang === ROLE_UMKM);
+}
+
 type PemilikRole = { role?: string | null; roles?: readonly string[] | null } | null | undefined;
 
 /**
@@ -56,6 +64,9 @@ export function modeNonUmkm(nilai: unknown): 'MANUFAKTUR' | 'FNB' | null {
  */
 const IZIN_UMKM: readonly string[] = [
   '/profile', '/api/profile',
+  '/dashboard', '/api/beranda-umkm',
+  '/laporan-penjualan', '/api/laporan-umkm',
+  '/profil-usaha', '/select-mode',
   '/inventory', '/api/inventory',
   '/barang-masuk', '/api/barang-masuk',
   '/suplier', '/kontak', '/api/suppliers', '/api/kontak',
@@ -72,5 +83,8 @@ const IZIN_UMKM: readonly string[] = [
 ];
 
 export function ruteUmkmDiizinkan(pathname: string): boolean {
+  if (pathname === '/') return true; // hanya mengalihkan ke Beranda
+  // berkas statis (ikon, manifest, service worker): bukan data
+  if (!pathname.startsWith('/api/') && /\.(png|jpe?g|svg|webp|ico|json|webmanifest|js|css|txt|woff2?)$/i.test(pathname)) return true;
   return IZIN_UMKM.some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }

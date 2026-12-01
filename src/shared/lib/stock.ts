@@ -44,6 +44,29 @@ export function wajibSatuUsaha(sku: string, divisiBarang: string, mode: string) 
   }
 }
 
+/**
+ * Pembatalan transaksi lama mengembalikan stok lewat SKU saja. Karena itu SKU yang pernah dipakai
+ * satu usaha tidak boleh didaftarkan ulang di seberang batas UMKM, walaupun barangnya sudah dihapus.
+ * Wajib dipanggil di setiap jalur yang MEMBUAT barang baru.
+ */
+export async function wajibSkuBebasRiwayat(ex: Executor, sku: string, mode: string) {
+  if (await pernahDipakaiUsahaLain(ex, sku, mode)) {
+    throw new BusinessError(`SKU ${sku} pernah dipakai usaha lain. Pakai SKU lain.`);
+  }
+}
+
+async function pernahDipakaiUsahaLain(ex: Executor, sku: string, mode: string) {
+  const umkm = mode === 'UMKM';
+  const rows = (await ex.execute(sql`
+    SELECT 1 FROM (
+      SELECT divisi FROM barang_masuk WHERE sku = ${sku}
+      UNION ALL SELECT divisi FROM barang_keluar WHERE sku = ${sku}
+      UNION ALL SELECT divisi FROM barang_rusak WHERE sku = ${sku}
+    ) r WHERE (r.divisi = 'UMKM') <> ${umkm}::boolean LIMIT 1
+  `)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
 /** SKU otomatis barang UMKM (UMKM-0001, ...). Nomor tidak pernah dipakai ulang. Panggil di dalam transaksi. */
 export async function skuUmkmBaru(tx: Executor): Promise<string> {
   for (let i = 0; i < 100; i++) {
@@ -53,7 +76,8 @@ export async function skuUmkmBaru(tx: Executor): Promise<string> {
       RETURNING terakhir`);
     const sku = `UMKM-${String((rows as unknown as { terakhir: number }[])[0].terakhir).padStart(4, '0')}`;
     const [ada] = await tx.select({ id: inventory.id }).from(inventory).where(eq(inventory.sku, sku)).limit(1);
-    if (!ada) return sku; // nomor yang sudah diketik manual dilewati
+    // nomor yang sudah diketik manual atau pernah dipakai usaha lain dilewati
+    if (!ada && !(await pernahDipakaiUsahaLain(tx, sku, 'UMKM'))) return sku;
   }
   throw new BusinessError('Gagal membuat SKU otomatis. Isi SKU secara manual.');
 }

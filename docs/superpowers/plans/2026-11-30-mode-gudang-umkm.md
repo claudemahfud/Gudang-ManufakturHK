@@ -114,9 +114,22 @@ Sumber jurnal baru: `PAKAI_SENDIRI`, `BALANCING` (selisih lewat akun `5-1200`), 
 
 **Antarmuka:** `labaUmkm(ex, dari: Date, sampai: Date): Promise<{ omset; potongan; hpp; labaKotor; marginPersen; pengeluaran; pemakaian; rusak; selisihStok; labaBersih }>` dihitung dari jurnal entitas UMKM. `DivisionMode = ModeUsaha`; `isUmkm`.
 
-- [ ] Uji rollback satu skenario lengkap: saldo awal, beli pasar, jual tunai dan ngebon, pakai sendiri, rusak, balancing, pengeluaran; angka laba cocok hitungan tangan; laporan Manufaktur tidak berubah.
-- [ ] Menu UMKM sesuai spec; panduan "Mulai dari sini"; Profil Usaha dan struk; ekspor Excel.
-- [ ] Periksa setiap `isFnb`/`isManufaktur`: UMKM tidak boleh jatuh ke cabang Manufaktur.
-- [ ] Tawarkan role `Pengelola UMKM` di formulir akun (`divisi_assigned='UMKM'` dikunci) dan kartu Mode untuk Direktur Utama.
-- [ ] Uji tampilan di browser pada 360 px dan desktop (akun dibuat pemilik).
-- [ ] tsc, build, `/verify`, PR, merge.
+- [x] Uji rollback satu skenario lengkap: saldo awal, beli pasar, jual tunai dan ngebon, pakai sendiri, rusak, balancing, pengeluaran; angka laba cocok hitungan tangan; laporan Manufaktur tidak berubah.
+- [x] Menu UMKM sesuai spec; panduan "Mulai dari sini"; Profil Usaha dan struk; ekspor Excel.
+- [x] Periksa setiap `isFnb`/`isManufaktur`: UMKM tidak boleh jatuh ke cabang Manufaktur.
+- [x] Tawarkan role `Pengelola UMKM` di formulir akun (`divisi_assigned='UMKM'` dikunci) dan kartu Mode untuk Direktur Utama.
+- **BELUM:** uji tampilan di browser pada 360 px dan desktop. Perlu login; dilakukan sesudah pemilik membuat akun.
+- [x] tsc, build, `/verify`, PR, merge.
+
+---
+
+## Hasil tinjauan akhir (peninjau baru, sebelum Tugas 6 di-merge)
+Tidak ada temuan Kritis. Diperbaiki:
+1. SKU bekas satu usaha tidak bisa didaftarkan ulang di seberang batas UMKM (`wajibSkuBebasRiwayat`).
+2. Peran yang berpindah dari/ke Pengelola UMKM memaksa login ulang (`peranUmkmBerubah`).
+3. Kas & Bank menolak UMKM, termasuk hapus lewat id.
+4. Resep F&B tidak bisa memuat barang UMKM.
+5. Cookie Mode diselaraskan; daftar barang UMKM mengabaikan saringan cabang.
+7. Urutan kunci Stock Balancing sama dengan penjualan.
+
+Tidak diubah: 6 (`stok_fisik_sesi.divisi` bawaan 'UMKM'), karena prod tidak punya baris hitungan lama.

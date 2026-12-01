@@ -6,9 +6,10 @@ import { hashPassword } from '@/shared/lib/auth/password';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { SEMUA_ROLE } from '@/shared/lib/auth/roles';
 import { punyaRiwayatKas } from '@/shared/lib/setoran';
+import { ROLE_UMKM } from '@/shared/lib/mode';
 
 const POLA_USERNAME = /^[a-z0-9._-]{3,50}$/;
-const DIVISI = ['ALL', 'MANUFAKTUR', 'FNB'];
+const DIVISI = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM'];
 
 // Kolom teks yang menyimpan username pelaku/salesman (tanpa foreign key). Saat username diganti,
 // nilai yang sama persis ikut diganti agar riwayat & filter "data sendiri" tetap tersambung.
@@ -47,13 +48,16 @@ export async function PUT(
     const usernameBaru = String(body.username ?? lama.username).trim().toLowerCase();
     const role = String(body.role ?? lama.role);
     const aktif = typeof body.aktif === 'boolean' ? body.aktif : lama.aktif;
-    const divisi = String(body.divisiAssigned ?? lama.divisiAssigned ?? 'MANUFAKTUR');
-    const cabang = String(body.cabang ?? lama.cabang ?? 'Pusat').trim() || 'Pusat';
+    const pengelolaUmkm = role === ROLE_UMKM;
+    // Pengelola UMKM selalu terkunci di Gudang UMKM tanpa cabang
+    const divisi = pengelolaUmkm ? 'UMKM' : String(body.divisiAssigned ?? lama.divisiAssigned ?? 'MANUFAKTUR');
+    const cabang = pengelolaUmkm ? 'Pusat' : String(body.cabang ?? lama.cabang ?? 'Pusat').trim() || 'Pusat';
     const email = body.email === undefined ? lama.email : String(body.email || '').trim() || null;
 
     if (!namaLengkap) return gagal('Nama lengkap wajib diisi');
     if (!POLA_USERNAME.test(usernameBaru)) return gagal('Username 3-50 karakter: huruf kecil, angka, titik, minus, garis bawah');
-    if (!(SEMUA_ROLE as string[]).includes(role)) return gagal('Role tidak dikenal');
+    if (!pengelolaUmkm && !(SEMUA_ROLE as string[]).includes(role)) return gagal('Role tidak dikenal');
+    if (!pengelolaUmkm && divisi === 'UMKM') return gagal('Divisi Gudang UMKM hanya untuk role Pengelola UMKM');
     if (!DIVISI.includes(divisi)) return gagal('Divisi tidak dikenal');
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return gagal('Format email tidak valid');
 
@@ -81,7 +85,7 @@ export async function PUT(
       namaLengkap,
       role,
       // Role utama yang baru tidak perlu tercatat lagi sebagai role tambahan
-      rolesTambahan: sql`array_remove(${users.rolesTambahan}, ${role})`,
+      rolesTambahan: pengelolaUmkm ? [] : sql`array_remove(${users.rolesTambahan}, ${role})`,
       email,
       aktif,
       divisiAssigned: divisi,

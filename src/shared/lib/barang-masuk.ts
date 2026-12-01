@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, hutangSupplier, inventory, keuangan } from '@/shared/lib/db/schema';
-import { BusinessError, incrementStock, wajibSatuUsaha } from '@/shared/lib/stock';
+import { BusinessError, incrementStock, wajibSatuUsaha, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
 import { AKUN, akunKas, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 
@@ -108,6 +108,7 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
     .for('update')
     .limit(1);
   if (existingInv) wajibSatuUsaha(input.sku, existingInv.divisi, input.divisi);
+  else await wajibSkuBebasRiwayat(tx, input.sku, input.divisi); // barang baru akan dibuat di bawah
 
   // Stok & HPP selalu disimpan per pcs; catatan menyimpan qty/harga per pcs
   const k = konversiKePcs(input.satuan, input.qty, input.hargaBeli, existingInv, input.isiKarton);

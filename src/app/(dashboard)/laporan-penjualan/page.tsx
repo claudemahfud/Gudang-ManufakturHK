@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import LaporanPenjualanView from '@/views/laporan-penjualan';
+import LaporanUmkm from '@/views/umkm/Laporan';
+import { SesuaiMode } from '@/views/umkm/bersama';
 
 export const metadata: Metadata = {
   title: 'Laporan Penjualan & Laba Bersih | Gudang Manufaktur HK',
@@ -7,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function LaporanPenjualanPage() {
-  return <LaporanPenjualanView />;
+  return <SesuaiMode umkm={<LaporanUmkm />} lain={<LaporanPenjualanView />} />;
 }

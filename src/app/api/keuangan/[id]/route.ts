@@ -20,7 +20,7 @@ export async function DELETE(
 
     await db.transaction(async (tx) => {
       const [row] = await tx.select().from(keuangan).where(eq(keuangan.id, id)).for('update').limit(1);
-      if (!row) throw new BusinessError('Data keuangan tidak ditemukan', 404);
+      if (!row || row.divisi === 'UMKM') throw new BusinessError('Data keuangan tidak ditemukan', 404);
       if (!row.akunKode) {
         throw new BusinessError('Kas ini dicatat otomatis dari transaksi. Batalkan lewat transaksi asalnya.');
       }

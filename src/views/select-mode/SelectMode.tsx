@@ -17,6 +17,7 @@ import {
   LogOut,
   Sparkles,
 } from 'lucide-react';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 export default function SelectMode() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function SelectMode() {
 
   const userName = session?.user?.name || 'Administrator';
   const userRole = (session?.user as any)?.role || 'Petugas';
+  const bolehUmkm = modeDiizinkan(session?.user as { role?: string } | undefined, 'UMKM') === 'UMKM';
 
   const handleSelect = (mode: DivisionMode) => {
     setSelected(mode);
@@ -229,6 +231,26 @@ export default function SelectMode() {
               </button>
             </div>
           </article>
+
+          {bolehUmkm && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSelect('UMKM')}
+              className={`md:col-span-2 flex items-center gap-3 rounded-2xl border p-4 text-left transition touch-manipulation active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-amber-400 outline-none ${
+                selected === 'UMKM' ? 'bg-slate-900 border-amber-400 ring-2 ring-amber-400/60' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
+              }`}
+            >
+              <span className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold text-white leading-tight">Gudang UMKM</span>
+                <span className="block text-[11px] sm:text-xs text-slate-300">Usaha rumahan: barang, penjualan, hutang, uang, dan laba.</span>
+              </span>
+              <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
         </section>
       </main>
 

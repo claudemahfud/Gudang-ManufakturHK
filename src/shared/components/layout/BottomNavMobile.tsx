@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, LayoutDashboard, Menu } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 interface BottomNavMobileProps {
   onOpenMenu: () => void;
@@ -16,12 +17,20 @@ const ITEMS = [
   { label: 'Keluar', href: ROUTES.BARANG_KELUAR, ikon: ArrowUpFromLine },
 ] as const;
 
+const ITEMS_UMKM = [
+  { label: 'Beranda', href: ROUTES.DASHBOARD, ikon: LayoutDashboard },
+  { label: 'Jual', href: '/penjualan', ikon: ArrowUpFromLine },
+  { label: 'Masuk', href: ROUTES.BARANG_MASUK, ikon: ArrowDownToLine },
+  { label: 'Stok', href: ROUTES.INVENTORY, ikon: Boxes },
+] as const;
+
 /**
  * Bilah navigasi bawah khusus smartphone (< md) agar semua modul inti
  * mudah dijangkau ibu jari pada perangkat touchscreen.
  */
 export default function BottomNavMobile({ onOpenMenu }: BottomNavMobileProps) {
   const pathname = usePathname();
+  const { isUmkm } = useDivision();
 
   return (
     <nav
@@ -29,7 +38,7 @@ export default function BottomNavMobile({ onOpenMenu }: BottomNavMobileProps) {
       className="fixed inset-x-0 bottom-0 z-30 md:hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] print:hidden"
     >
       <div className="grid grid-cols-5 h-15">
-        {ITEMS.map((item) => {
+        {(isUmkm ? ITEMS_UMKM : ITEMS).map((item) => {
           const aktif = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Ikon = item.ikon;
           return (

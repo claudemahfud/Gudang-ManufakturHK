@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, ne } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import {
   inventory,
@@ -127,7 +127,7 @@ export async function simpanResep(tx: Tx, r: ResepInput, user: string) {
     ? await tx
         .select({ sku: inventory.sku, namaBarang: inventory.namaBarang })
         .from(inventory)
-        .where(inArray(inventory.sku, bahanSku))
+        .where(and(inArray(inventory.sku, bahanSku), ne(inventory.divisi, 'UMKM')))
     : [];
   const hilang = bahanSku.filter((s) => !master.some((m) => m.sku === s));
   if (hilang.length) throw new BusinessError(`Bahan tidak ditemukan: ${hilang.join(', ')}`, 404);

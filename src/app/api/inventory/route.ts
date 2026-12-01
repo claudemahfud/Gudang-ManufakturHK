@@ -6,7 +6,7 @@ import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUm
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 import { kontakDalamMode } from '@/shared/lib/kontak-mode';
-import { skuUmkmBaru } from '@/shared/lib/stock';
+import { skuUmkmBaru, BusinessError, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -50,7 +50,9 @@ export async function GET(req: NextRequest) {
 
     // Filter Cabang: Karyawan cabang HANYA BISA akses data di cabang tempat mereka ditempatkan
     let effectiveCabang: string | undefined = undefined;
-    if (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat') {
+    if (modes.includes('UMKM')) {
+      // UMKM tidak punya cabang
+    } else if (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat') {
       effectiveCabang = userCabang;
     } else {
       const cabangParam = searchParams.get('cabang') || req.cookies.get('app_active_cabang')?.value;
@@ -245,6 +247,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await wajibSkuBebasRiwayat(db, normalizedSku, divisi);
+
     // Master barang hanya mendaftarkan item: stok selalu 0.
     // Stok hanya bertambah/berkurang lewat Barang Masuk / Barang Keluar.
     const [inserted] = await db
@@ -285,6 +289,9 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
   } catch (error: unknown) {
+    if (error instanceof BusinessError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     const message = error instanceof Error ? error.message : 'Gagal menyimpan barang baru';
     console.error('Error in POST /api/inventory:', error);
     return NextResponse.json(
