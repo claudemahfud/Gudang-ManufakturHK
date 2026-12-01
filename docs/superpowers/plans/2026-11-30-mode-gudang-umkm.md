@@ -106,8 +106,8 @@ Sumber jurnal baru: `PAKAI_SENDIRI`, `BALANCING` (selisih lewat akun `5-1200`), 
 
 **Antarmuka:** `saldoUang(ex): Promise<{ tunai: number; bank: number; qris: number }>` (dari `jurnal_baris` entitas UMKM); `catatMutasiUang(tx, p: { jenis: 'modal' | 'prive' | 'pindah'; dari?: AkunUang; ke?: AkunUang; jumlah: number; tanggal: Date; keterangan: string | null; user: Pelaku })`; `type AkunUang = 'tunai' | 'transfer' | 'qris'`. Saldo awal: `saldoAwalStok`, `saldoAwalUang`, `saldoAwalHutang`, `saldoAwalBon`, masing-masing dengan pasangan batalnya; lawan jurnal akun Modal `3-1000`; sumber `SALDO_AWAL`.
 
-- [ ] Uji rollback: keempat saldo awal tidak mengubah laba; hutang dan bon lama bisa dicicil; modal, prive, pindah tidak mengubah laba; saldo minus menghasilkan peringatan, bukan penolakan.
-- [ ] Daftar izin, tsc, build, `/verify`, PR, merge.
+- [x] Uji rollback: keempat saldo awal tidak mengubah laba; hutang dan bon lama bisa dicicil; modal, prive, pindah tidak mengubah laba; saldo minus menghasilkan peringatan, bukan penolakan.
+- [x] Daftar izin, tsc, build, `/verify`, PR, merge.
 
 ## Tugas 6: Laporan, Beranda, Profil Usaha, dan buka Mode
 **Berkas:** `app/api/laporan/penjualan`, `views/laporan-penjualan`, `app/api/dashboard`, `views/dashboard`, `app/api/pengaturan/identitas`, `Sidebar.tsx`, `CreativeMegaMenu.tsx`, `DivisionContext.tsx`, `SelectMode.tsx`, `Login.tsx`, formulir akun, 11 berkas bercabang `isFnb`/`isManufaktur`.

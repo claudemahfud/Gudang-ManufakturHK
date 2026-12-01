@@ -67,6 +67,8 @@ const IZIN_UMKM: readonly string[] = [
   '/stock-balancing', '/api/stock-balancing',
   '/pengeluaran', '/api/pengeluaran',
   '/hutang', '/api/hutang',
+  '/uang', '/api/uang',
+  '/saldo-awal', '/api/saldo-awal',
 ];
 
 export function ruteUmkmDiizinkan(pathname: string): boolean {

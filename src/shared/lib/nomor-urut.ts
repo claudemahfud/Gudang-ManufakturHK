@@ -17,9 +17,10 @@ function tanggalWib(waktu: Date) {
  * Kode awalan per jenis dokumen; tiap kode punya seri sendiri.
  * POS = penjualan kasir, FKTR = faktur penjualan, SJ = surat jalan, PO = purchase order,
  * PRD = produksi dapur, ORF = order franchise, MTS = mutasi barang, RTRN = retur, JRN = jurnal akuntansi, STR = setoran sales,
- * BOP = biaya operasional, PKI = barang keluar bukan penjualan (UMKM).
+ * BOP = biaya operasional, PKI = barang keluar bukan penjualan (UMKM),
+ * SAW = hutang / bon lama dari Saldo Awal (UMKM).
  */
-export type SeriNomor = 'POS' | 'FKTR' | 'SJ' | 'PO' | 'BM' | 'PRD' | 'ORF' | 'MTS' | 'RTRN' | 'JRN' | 'STR' | 'BOP' | 'PKI';
+export type SeriNomor = 'POS' | 'FKTR' | 'SJ' | 'PO' | 'BM' | 'PRD' | 'ORF' | 'MTS' | 'RTRN' | 'JRN' | 'STR' | 'BOP' | 'PKI' | 'SAW';
 
 /**
  * Nomor dokumen berurutan KODE + YYBBTTNNN (tahun 2 digit, bulan, tanggal, seri 3 digit),
