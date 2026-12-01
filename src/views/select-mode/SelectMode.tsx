@@ -18,6 +18,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { modeDiizinkan } from '@/shared/lib/mode';
+import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import MenuSuperuser from './MenuSuperuser';
 
 export default function SelectMode() {
   const router = useRouter();
@@ -38,6 +40,8 @@ export default function SelectMode() {
   const userName = session?.user?.name || 'Administrator';
   const userRole = (session?.user as any)?.role || 'Petugas';
   const bolehUmkm = modeDiizinkan(session?.user as { role?: string } | undefined, 'UMKM') === 'UMKM';
+  // Superuser = role UTAMA Administrator; role tambahan tidak memunculkan menu ini
+  const superuser = roleUtamaDi(session?.user as { role?: string } | undefined, ['Administrator']);
 
   const handleSelect = (mode: DivisionMode) => {
     setSelected(mode);
@@ -84,7 +88,8 @@ export default function SelectMode() {
       </header>
 
       {/* Main Choice Section — Fits 1 Smartphone Viewport Without Scroll */}
-      <main className="relative z-10 max-w-4xl mx-auto w-full flex-1 min-h-0 flex flex-col justify-center gap-3 sm:gap-5 py-2">
+      {/* "safe center": bila layar pendek, isi bisa digulir tanpa bagian atas terpotong */}
+      <main className="relative z-10 max-w-4xl mx-auto w-full flex-1 min-h-0 overflow-y-auto flex flex-col [justify-content:safe_center] gap-3 sm:gap-5 py-2">
         <div className="text-center max-w-xl mx-auto shrink-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-[10px] sm:text-xs text-slate-300 mb-1.5">
             <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400" />
@@ -252,6 +257,8 @@ export default function SelectMode() {
             </button>
           )}
         </section>
+
+        {superuser && <MenuSuperuser />}
       </main>
 
       {/* Bottom Note */}
