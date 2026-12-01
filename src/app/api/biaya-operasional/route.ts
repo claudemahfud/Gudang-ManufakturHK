@@ -4,7 +4,7 @@ import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { ajukanBiaya, daftarBiaya, pilihanAkunBiaya } from '@/shared/lib/biaya';
 import { saldoSales } from '@/shared/lib/setoran';
-import { modeDiizinkan } from '@/shared/lib/mode';
+import { modeNonUmkm } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/biaya-operasional — SEMUA karyawan
@@ -16,7 +16,8 @@ export async function GET(req: Request) {
   try {
     const auth = await requireAuthRole();
     if (!auth.authorized) return auth.response;
-    const divisi = modeDiizinkan(auth.user, new URL(req.url).searchParams.get('divisi'));
+    // Mode UMKM memakai menu Pengeluaran (/api/pengeluaran), tanpa pengajuan & persetujuan
+    const divisi = modeNonUmkm(new URL(req.url).searchParams.get('divisi'));
     if (!divisi) return tolakMode();
     const username = String(auth.user?.username ?? '');
     if (!username) throw new BusinessError('Akun tidak punya username', 401);
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     const username = String(auth.user?.username ?? '');
     if (!username) throw new BusinessError('Akun tidak punya username', 401);
     const nama = String(auth.user?.name || username);
-    const divisi = modeDiizinkan(auth.user, body.divisi);
+    const divisi = modeNonUmkm(body.divisi);
     if (!divisi) return tolakMode();
 
     const row = await db.transaction((tx) =>

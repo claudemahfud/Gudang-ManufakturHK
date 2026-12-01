@@ -7,6 +7,7 @@ import { punyaRole } from '@/shared/lib/auth/roles';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { tambahNota } from '@/shared/lib/biaya';
+import { wajibBukanUmkm } from '@/shared/lib/biaya';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -17,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (!auth.authorized) return auth.response;
     const { id } = await params;
     if (!UUID.test(id)) throw new BusinessError('Biaya tidak ditemukan', 404);
+    await wajibBukanUmkm(id);
     const [b] = await db.select({ username: biayaOperasional.username }).from(biayaOperasional).where(eq(biayaOperasional.id, id)).limit(1);
     if (!b) throw new BusinessError('Biaya tidak ditemukan', 404);
     const username = String(auth.user?.username ?? '');
@@ -38,6 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!auth.authorized) return auth.response;
     const { id } = await params;
     if (!UUID.test(id)) throw new BusinessError('Biaya tidak ditemukan', 404);
+    await wajibBukanUmkm(id);
     const body = await req.json().catch(() => ({}));
     const user = { username: String(auth.user?.username ?? ''), nama: String(auth.user?.name || auth.user?.username) };
     await db.transaction((tx) => tambahNota(tx, id, body.foto, user));

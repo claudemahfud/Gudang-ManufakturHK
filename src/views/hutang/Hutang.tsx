@@ -15,6 +15,7 @@ import { ambil, kirimJson, kontrol, KotakTerlarang, tglWib, Toast } from '@/view
 // ============================================================
 
 interface Pembayaran {
+  dibatalkan?: boolean;
   id: string;
   tanggal: string;
   jumlah: number;
@@ -84,6 +85,14 @@ export default function Hutang() {
       batal = true;
     };
   }, [url, kunci, notify]);
+
+  const batalkanBayar = async (hutangId: string, bayarId: string, jumlah: number) => {
+    if (!confirm(`Batalkan pembayaran ${formatRupiah(jumlah)}? Sisa hutang bertambah lagi dan uangnya kembali ke catatan.`)) return;
+    const h = await kirimJson(`/api/hutang/${encodeURIComponent(hutangId)}/bayar`, { batalkan: bayarId });
+    if (!h.ok) return notify(h.pesan, 'error');
+    notify('Pembayaran dibatalkan', 'success');
+    setVersi((v) => v + 1);
+  };
 
   if (terlarang) return <KotakTerlarang />;
 
@@ -235,10 +244,19 @@ export default function Hutang() {
                                 {h.pembayaran.map((p) => (
                                   <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                                     <span className="text-gray-500">{formatTanggal(p.tanggal)}</span>
-                                    <span className="font-bold tabular-nums text-gray-900">{formatRupiah(p.jumlah)}</span>
+                                    <span className={`font-bold tabular-nums text-gray-900 ${p.dibatalkan ? 'line-through' : ''}`}>{formatRupiah(p.jumlah)}</span>
                                     <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-gray-600">{p.metode}</span>
                                     {p.catatan && <span className="text-gray-600">{p.catatan}</span>}
                                     {p.createdBy && <span className="text-gray-400">oleh {p.createdBy}</span>}
+                                    {p.dibatalkan ? (
+                                      <span className="font-semibold text-red-700">Dibatalkan</span>
+                                    ) : (
+                                      division === 'UMKM' && (
+                                        <button type="button" onClick={() => batalkanBayar(h.id, p.id, p.jumlah)} className="h-8 rounded-lg border border-red-300 px-3 font-semibold text-red-700 hover:bg-red-50">
+                                          Batalkan pembayaran
+                                        </button>
+                                      )
+                                    )}
                                   </li>
                                 ))}
                               </ul>

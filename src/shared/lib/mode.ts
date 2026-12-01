@@ -62,6 +62,11 @@ const IZIN_UMKM: readonly string[] = [
   '/api/pengaturan/identitas',
   '/penjualan', '/api/barang-keluar',
   '/piutang', '/api/piutang',
+  '/barang-keluar', '/api/pemakaian',
+  '/barang-rusak', '/api/barang-rusak',
+  '/stock-balancing', '/api/stock-balancing',
+  '/pengeluaran', '/api/pengeluaran',
+  '/hutang', '/api/hutang',
 ];
 
 export function ruteUmkmDiizinkan(pathname: string): boolean {

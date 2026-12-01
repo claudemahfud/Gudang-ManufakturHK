@@ -252,6 +252,13 @@ export async function tambahNota(tx: Tx, id: string, foto: unknown, user: Pelaku
   await tx.insert(biayaLampiran).values(baru.map((data) => ({ biayaId: id, data, oleh: user.username })));
 }
 
+/** Rute pengajuan biaya tidak boleh menyentuh Pengeluaran UMKM (punya rute sendiri). */
+export async function wajibBukanUmkm(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const [r] = await db.select({ divisi: biayaOperasional.divisi }).from(biayaOperasional).where(eq(biayaOperasional.id, id)).limit(1);
+  if (r?.divisi === 'UMKM') throw new BusinessError('Biaya tidak ditemukan', 404);
+}
+
 /** Baris mentah SQL daftarBiaya. */
 interface BarisDaftar {
   id: string; no_biaya: string | null; tanggal: string | Date; akun_kode: string | null; kategori: string; jumlah: string;

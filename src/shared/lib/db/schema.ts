@@ -439,6 +439,8 @@ export const stokFisikSesi = pgTable('stok_fisik_sesi', {
   status: varchar('status', { length: 20 }).notNull().default('open'), // open | closed
   createdBy: varchar('created_by', { length: 50 }),
   closedAt: timestamp('closed_at'),
+  divisi: varchar('divisi', { length: 30 }).notNull().default('UMKM'), // migrasi 025
+  pembalikDari: uuid('pembalik_dari'), // hitungan yang dibatalkan oleh catatan ini
 });
 
 export const stokFisik = pgTable('stok_fisik', {
@@ -450,6 +452,8 @@ export const stokFisik = pgTable('stok_fisik', {
   stokFisikAktual: integer('stok_fisik_aktual').notNull().default(0),
   selisih: integer('selisih').notNull().default(0),
   keterangan: text('keterangan'),
+  nilai: decimal('nilai', { precision: 15, scale: 2 }).notNull().default('0'),
+  alasan: varchar('alasan', { length: 20 }).notNull().default('belum_tahu'),
 });
 
 // ============================================================
@@ -689,6 +693,9 @@ export const jurnalBaris = pgTable('jurnal_baris', {
 
 // Pembayaran hutang suplier (cicilan / pelunasan)
 export const hutangBayar = pgTable('hutang_bayar', {
+  jurnalId: uuid('jurnal_id'), // jurnal pembayaran ini (migrasi 025)
+  dibatalkanPada: timestamp('dibatalkan_pada'),
+  dibatalkanOleh: varchar('dibatalkan_oleh', { length: 50 }),
   id: uuid('id').primaryKey().defaultRandom(),
   hutangId: uuid('hutang_id').notNull().references(() => hutangSupplier.id),
   tanggal: timestamp('tanggal').notNull(),
