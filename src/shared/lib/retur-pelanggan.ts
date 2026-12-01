@@ -12,7 +12,7 @@ import {
   piutangMutasi,
   returBarang,
 } from '@/shared/lib/db/schema';
-import { BusinessError, decrementStock, incrementStock } from '@/shared/lib/stock';
+import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, akunKas, balikJurnal, entitasDari, posting } from '@/shared/lib/jurnal';
 import { saldoSales } from '@/shared/lib/setoran';
@@ -265,6 +265,8 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
       });
     }
   }
+
+  await wajibSkuMode(tx, p.sku, 'MANUFAKTUR'); // retur pelanggan bukan menu UMKM
 
   const keterangan = `Retur pelanggan ${pelanggan}${p.noFaktur ? ` faktur ${p.noFaktur}` : ''}${p.alasan ? `: ${p.alasan}` : ''}`;
   let barangMasukId: string | null = null;

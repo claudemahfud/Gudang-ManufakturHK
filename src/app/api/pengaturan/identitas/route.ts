@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { identitasPerusahaan, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_COMPANY_SETTINGS } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_COMPANY_SETTINGS, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { keWebp } from '@/shared/lib/webp';
 import {
@@ -10,6 +10,7 @@ import {
   normalizeDivisiPerusahaan,
   type DivisiPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
+import { ROLE_UMKM, modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/pengaturan/identitas
@@ -18,7 +19,10 @@ import {
 
 function resolveAuthorizedDivisi(user: any, requestedRaw: unknown): DivisiPerusahaan {
   const assigned = String(user?.divisiAssigned || 'ALL').toUpperCase();
-  const requested = normalizeDivisiPerusahaan(requestedRaw);
+  // Hak atas profil usaha mengikuti hak atas Mode-nya
+  const requested = modeDiizinkan(user, user?.role === ROLE_UMKM ? 'UMKM' : normalizeDivisiPerusahaan(requestedRaw));
+  if (!requested) throw new BusinessError('Akses ditolak. Mode usaha ini tidak tersedia untuk akun Anda.', 403);
+  if (requested === 'UMKM') return requested;
   if (assigned === 'MANUFAKTUR' || assigned === 'FNB') {
     if (requestedRaw && requested !== assigned) {
       throw new BusinessError(
@@ -61,7 +65,7 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const authResult = await requireAuthRole(ROLES_COMPANY_SETTINGS);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_COMPANY_SETTINGS));
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
@@ -127,7 +131,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({
       success: true,
       data: saved,
-      message: `Pengaturan perusahaan mode ${divisi === 'FNB' ? 'Food & Beverages' : 'Manufaktur'} disimpan.`,
+      message: `Pengaturan perusahaan mode ${divisi === 'FNB' ? 'Food & Beverages' : divisi === 'UMKM' ? 'Gudang UMKM' : 'Manufaktur'} disimpan.`,
     });
   } catch (err) {
     return errorResponse(err, 'IDENTITAS_PUT');

@@ -1,4 +1,5 @@
 import type { UserRole } from '@/shared/types';
+import { ROLE_UMKM } from '@/shared/lib/mode';
 
 // ============================================================
 // Multi-role: satu akun punya satu role utama (users.role) dan
@@ -37,7 +38,9 @@ type PembawaRole = { role?: string | null; roles?: readonly string[] | null } | 
 export function rolesOf(u: PembawaRole): string[] {
   const out = new Set<string>();
   if (u?.role) out.add(u.role);
-  for (const r of u?.roles ?? []) if (r) out.add(r);
+  // Pengelola UMKM hanya sah sebagai role utama: sebagai role tambahan ia akan lolos pemeriksaan
+  // role di rute UMKM sementara ruang lingkup datanya (role utama) tetap Mode lain.
+  for (const r of u?.roles ?? []) if (r && r !== ROLE_UMKM) out.add(r);
   return [...out];
 }
 

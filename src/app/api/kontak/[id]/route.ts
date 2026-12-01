@@ -1,24 +1,35 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { kontak, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_EXECUTIVE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
+import { bolehKontak } from '@/shared/lib/kontak-mode';
 
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authResult = await requireAuthRole(ROLES_EXECUTIVE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_EXECUTIVE));
     if (!authResult.authorized) return authResult.response;
 
     const { id } = await params;
     const body = await req.json();
 
+    const [lama] = await db.select({ divisi: kontak.divisi }).from(kontak).where(eq(kontak.id, id)).limit(1);
+    if (!lama || !bolehKontak(authResult.user, lama.divisi)) {
+      return NextResponse.json({ success: false, message: 'Kontak tidak ditemukan' }, { status: 404 });
+    }
+    // Hanya kolom data kontak yang boleh diubah klien (bukan id, divisi, atau penanda waktu)
+    const ubah: Partial<typeof kontak.$inferInsert> = {};
+    for (const k of ['nama', 'tipe', 'telepon', 'alamat', 'email', 'keterangan', 'aktif'] as const) {
+      if (body[k] !== undefined) Object.assign(ubah, { [k]: body[k] });
+    }
+
     const [updated] = await db
       .update(kontak)
       .set({
-        ...body,
+        ...ubah,
         updatedAt: new Date(),
       })
       .where(eq(kontak.id, id))
@@ -42,7 +53,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authResult = await requireAuthRole(ROLES_EXECUTIVE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_EXECUTIVE));
     if (!authResult.authorized) return authResult.response;
 
     const { id } = await params;
@@ -53,7 +64,7 @@ export async function DELETE(
       .where(eq(kontak.id, id))
       .limit(1);
 
-    if (!item) {
+    if (!item || !bolehKontak(authResult.user, item.divisi)) {
       return NextResponse.json({ success: false, message: 'Kontak tidak ditemukan' }, { status: 404 });
     }
 

@@ -53,6 +53,7 @@ export const ROLES_PROFIT_MARGIN: UserRole[] = [
   'Manager',
   'Manager Umum',
   'Finance & Accounting',
+  'Pengelola UMKM', // satu-satunya pengelola usaha rumahan: melihat modal & labanya sendiri
 ];
 
 // Manajemen Pengguna & Hak Akses
@@ -158,6 +159,14 @@ export const ROLES_COMPANY_SETTINGS: UserRole[] = ['Direktur Utama'];
 export function canViewCostPrice(u?: { role?: string | null; roles?: readonly string[] | null } | string | null): boolean {
   if (!u) return false;
   return punyaRole(typeof u === 'string' ? { role: u } : u, ROLES_PROFIT_MARGIN);
+}
+
+/**
+ * Untuk rute yang juga dipakai menu UMKM: Pengelola UMKM ikut diizinkan.
+ * WAJIB disertai penjaga Mode (modeDiizinkan / modeSaringan) di handler yang sama.
+ */
+export function denganUmkm(roles: UserRole[]): UserRole[] {
+  return [...roles, 'Pengelola UMKM'];
 }
 
 /** 403 baku bila akun meminta Mode usaha yang bukan haknya (lihat mode.ts). */

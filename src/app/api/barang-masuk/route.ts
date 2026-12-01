@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, logs, kontak } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq, desc, and, gte, lte, or, inArray } from 'drizzle-orm';
-import { catatBarangMasuk, catatPembayaranPembelian, resolveJatuhTempo } from '@/shared/lib/barang-masuk';
+import { catatBarangMasuk, catatPembayaranPembelian, resolveJatuhTempo, asalPembelian, labelAsal } from '@/shared/lib/barang-masuk';
 import { catatReturPelanggan } from '@/shared/lib/retur-pelanggan';
-import { BusinessError, errorResponse, normalizeSku, parsePositiveInt, resolveRequestCabang } from '@/shared/lib/stock';
+import { BusinessError, errorResponse, normalizeSku, parsePositiveInt, resolveRequestCabang, skuUmkmBaru } from '@/shared/lib/stock';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { keWebp } from '@/shared/lib/webp';
@@ -92,7 +92,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const authResult = await requireAuthRole(ROLES_WAREHOUSE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_WAREHOUSE));
     if (!authResult.authorized) return authResult.response;
     const session = { user: authResult.user };
 
@@ -121,7 +121,9 @@ export async function POST(req: Request) {
       keterangan,
     } = body;
 
-    if (!sku || !namaBarang || !qty) {
+    const umkm = divisiToSave === 'UMKM';
+    // UMKM: SKU boleh dikosongkan (dibuat otomatis); di Mode lain tetap wajib
+    if ((!sku && !umkm) || !namaBarang || !qty) {
       return NextResponse.json(
         {
           success: false,
@@ -132,7 +134,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!supplier || !supplier.trim()) {
+    if (!umkm && (!supplier || !supplier.trim())) {
       return NextResponse.json(
         {
           success: false,
@@ -147,6 +149,8 @@ export async function POST(req: Request) {
     const unitPrice = parseFloat(hargaBeli) || 0;
     const totalBeli = parsedQty * unitPrice;
     const paymentScheme = (skemaBayar || 'lunas').toLowerCase() === 'hutang' ? 'hutang' : 'lunas';
+    const asal = asalPembelian(divisiToSave, { sumberBeli: body.sumberBeli, supplier, namaPasar: body.namaPasar, skemaBayar: paymentScheme });
+    const metodeBayar = umkm && body.metodeBayar === 'transfer' ? 'transfer' : 'tunai';
     const parsedTanggal = tanggal ? new Date(tanggal) : new Date();
     const parsedJatuhTempo = resolveJatuhTempo(paymentScheme, parsedTanggal, jatuhTempo);
 
@@ -154,10 +158,12 @@ export async function POST(req: Request) {
     const user = sessionUser?.name || sessionUser?.username || 'System';
     const isExecutive = roleUtamaDi(sessionUser, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum']);
     const userCabang = sessionUser?.cabang || 'Pusat';
-    const cabangToSave = (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
-      ? userCabang
-      : (body.cabang || 'Pusat');
-    const skuNorm = sku.trim().toUpperCase();
+    // Usaha rumahan tidak punya cabang
+    const cabangToSave = umkm
+      ? 'Pusat'
+      : (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
+        ? userCabang
+        : (body.cabang || 'Pusat');
     const diterimaOleh = typeof body.diterimaOleh === 'string' && body.diterimaOleh.trim() ? body.diterimaOleh.trim().slice(0, 100) : user;
     let fotoPenerimaan: string | null = null;
     if (typeof body.fotoPenerimaan === 'string' && body.fotoPenerimaan.trim()) {
@@ -173,6 +179,7 @@ export async function POST(req: Request) {
     await db.transaction(async (tx) => {
       // Semua penerimaan barang selalu memiliki nomor faktur otomatis (BM...) bila kosong
       const noFakturFinal = noFaktur?.trim() || (await nomorUrut(tx, 'BM', parsedTanggal));
+      const skuNorm = String(sku ?? '').trim().toUpperCase() || (await skuUmkmBaru(tx));
 
       // 1-2. Catat barang masuk, HPP rata-rata, dan stok cabang
       const { row } = await catatBarangMasuk(tx, {
@@ -182,7 +189,8 @@ export async function POST(req: Request) {
         qty: parsedQty,
         satuan: satuan || 'pcs',
         hargaBeli: unitPrice,
-        supplier: supplier.trim(),
+        ...asal,
+        metodeBayar,
         noFaktur: noFakturFinal,
         skemaBayar: paymentScheme,
         jatuhTempo: parsedJatuhTempo,
@@ -200,13 +208,15 @@ export async function POST(req: Request) {
       await catatPembayaranPembelian(tx, {
         tanggal: parsedTanggal,
         total: totalBeli,
-        supplier: supplier.trim(),
+        supplier: asal.supplier,
+        namaPasar: asal.namaPasar,
+        metodeBayar,
         noFaktur: noFakturFinal,
         skemaBayar: paymentScheme,
         jatuhTempo: parsedJatuhTempo,
         divisi: divisiToSave,
         cabang: cabangToSave,
-        uraian: `${namaBarang} (${sku}) x${parsedQty} ${satuan || 'pcs'}`,
+        uraian: `${namaBarang} (${skuNorm}) x${parsedQty} ${satuan || 'pcs'}`,
         user,
       });
 
@@ -214,7 +224,7 @@ export async function POST(req: Request) {
       await tx.insert(logs).values({
         user,
         aksi: 'TAMBAH_BARANG_MASUK',
-        detail: `Menambah barang masuk SKU: ${sku} (${parsedQty} ${satuan || 'pcs'}) dari suplier ${supplier.trim()} [Skema: ${paymentScheme.toUpperCase()}] Total: Rp ${totalBeli.toLocaleString('id-ID')}`,
+        detail: `Menambah barang masuk SKU: ${skuNorm} (${parsedQty} ${satuan || 'pcs'}) dari ${labelAsal(asal.supplier, asal.namaPasar)} [Skema: ${paymentScheme.toUpperCase()}] Total: Rp ${totalBeli.toLocaleString('id-ID')}`,
       });
     });
 
@@ -222,7 +232,7 @@ export async function POST(req: Request) {
       {
         success: true,
         data: insertedRecord,
-        message: `Barang masuk ${sku} berhasil dicatat dengan skema bayar ${paymentScheme.toUpperCase()}`,
+        message: `Barang masuk ${insertedRecord?.sku} berhasil dicatat dengan skema bayar ${paymentScheme.toUpperCase()}`,
       },
       { status: 201 }
     );

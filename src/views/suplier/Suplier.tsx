@@ -27,6 +27,7 @@ import { formatRupiah } from '@/shared/lib/utils';
 import { ToastFloater, ToastData } from '@/shared/components/ui/ToastFloater';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 interface SupplierData {
   id: string;
@@ -59,6 +60,7 @@ const initialForm: FormState = {
 };
 
 export default function SuplierView() {
+  const { division } = useDivision();
   const [suppliers, setSuppliers] = useState<SupplierData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -88,7 +90,7 @@ export default function SuplierView() {
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/suppliers');
+      const res = await fetch(`/api/suppliers?divisi=${division}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.message || 'Gagal mengambil data suplier');
@@ -103,7 +105,7 @@ export default function SuplierView() {
 
   useEffect(() => {
     fetchSuppliers();
-  }, []);
+  }, [division]);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -145,7 +147,7 @@ export default function SuplierView() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, divisi: division }),
       });
 
       const json = await res.json();

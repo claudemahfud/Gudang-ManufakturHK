@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { punyaRole } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, modeDari, modeDiizinkan, modeNonUmkm, modeSaringan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 const pengelola = { role: ROLE_UMKM };
@@ -36,7 +37,7 @@ test('akun lain tetap seperti sekarang', () => {
 });
 
 test('daftar izin Pengelola UMKM menolak secara bawaan', () => {
-  for (const p of ['/', '/api/keuangan', '/api/surat-jalan', '/api/logs', '/api/users', '/api/kontak', '/api/inventory', '/keuangan', '/dashboard', '/api/profilex']) {
+  for (const p of ['/', '/api/keuangan', '/api/surat-jalan', '/api/logs', '/api/users', '/api/mutasi-barang', '/api/inventoryx', '/keuangan', '/api/profilex']) {
     assert.equal(ruteUmkmDiizinkan(p), false, p);
   }
   assert.equal(ruteUmkmDiizinkan('/api/profile'), true);
@@ -58,6 +59,21 @@ test('saringan daftar dengan Mode tertentu mengikuti hak akses', () => {
   assert.deepEqual(modeSaringan({ role: 'Direktur Utama' }, 'UMKM'), ['UMKM']);
   assert.equal(modeSaringan({ role: 'Manager' }, 'UMKM'), null);
   assert.equal(modeSaringan(pengelola, 'MANUFAKTUR'), null);
+});
+
+test('Pengelola UMKM sebagai role tambahan tidak memberi hak apa pun', () => {
+  const campuran = { role: 'Salesman', roles: ['Salesman', ROLE_UMKM] };
+  assert.equal(punyaRole(campuran, [ROLE_UMKM]), false);
+  assert.equal(punyaRole({ role: ROLE_UMKM }, [ROLE_UMKM]), true);
+});
+
+test('daftar izin memuat menu barang UMKM, bukan modul lain', () => {
+  for (const p of ['/inventory', '/barang-masuk', '/suplier', '/kontak', '/api/inventory', '/api/inventory/UMKM-0001', '/api/barang-masuk/x', '/api/kontak', '/api/suppliers/x']) {
+    assert.equal(ruteUmkmDiizinkan(p), true, p);
+  }
+  for (const p of ['/api/keuangan', '/api/mutasi-barang', '/api/users', '/api/po-loading', '/api/retur-barang']) {
+    assert.equal(ruteUmkmDiizinkan(p), false, p);
+  }
 });
 
 test('modul di luar menu UMKM menolak UMKM', () => {

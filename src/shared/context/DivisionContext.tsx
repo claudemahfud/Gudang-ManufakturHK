@@ -5,8 +5,9 @@ import { useSession, signOut } from 'next-auth/react';
 import type { UserRole } from '@/shared/types';
 import { ROUTES } from '@/router/routes';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import type { ModeUsaha } from '@/shared/lib/mode';
 
-export type DivisionMode = 'MANUFAKTUR' | 'FNB';
+export type DivisionMode = ModeUsaha;
 
 export interface CabangItem {
   id: number;
@@ -25,6 +26,7 @@ interface DivisionContextType {
   setDivision: (mode: DivisionMode) => void;
   isManufaktur: boolean;
   isFnb: boolean;
+  isUmkm: boolean;
   divisionLabel: string;
   cabang: string;
   setCabang: (branch: string) => void;
@@ -43,6 +45,7 @@ const DivisionContext = createContext<DivisionContextType>({
   setDivision: () => {},
   isManufaktur: true,
   isFnb: false,
+  isUmkm: false,
   divisionLabel: 'Manufaktur',
   cabang: 'Pusat',
   setCabang: () => {},
@@ -173,7 +176,8 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
 
   const isManufaktur = division === 'MANUFAKTUR';
   const isFnb = division === 'FNB';
-  const divisionLabel = isManufaktur ? 'Manufaktur & Distribusi' : 'Food & Beverages (F&B)';
+  const isUmkm = division === 'UMKM';
+  const divisionLabel = isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur & Distribusi' : 'Food & Beverages (F&B)';
 
   // canSwitchCabang: hanya aktif jika bukan karyawan cabang DAN ada lebih dari 1 cabang di sistem
   const canSwitchCabang = !isBranchEmployee && availableCabang.length > 1;
@@ -186,6 +190,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
         setDivision,
         isManufaktur,
         isFnb,
+        isUmkm,
         divisionLabel,
         cabang,
         setCabang,

@@ -54,7 +54,13 @@ export function modeNonUmkm(nilai: unknown): 'MANUFAKTUR' | 'FNB' | null {
  * Rute yang boleh dipakai Pengelola UMKM. Tolak secara bawaan: sebuah rute baru masuk daftar ini
  * hanya setelah server-nya menyaring Mode.
  */
-const IZIN_UMKM: readonly string[] = ['/profile', '/api/profile'];
+const IZIN_UMKM: readonly string[] = [
+  '/profile', '/api/profile',
+  '/inventory', '/api/inventory',
+  '/barang-masuk', '/api/barang-masuk',
+  '/suplier', '/kontak', '/api/suppliers', '/api/kontak',
+  '/api/pengaturan/identitas',
+];
 
 export function ruteUmkmDiizinkan(pathname: string): boolean {
   return IZIN_UMKM.some((r) => pathname === r || pathname.startsWith(`${r}/`));

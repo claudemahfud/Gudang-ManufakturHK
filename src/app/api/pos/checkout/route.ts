@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { inventory, barangKeluar, keuangan, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_POS, tolakMode } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
-import { decrementStock, errorResponse, normalizeSku, parsePositiveInt } from '@/shared/lib/stock';
+import { decrementStock, errorResponse, normalizeSku, parsePositiveInt, wajibSkuMode } from '@/shared/lib/stock';
 import { assertSupervisorPin, getPengaturan } from '@/shared/lib/pengaturan';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -147,6 +147,7 @@ export async function POST(req: Request) {
         const itemNetTotal = roundRp(itemSubtotal - (itemSubtotal * diskon) / 100);
 
         // Kurangi stok hanya bila masih cukup (aman dari checkout bersamaan)
+        await wajibSkuMode(tx, item.sku, divisi);
         await decrementStock(tx, item.sku, item.qty, finalCabang);
 
         // Catat ke barang_keluar

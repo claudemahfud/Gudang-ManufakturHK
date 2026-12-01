@@ -4,7 +4,7 @@ import { returBarang, inventory, logs } from '@/shared/lib/db/schema';
 import { ROLES_WAREHOUSE, requireAuthRole } from '@/shared/lib/auth/rbac';
 import type { UserRole } from '@/shared/types';
 import { desc, eq } from 'drizzle-orm';
-import { BusinessError, errorResponse, incrementStock, normalizeSku, parsePositiveInt, resolveRequestCabang } from '@/shared/lib/stock';
+import { BusinessError, errorResponse, incrementStock, normalizeSku, parsePositiveInt, resolveRequestCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { jurnalReturMasukStok } from '@/shared/lib/retur-pelanggan';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -77,6 +77,7 @@ export async function POST(req: Request) {
         .where(eq(inventory.sku, normalizedSku))
         .limit(1);
       if (!inv) throw new BusinessError(`Barang dengan SKU ${normalizedSku} tidak ditemukan`, 404);
+      await wajibSkuMode(tx, normalizedSku, 'MANUFAKTUR'); // retur suplier bukan menu UMKM
 
       const [inserted] = await tx
         .insert(returBarang)

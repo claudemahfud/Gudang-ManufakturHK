@@ -65,13 +65,13 @@ Keputusan saat pengerjaan Tugas 1:
 
 **Antarmuka:** `wajibSkuMode(ex, sku: string, mode: ModeUsaha): Promise<void>` di `stock.ts` (SKU ada tetapi milik Mode lain -> `BusinessError` 400). `BarangMasukInput` mendapat `namaPasar: string | null`; `supplier` boleh kosong hanya untuk UMKM. `skuUmkmBaru(tx): Promise<string>` menghasilkan `UMKM-0001` dan seterusnya.
 
-- [ ] Migrasi 023: `kontak.divisi varchar(30) NOT NULL DEFAULT 'SEMUA'` (data lama tetap terlihat Manufaktur/F&B; UMKM hanya `UMKM`), `barang_masuk.nama_pasar varchar(150)`, `barang_masuk.sumber_beli varchar(10) NOT NULL DEFAULT 'suplier'` CHECK (`suplier`,`pasar`).
-- [ ] Uji rollback: pasar + hutang ditolak; pasar + lunas membuat kas keluar tanpa baris `hutang_supplier`; SKU milik MANUFAKTUR ditolak dan stoknya tetap; 1 karton isi 12 menambah 12 pcs dengan HPP per pcs benar.
-- [ ] `wajibSkuMode` dipasang di semua jalur tulis yang menerima SKU (barang masuk, faktur, barang keluar, barang rusak, mutasi, retur, POS, PO).
-- [ ] Suplier tidak wajib untuk UMKM di Master Barang; cek nama ganda per Mode.
-- [ ] Hapus barang masuk, master barang, kontak: catatan Mode lain -> 404 untuk yang tak berhak.
-- [ ] Formulir: pilihan "Beli dari: Pasar / Suplier"; pasar menyembunyikan hutang dan jatuh tempo; daftar menampilkan "Pasar: <nama>".
-- [ ] Tambah rute ke daftar izin; tsc, build, `/verify`, PR, merge.
+- [x] Migrasi 023: `kontak.divisi varchar(30) NOT NULL DEFAULT 'SEMUA'` (data lama tetap terlihat Manufaktur/F&B; UMKM hanya `UMKM`), `barang_masuk.nama_pasar varchar(150)`, `barang_masuk.sumber_beli varchar(10) NOT NULL DEFAULT 'suplier'` CHECK (`suplier`,`pasar`).
+- [x] Uji rollback: pasar + hutang ditolak; pasar + lunas membuat kas keluar tanpa baris `hutang_supplier`; SKU milik MANUFAKTUR ditolak dan stoknya tetap; 1 karton isi 12 menambah 12 pcs dengan HPP per pcs benar.
+- [x] `wajibSkuMode` dipasang di semua jalur tulis yang menerima SKU (barang masuk, faktur, barang keluar, barang rusak, mutasi, retur, POS, PO).
+- [x] Suplier tidak wajib untuk UMKM di Master Barang; cek nama ganda per Mode.
+- [x] Hapus barang masuk, master barang, kontak: catatan Mode lain -> 404 untuk yang tak berhak.
+- [x] Formulir: pilihan "Beli dari: Pasar / Suplier"; pasar menyembunyikan hutang dan jatuh tempo; daftar menampilkan "Pasar: <nama>".
+- [x] Tambah rute ke daftar izin; tsc, build, `/verify`, PR, merge.
 
 ## Tugas 3: Penjualan dan Hutang Pelanggan
 **Berkas:** migrasi `024` (`metode_bayar` menerima `qris`); `shared/lib/faktur-hitung.ts`, `faktur-penjualan.ts`, `app/api/barang-keluar/**`, `app/api/piutang/**`, `views/barang-keluar/FormFakturPenjualan.tsx` (mode ringkas), `views/piutang`, rute halaman `/penjualan` yang memakai komponen yang sama.
