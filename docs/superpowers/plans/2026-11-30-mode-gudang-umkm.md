@@ -78,10 +78,10 @@ Keputusan saat pengerjaan Tugas 1:
 
 **Antarmuka:** `MetodeBayar` mendapat `'qris'`. `batalBayarPiutang(tx, noFaktur: string, mutasiId: string, user: Pelaku): Promise<void>` (jurnal pembalik, sisa piutang pulih, mutasi pembalik).
 
-- [ ] Uji rollback: ngebon dengan uang muka QRIS; cicil; batal cicilan mengembalikan sisa dan saldo; batal faktur sesudahnya mengembalikan stok; pelanggan kosong tunai menjadi "Umum"; ngebon tanpa nama ditolak.
-- [ ] `/api/piutang` menyaring Mode; batal faktur dan pembayaran memeriksa Mode catatan.
-- [ ] Formulir ringkas: tanpa salesman, PPN, ongkir; struk 58 mm dan WhatsApp memakai komponen yang ada; tombol "Sesuaikan stok" saat stok kurang (aktif setelah Tugas 4).
-- [ ] Daftar izin, tsc, build, `/verify`, PR, merge.
+- [x] Uji rollback: ngebon dengan uang muka QRIS; cicil; batal cicilan mengembalikan sisa dan saldo; batal faktur sesudahnya mengembalikan stok; pelanggan kosong tunai menjadi "Umum"; ngebon tanpa nama ditolak.
+- [x] `/api/piutang` menyaring Mode; batal faktur dan pembayaran memeriksa Mode catatan.
+- [x] Formulir ringkas: tanpa salesman, PPN, ongkir; struk 58 mm dan WhatsApp memakai komponen yang ada; tombol "Sesuaikan stok" saat stok kurang (aktif setelah Tugas 4).
+- [x] Daftar izin, tsc, build, `/verify`, PR, merge.
 
 ## Tugas 4: Barang Keluar, Barang Rusak, Stock Balancing, Pengeluaran, Hutang Suplier
 **Berkas:** migrasi `025`; buat `shared/lib/barang-keluar-umkm.ts`, `shared/lib/stock-balancing.ts`, `app/api/stock-balancing/**`, `views/stock-balancing/`; ubah `app/api/barang-rusak/**`, `app/api/hutang/**`, `views/hutang`, halaman pengeluaran yang memakai komponen Biaya Operasional.

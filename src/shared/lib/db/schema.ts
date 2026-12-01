@@ -140,7 +140,9 @@ export const piutangMutasi = pgTable('piutang_mutasi', {
   jenis: varchar('jenis', { length: 20 }).notNull(), // bayar | ubah_tempo | retur | refund | batal_retur | batal_refund
   tanggal: timestamp('tanggal').notNull().defaultNow(),
   jumlah: decimal('jumlah', { precision: 15, scale: 2 }).notNull().default('0'),
-  metode: varchar('metode', { length: 20 }), // tunai | transfer
+  metode: varchar('metode', { length: 20 }), // tunai | transfer | qris
+  jurnalId: uuid('jurnal_id'), // jurnal pembayaran ini (migrasi 024)
+  pembalikDari: uuid('pembalik_dari'), // batal_bayar: mutasi yang dibatalkan
   jatuhTempoLama: timestamp('jatuh_tempo_lama'),
   jatuhTempoBaru: timestamp('jatuh_tempo_baru'),
   sisaSetelah: decimal('sisa_setelah', { precision: 15, scale: 2 }).notNull().default('0'),

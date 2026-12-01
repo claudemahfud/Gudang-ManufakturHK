@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, keuangan, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_EXECUTIVE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
 import { BusinessError, errorResponse, incrementStock } from '@/shared/lib/stock';
 import { assertSupervisorPin, getPengaturan } from '@/shared/lib/pengaturan';
 import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
 import { AKUN, AKUN_KAS, barisJurnalAktif, posting } from '@/shared/lib/jurnal';
 import { tanggungKantor } from '@/shared/lib/setoran';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -22,15 +23,21 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authResult = await requireAuthRole(ROLES_EXECUTIVE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_EXECUTIVE));
     if (!authResult.authorized) return authResult.response;
 
     const { id } = await params;
     const user = authResult.user?.name || authResult.user?.username || 'System';
 
-    // Hapus transaksi wajib PIN supervisor bila Direktur mewajibkannya
+    // Catatan milik Mode yang bukan hak akun diperlakukan seperti tidak ada
+    const [target] = await db.select({ divisi: barangKeluar.divisi }).from(barangKeluar).where(eq(barangKeluar.id, id)).limit(1);
+    if (!target || !modeDiizinkan(authResult.user, target.divisi)) {
+      return NextResponse.json({ success: false, message: 'Data pengeluaran tidak ditemukan' }, { status: 404 });
+    }
+
+    // Hapus transaksi wajib PIN supervisor bila Direktur mewajibkannya (usaha rumahan: tanpa persetujuan)
     const pengaturan = await getPengaturan();
-    if (pengaturan.wajibPin && pengaturan.pinHapusTransaksi) {
+    if (target.divisi !== 'UMKM' && pengaturan.wajibPin && pengaturan.pinHapusTransaksi) {
       const body = await req.json().catch(() => ({}));
       await assertSupervisorPin(pengaturan, body?.supervisorPin, authResult.user?.username || 'unknown', `hapus barang keluar ${id}`);
     }

@@ -27,6 +27,8 @@ import FormFakturPenjualan, { isiKarton, type InventoryOption } from './FormFakt
 import { LABEL_METODE, LABEL_STATUS, type MetodeBayar, type StatusFaktur } from '@/shared/lib/faktur-hitung';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
+import { kirimWhatsApp, unduhStruk } from '@/views/penjualan/struk';
 
 // ============================================================
 // PAGE: Barang Keluar & Faktur Penjualan
@@ -54,6 +56,7 @@ export default function BarangKeluar() {
   // ============================================================
   // SECTION: State & Hooks
   // ============================================================
+  const { division, isUmkm } = useDivision();
   const [data, setData] = useState<ItemKeluar[]>([]);
   const [inventoryList, setInventoryList] = useState<InventoryOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,6 +99,7 @@ export default function BarangKeluar() {
       if (endDate) params.set('endDate', endDate);
       if (search) params.set('search', search);
       if (selectedChannel !== 'ALL') params.set('channel', selectedChannel);
+      if (isUmkm) params.set('divisi', 'UMKM');
 
       const res = await fetch(`/api/barang-keluar?${params.toString()}`);
       const json = await res.json();
@@ -111,7 +115,7 @@ export default function BarangKeluar() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('/api/inventory?limit=500');
+      const res = await fetch(`/api/inventory?limit=500&divisi=${isUmkm ? 'UMKM' : 'SEMUA'}`);
       const json = await res.json();
       if (json.success) {
         setInventoryList(json.data);
@@ -121,15 +125,26 @@ export default function BarangKeluar() {
 
   useEffect(() => {
     fetchData();
-  }, [startDate, endDate, selectedChannel]);
+  }, [startDate, endDate, selectedChannel, division]);
 
   useEffect(() => {
     fetchInventory();
-  }, []);
+  }, [division]);
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
+  };
+
+  // Usaha rumahan: tanpa PIN persetujuan (server juga tidak memintanya)
+  const pinPerlu = pinWajib && !isUmkm;
+
+  const aksiStruk = async (kerja: (trxId: string) => Promise<void>, trxId: string) => {
+    try {
+      await kerja(trxId);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Gagal membuat struk', 'error');
+    }
   };
 
   const handleRequestDelete = (item: ItemKeluar) => {
@@ -379,9 +394,9 @@ export default function BarangKeluar() {
             <Truck className="w-3.5 h-3.5" />
             <span>Distribusi &amp; Pengeluaran Barang</span>
           </div>
-          <h1 className="judul-utama">Barang Keluar &amp; Faktur Penjualan</h1>
+          <h1 className="judul-utama">{isUmkm ? 'Penjualan' : 'Barang Keluar & Faktur Penjualan'}</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            Faktur penjualan grosir ke pelanggan: stok keluar, pembayaran &amp; piutang tercatat otomatis
+            {isUmkm ? 'Catat penjualan tunai, transfer, QRIS, atau ngebon. Stok dan uang tercatat otomatis.' : 'Faktur penjualan grosir ke pelanggan: stok keluar, pembayaran & piutang tercatat otomatis'}
           </p>
         </div>
 
@@ -391,13 +406,13 @@ export default function BarangKeluar() {
             <TombolIkon ikon={FileText} label="Ekspor PDF (A4 Landscape)" onClick={handleExportPdfA4} warna="slate" />
           </GrupIkon>
           <TombolUtama ikon={Plus} onClick={() => setIsModalOpen(true)}>
-            Buat Faktur Penjualan
+            {isUmkm ? 'Jual Barang' : 'Buat Faktur Penjualan'}
           </TombolUtama>
         </AksiHeader>
       </header>
 
       {/* 2. Channel Switcher Tabs (Semantic <nav>) */}
-      <nav aria-label="Tab Saluran Distribusi" className="flex flex-wrap items-center gap-2">
+      <nav aria-label="Tab Saluran Distribusi" className={isUmkm ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
         <button
           type="button"
           onClick={() => setSelectedChannel('GROSIR')}
@@ -561,8 +576,18 @@ export default function BarangKeluar() {
                         onClick={() => viewInvoice(row.trxId)}
                         className="text-emerald-600 hover:text-emerald-800 text-xs font-semibold px-2 py-1 rounded hover:bg-emerald-50 transition mr-1"
                       >
-                        Faktur
+                        {isUmkm ? 'Lihat' : 'Faktur'}
                       </button>
+                      {isUmkm && (
+                        <>
+                          <button type="button" onClick={() => aksiStruk(unduhStruk, row.trxId)} className="text-slate-700 hover:text-slate-900 text-xs font-semibold px-2 py-1 rounded hover:bg-slate-100 transition mr-1">
+                            Struk 58mm
+                          </button>
+                          <button type="button" onClick={() => aksiStruk(kirimWhatsApp, row.trxId)} className="text-green-700 hover:text-green-900 text-xs font-semibold px-2 py-1 rounded hover:bg-green-50 transition mr-1">
+                            WhatsApp
+                          </button>
+                        </>
+                      )}
                       <button
                         onClick={() => handleRequestDelete(row)}
                         className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50 transition"
@@ -680,7 +705,7 @@ export default function BarangKeluar() {
                 </p>
               </div>
 
-              {pinWajib && (<>
+              {pinPerlu && (<>
               {/* PIN Input Section */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-gray-800 flex items-center justify-between">
@@ -752,7 +777,7 @@ export default function BarangKeluar() {
                 </button>
                 <button
                   type="submit"
-                  disabled={(pinWajib && !deletePinInput) || isDeleting}
+                  disabled={(pinPerlu && !deletePinInput) || isDeleting}
                   className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md shadow-red-600/20 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
                 >
                   <Lock className="w-3.5 h-3.5" />

@@ -1,8 +1,8 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { fakturPenjualan, keuangan, logs, piutangMutasi } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
-import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
+import { AKUN, balikSatuJurnal, penerimaKas, posting } from '@/shared/lib/jurnal';
 
 // ============================================================
 // Piutang pelanggan dari Faktur Penjualan.
@@ -15,8 +15,8 @@ import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
 
-export type MetodeTerima = 'tunai' | 'transfer';
-export const LABEL_METODE_TERIMA: Record<MetodeTerima, string> = { tunai: 'Tunai', transfer: 'Transfer' };
+export type MetodeTerima = 'tunai' | 'transfer' | 'qris';
+export const LABEL_METODE_TERIMA: Record<MetodeTerima, string> = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS' };
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 const HARI = 24 * 60 * 60 * 1000;
@@ -105,7 +105,7 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
   });
 
   const terima = await penerimaKas(tx, p.username, p.metode, f.divisi);
-  await posting(tx, {
+  const jurnalId = await posting(tx, {
     tanggal: p.tanggal,
     divisi: f.divisi,
     cabang: f.cabang,
@@ -119,6 +119,8 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
     ],
   });
 
+  if (jurnalId) await tx.update(piutangMutasi).set({ jurnalId }).where(eq(piutangMutasi.id, mutasi.id));
+
   await tx.insert(logs).values({
     user,
     aksi: lunas ? 'PELUNASAN_PIUTANG' : 'CICILAN_PIUTANG',
@@ -126,6 +128,49 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
   });
 
   return { faktur, mutasi };
+}
+
+/**
+ * Batalkan SATU pembayaran bon (khusus Mode UMKM): sisa piutang pulih, kas keluar kembali,
+ * jurnalnya dibalik. Riwayat tidak dihapus; pembatalan dicatat sebagai mutasi 'batal_bayar'.
+ */
+export async function batalBayarPiutang(tx: Tx, noFaktur: string, mutasiId: string, user: string) {
+  const f = await kunciFaktur(tx, noFaktur); // dua pembatalan bersamaan antre di sini
+  if (f.divisi !== 'UMKM') throw new BusinessError('Pembatalan pembayaran hanya tersedia di Mode UMKM');
+  const [m] = await tx
+    .select()
+    .from(piutangMutasi)
+    .where(and(eq(piutangMutasi.id, mutasiId), eq(piutangMutasi.noFaktur, noFaktur)))
+    .limit(1);
+  if (!m || m.jenis !== 'bayar') throw new BusinessError('Pembayaran tidak ditemukan', 404);
+  const [sudah] = await tx.select({ id: piutangMutasi.id }).from(piutangMutasi).where(eq(piutangMutasi.pembalikDari, m.id)).limit(1);
+  if (sudah) throw new BusinessError('Pembayaran ini sudah dibatalkan', 409);
+  if (!m.jurnalId) throw new BusinessError('Pembayaran ini tidak bisa dibatalkan otomatis');
+
+  const jumlah = rp(Number(m.jumlah));
+  const dibayar = rp(Number(f.dibayar) - jumlah);
+  const sisa = rp(Number(f.sisaPiutang) + jumlah);
+  const [faktur] = await tx
+    .update(fakturPenjualan)
+    .set({ dibayar: String(dibayar), sisaPiutang: String(sisa), status: dibayar > 0 ? 'sebagian' : 'belum_lunas' })
+    .where(eq(fakturPenjualan.noFaktur, noFaktur))
+    .returning();
+
+  await tx.insert(piutangMutasi).values({
+    noFaktur, jenis: 'batal_bayar', jumlah: String(jumlah), metode: m.metode, sisaSetelah: String(sisa),
+    pembalikDari: m.id, createdBy: user.slice(0, 50),
+  });
+  await tx.insert(keuangan).values({
+    tanggal: new Date(), jenis: 'keluar', kategori: 'Pembatalan Pembayaran Piutang', jumlah: String(jumlah),
+    divisi: f.divisi, cabang: f.cabang, referensi: noFaktur, createdBy: user.slice(0, 50),
+    keterangan: `Pembatalan pembayaran faktur ${noFaktur} (${f.pelanggan})`,
+  });
+  await balikSatuJurnal(tx, m.jurnalId, `Batal pembayaran faktur ${noFaktur}`, user);
+  await tx.insert(logs).values({
+    user, aksi: 'BATAL_BAYAR_PIUTANG',
+    detail: `Faktur ${noFaktur} (${f.pelanggan}): batalkan pembayaran Rp ${jumlah.toLocaleString('id-ID')}, sisa Rp ${sisa.toLocaleString('id-ID')}`,
+  });
+  return { faktur };
 }
 
 export async function mundurkanJatuhTempo(tx: Tx, noFaktur: string, baru: Date, alasan: string, user: string) {
@@ -199,7 +244,7 @@ export async function auditPiutang(ex: Executor = db) {
     ) k ON k.referensi = f.no_faktur
     LEFT JOIN (
       SELECT no_faktur,
-             SUM(CASE WHEN jenis = 'bayar' THEN jumlah ELSE 0 END) AS cicilan,
+             SUM(CASE jenis WHEN 'bayar' THEN jumlah WHEN 'batal_bayar' THEN -jumlah ELSE 0 END) AS cicilan,
              SUM(CASE jenis WHEN 'retur' THEN jumlah WHEN 'batal_retur' THEN -jumlah ELSE 0 END) AS retur,
              SUM(CASE jenis WHEN 'refund' THEN jumlah WHEN 'batal_refund' THEN -jumlah ELSE 0 END) AS refund
       FROM piutang_mutasi WHERE jenis <> 'ubah_tempo' GROUP BY no_faktur
