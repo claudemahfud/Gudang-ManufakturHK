@@ -14,6 +14,7 @@ import {
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 // ============================================================
 // Piutang Pelanggan: tagihan dari Faktur Penjualan yang belum lunas.
@@ -27,6 +28,7 @@ interface Faktur {
   jatuhTempo: string | null;
   pelanggan: string;
   telepon: string | null;
+  divisi: string;
   salesman: string | null;
   grandTotal: string;
   dibayar: string;
@@ -53,16 +55,19 @@ interface Audit {
 
 interface Mutasi {
   id: string;
-  jenis: 'bayar' | 'ubah_tempo' | 'retur' | 'refund' | 'batal_retur' | 'batal_refund';
+  jenis: 'bayar' | 'ubah_tempo' | 'retur' | 'refund' | 'batal_retur' | 'batal_refund' | 'batal_bayar';
+  pembalikDari: string | null;
   tanggal: string;
   jumlah: string;
-  metode: 'tunai' | 'transfer' | null;
+  metode: 'tunai' | 'transfer' | 'qris' | null;
   jatuhTempoLama: string | null;
   jatuhTempoBaru: string | null;
   sisaSetelah: string;
   catatan: string | null;
   createdBy: string | null;
 }
+
+const NAMA_METODE = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS' } as const;
 
 type Modal = { jenis: 'bayar' | 'tempo' | 'riwayat'; faktur: Faktur } | null;
 type Notify = (message: string, type: 'success' | 'error') => void;
@@ -110,6 +115,7 @@ function BadgeTempo({ f }: { f: Faktur }) {
 }
 
 export default function Piutang() {
+  const { isUmkm } = useDivision();
   const [data, setData] = useState<Faktur[]>([]);
   const [ringkasan, setRingkasan] = useState<Ringkasan | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -138,9 +144,11 @@ export default function Piutang() {
     const params = new URLSearchParams();
     if (cari) params.set('q', cari);
     if (semua) params.set('semua', '1');
+    if (isUmkm) params.set('divisi', 'UMKM');
     Promise.all([
       fetch(`/api/piutang?${params}`).then((r) => r.json()),
-      fetch('/api/piutang/audit').then((r) => r.json()),
+      // audit arus kas hanya untuk Manufaktur & F&B
+      isUmkm ? Promise.resolve({ success: false }) : fetch('/api/piutang/audit').then((r) => r.json()),
     ])
       .then(([list, aud]) => {
         if (batal) return;
@@ -155,7 +163,7 @@ export default function Piutang() {
     return () => {
       batal = true;
     };
-  }, [cari, semua, versi, notify]);
+  }, [cari, semua, versi, notify, isUmkm]);
 
   const muatUlang = () => {
     setLoading(true);
@@ -450,7 +458,17 @@ export default function Piutang() {
           }}
         />
       )}
-      {modal?.jenis === 'riwayat' && <ModalRiwayat faktur={modal.faktur} onClose={() => setModal(null)} notify={notify} />}
+      {modal?.jenis === 'riwayat' && (
+        <ModalRiwayat
+          faktur={modal.faktur}
+          onClose={() => setModal(null)}
+          onChanged={() => {
+            setModal(null);
+            muatUlang();
+          }}
+          notify={notify}
+        />
+      )}
     </div>
   );
 }
@@ -497,7 +515,8 @@ function ModalBayar({
   const sisa = n(faktur.sisaPiutang);
   const [skema, setSkema] = useState<'penuh' | 'sebagian'>('penuh');
   const [jumlahSebagian, setJumlahSebagian] = useState('');
-  const [metode, setMetode] = useState<'tunai' | 'transfer'>('transfer');
+  const [metode, setMetode] = useState<'tunai' | 'transfer' | 'qris'>(faktur.divisi === 'UMKM' ? 'tunai' : 'transfer');
+  const pilihanMetode: ('tunai' | 'transfer' | 'qris')[] = faktur.divisi === 'UMKM' ? ['tunai', 'transfer', 'qris'] : ['transfer', 'tunai'];
   const [tanggal, setTanggal] = useState(keInput(new Date()));
   const [tempoBaru, setTempoBaru] = useState(saranTempo(faktur.jatuhTempo));
   const [catatan, setCatatan] = useState('');
@@ -620,7 +639,7 @@ function ModalBayar({
           <fieldset>
             <legend className={label}>Diterima Via</legend>
             <div className="flex gap-2">
-              {(['transfer', 'tunai'] as const).map((m) => (
+              {pilihanMetode.map((m) => (
                 <label
                   key={m}
                   className={`flex-1 h-10 rounded-xl border flex items-center justify-center text-sm font-semibold cursor-pointer transition ${
@@ -628,7 +647,7 @@ function ModalBayar({
                   }`}
                 >
                   <input type="radio" name="metode" value={m} checked={metode === m} onChange={() => setMetode(m)} className="sr-only" />
-                  {m === 'transfer' ? 'Transfer' : 'Tunai'}
+                  {NAMA_METODE[m]}
                 </label>
               ))}
             </div>
@@ -796,7 +815,22 @@ function ModalTempo({
   );
 }
 
-function ModalRiwayat({ faktur, onClose, notify }: { faktur: Faktur; onClose: () => void; notify: Notify }) {
+function ModalRiwayat({ faktur, onClose, onChanged, notify }: { faktur: Faktur; onClose: () => void; onChanged: () => void; notify: Notify }) {
+  const [membatalkan, setMembatalkan] = useState(false);
+  const batalkan = async (mutasiId: string, jumlah: string) => {
+    if (membatalkan || !confirm(`Batalkan pembayaran ${formatRupiah(jumlah)}? Sisa bon bertambah lagi dan uangnya dikeluarkan dari catatan.`)) return;
+    setMembatalkan(true);
+    try {
+      const json = await kirim(faktur.noFaktur, { aksi: 'batal_bayar', mutasiId });
+      if (!json.success) return notify(json.message || 'Gagal membatalkan pembayaran', 'error');
+      notify('Pembayaran dibatalkan', 'success');
+      onChanged();
+    } catch {
+      notify('Terjadi kesalahan koneksi', 'error');
+    } finally {
+      setMembatalkan(false);
+    }
+  };
   const [mutasi, setMutasi] = useState<Mutasi[] | null>(null);
 
   useEffect(() => {
@@ -821,6 +855,7 @@ function ModalRiwayat({ faktur, onClose, notify }: { faktur: Faktur; onClose: ()
         ? Math.round(
             (n(faktur.dibayar) -
               mutasi.filter((m) => m.jenis === 'bayar').reduce((t, m) => t + n(m.jumlah), 0) +
+              mutasi.filter((m) => m.jenis === 'batal_bayar').reduce((t, m) => t + n(m.jumlah), 0) +
               mutasi.filter((m) => m.jenis === 'refund').reduce((t, m) => t + n(m.jumlah), 0) -
               mutasi.filter((m) => m.jenis === 'batal_refund').reduce((t, m) => t + n(m.jumlah), 0)) *
               100
@@ -854,7 +889,9 @@ function ModalRiwayat({ faktur, onClose, notify }: { faktur: Faktur; onClose: ()
                 />
                 <div className="text-sm font-semibold text-gray-900">
                   {m.jenis === 'bayar'
-                    ? `${n(m.sisaSetelah) <= 0 ? 'Pelunasan' : 'Cicilan'} ${formatRupiah(m.jumlah)} (${m.metode === 'tunai' ? 'Tunai' : 'Transfer'})`
+                    ? `${n(m.sisaSetelah) <= 0 ? 'Pelunasan' : 'Cicilan'} ${formatRupiah(m.jumlah)} (${NAMA_METODE[m.metode ?? 'transfer']})`
+                    : m.jenis === 'batal_bayar'
+                      ? `Pembayaran dibatalkan, bon kembali ${formatRupiah(m.jumlah)}`
                     : m.jenis === 'retur'
                       ? `Retur barang, piutang dipotong ${formatRupiah(m.jumlah)}`
                       : m.jenis === 'batal_retur'
@@ -875,6 +912,16 @@ function ModalRiwayat({ faktur, onClose, notify }: { faktur: Faktur; onClose: ()
                   </div>
                 )}
                 {m.catatan && <div className="text-xs text-gray-600 italic">“{m.catatan}”</div>}
+                {faktur.divisi === 'UMKM' && m.jenis === 'bayar' && !mutasi.some((x) => x.pembalikDari === m.id) && (
+                  <button
+                    type="button"
+                    disabled={membatalkan}
+                    onClick={() => batalkan(m.id, m.jumlah)}
+                    className="mt-1 h-8 px-3 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Batalkan pembayaran
+                  </button>
+                )}
               </li>
             ))}
             {mutasi.length === 0 && (

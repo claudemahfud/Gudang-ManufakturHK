@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, fakturPenjualan, inventory, keuangan, logs } from '@/shared/lib/db/schema';
 import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
-import { hitungFaktur, LABEL_METODE, type MetodeBayar } from '@/shared/lib/faktur-hitung';
+import { hitungFaktur, LABEL_METODE, type MetodeBayar, PELANGGAN_UMUM, type MetodeUang } from '@/shared/lib/faktur-hitung';
 import { fakturPunyaRetur } from '@/shared/lib/retur-pelanggan';
 import { AKUN, balikJurnal, barisJurnalAktif, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { tanggungKantor } from '@/shared/lib/setoran';
@@ -41,6 +41,8 @@ export interface FakturPenjualanInput {
   ongkir: number;
   metodeBayar: MetodeBayar;
   dibayar?: number;
+  /** Cara uang muka diterima bila metodeBayar 'tempo' (bawaan tunai). */
+  metodeUangMuka?: MetodeUang;
   divisi: string;
   cabang: string;
   catatan: string | null;
@@ -53,6 +55,14 @@ export interface FakturPenjualanInput {
 
 export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
   const h = hitungFaktur(f.baris, f);
+  if (f.divisi === 'UMKM' && h.sisaPiutang > 0) {
+    const nama = f.pelanggan.trim();
+    if (!nama || nama.toLowerCase() === PELANGGAN_UMUM.toLowerCase()) {
+      throw new BusinessError('Nama pelanggan wajib diisi untuk ngebon (belum lunas)');
+    }
+  }
+  // Cara uang yang benar-benar diterima saat ini
+  const caraTerima = f.metodeBayar === 'tempo' ? f.metodeUangMuka ?? 'tunai' : f.metodeBayar;
   // Tempo tanpa jatuh tempo: 30 hari dari tanggal faktur
   const jatuhTempo =
     h.sisaPiutang > 0 ? f.jatuhTempo ?? new Date(f.tanggal.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
@@ -150,14 +160,14 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
       jumlah: String(h.dibayar),
       divisi: f.divisi,
       cabang: f.cabang,
-      keterangan: `${h.status === 'lunas' ? 'Pelunasan' : 'Uang muka'} faktur ${f.noFaktur} (${LABEL_METODE[f.metodeBayar]}) dari ${f.pelanggan}`,
+      keterangan: `${h.status === 'lunas' ? 'Pelunasan' : 'Uang muka'} faktur ${f.noFaktur} (${LABEL_METODE[caraTerima]}) dari ${f.pelanggan}`,
       referensi: f.noFaktur,
       createdBy: f.user,
     });
   }
 
   // Jurnal: kas (uang muka/lunas) + piutang + potongan = penjualan + PPN + ongkir; HPP keluar dari persediaan
-  const terima = await penerimaKas(tx, f.username, f.metodeBayar, f.divisi);
+  const terima = await penerimaKas(tx, f.username, caraTerima, f.divisi);
   await posting(tx, {
     tanggal: f.tanggal,
     divisi: f.divisi,

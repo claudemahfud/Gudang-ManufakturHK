@@ -3,6 +3,7 @@ import { db } from '@/shared/lib/db';
 import { barangKeluar, fakturPenjualan } from '@/shared/lib/db/schema';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/barang-keluar/invoice/[trxId]
@@ -25,7 +26,7 @@ export async function GET(
       .from(barangKeluar)
       .where(eq(barangKeluar.trxId, trxId));
 
-    if (items.length === 0) {
+    if (items.length === 0 || !modeDiizinkan(authResult.user, items[0].divisi)) {
       return NextResponse.json(
         { success: false, message: 'Faktur / Transaksi tidak ditemukan' },
         { status: 404 }

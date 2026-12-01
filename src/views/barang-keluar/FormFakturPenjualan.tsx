@@ -12,6 +12,7 @@ import { formatRupiah, formatUkuranKali } from '@/shared/lib/utils';
 import { hitungFaktur, LABEL_STATUS, type MetodeBayar } from '@/shared/lib/faktur-hitung';
 import PilihSatuan from '@/shared/components/ui/PilihSatuan';
 import { satuanDasarOf } from '@/shared/lib/satuan';
+import { useDivision } from '@/shared/context/DivisionContext';
 
 export interface InventoryOption {
   sku: string;
@@ -56,6 +57,14 @@ const METODE: { id: MetodeBayar; label: string; hint: string }[] = [
   { id: 'tempo', label: 'Tempo', hint: 'Piutang, bayar nanti' },
 ];
 
+// Usaha rumahan: tunai, transfer, QRIS, atau ngebon
+const METODE_UMKM: { id: MetodeBayar; label: string; hint: string }[] = [
+  { id: 'tunai', label: 'Tunai', hint: 'Uang pas' },
+  { id: 'transfer', label: 'Transfer', hint: 'Ke bank' },
+  { id: 'qris', label: 'QRIS', hint: 'Scan kode' },
+  { id: 'tempo', label: 'Ngebon', hint: 'Bayar nanti' },
+];
+
 const input =
   'w-full h-10 px-3 rounded-xl border border-gray-200 bg-white text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition';
 const label = 'block text-[11px] font-bold text-gray-600 mb-1 uppercase tracking-wider';
@@ -71,6 +80,8 @@ export default function FormFakturPenjualan({
   onSaved: (noFaktur: string) => void;
   notify: (message: string, type: 'success' | 'error') => void;
 }) {
+  const { division, isUmkm } = useDivision();
+  const [metodeUangMuka, setMetodeUangMuka] = useState<'tunai' | 'transfer' | 'qris'>('tunai');
   const [kontak, setKontak] = useState<Kontak[]>([]);
   const [tanggal, setTanggal] = useState(hariIni());
   const [pelanggan, setPelanggan] = useState('');
@@ -88,11 +99,11 @@ export default function FormFakturPenjualan({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch('/api/kontak')
+    fetch(`/api/kontak?divisi=${division}`)
       .then((r) => r.json())
       .then((j) => setKontak((j.data || []).filter((k: Kontak) => k.tipe === 'pelanggan' || k.tipe === 'keduanya')))
       .catch(() => {});
-  }, []);
+  }, [division]);
 
   const pelangganTerpilih = kontak.find((k) => k.nama.toLowerCase() === pelanggan.trim().toLowerCase());
   const invBySku = useMemo(() => new Map(inventoryList.map((i) => [i.sku, i])), [inventoryList]);
@@ -149,7 +160,8 @@ export default function FormFakturPenjualan({
   const simpan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (!pelanggan.trim()) return notify('Pelanggan wajib diisi', 'error');
+    if (!isUmkm && !pelanggan.trim()) return notify('Pelanggan wajib diisi', 'error');
+    if (isUmkm && h.sisaPiutang > 0 && !pelanggan.trim()) return notify('Nama pelanggan wajib diisi untuk ngebon', 'error');
     if (barisTidakLengkap) return notify('Lengkapi produk dan jumlah di setiap baris', 'error');
     if (isiKartonKurang) return notify('Isi per karton minimal 2 pcs untuk barang yang dijual kartonan', 'error');
     if (stokKurang) return notify('Ada barang yang jumlahnya melebihi stok', 'error');
@@ -172,13 +184,14 @@ export default function FormFakturPenjualan({
           ppnPersen: Number(ppnPersen) || 0,
           ongkir: Number(ongkir) || 0,
           metodeBayar: metode,
+          ...(isUmkm ? { divisi: 'UMKM', metodeUangMuka } : {}),
           dibayar: dibayar === '' ? undefined : Number(dibayar) || 0,
           jatuhTempo: h.sisaPiutang > 0 && jatuhTempo ? jatuhTempo : undefined,
         }),
       });
       const json = await res.json();
       if (!json.success) return notify(json.message || 'Gagal menyimpan faktur', 'error');
-      notify(`Faktur penjualan ${json.noFaktur} tersimpan`, 'success');
+      notify(isUmkm ? `Penjualan ${json.noFaktur} tersimpan` : `Faktur penjualan ${json.noFaktur} tersimpan`, 'success');
       onSaved(json.noFaktur);
     } catch {
       notify('Terjadi kesalahan koneksi', 'error');
@@ -203,10 +216,10 @@ export default function FormFakturPenjualan({
             </div>
             <div className="min-w-0">
               <h2 id="faktur-jual-title" className="font-extrabold text-white text-base sm:text-lg tracking-tight">
-                Faktur Penjualan
+                {isUmkm ? 'Jual Barang' : 'Faktur Penjualan'}
               </h2>
               <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-                Nomor faktur dibuat otomatis saat disimpan. Stok berkurang dan pembayaran tercatat di kas.
+                {isUmkm ? 'Stok berkurang dan uang masuk tercatat otomatis.' : 'Nomor faktur dibuat otomatis saat disimpan. Stok berkurang dan pembayaran tercatat di kas.'}
               </p>
             </div>
           </div>
@@ -228,17 +241,17 @@ export default function FormFakturPenjualan({
                 {/* 1. Ditagihkan Kepada */}
                 <fieldset className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
                   <legend className="px-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Ditagihkan Kepada
+                    {isUmkm ? 'Pembeli' : 'Ditagihkan Kepada'}
                   </legend>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="fj-pelanggan" className={label}>
-                        Pelanggan / Toko <span className="text-red-500">*</span>
+                        {isUmkm ? (h.sisaPiutang > 0 ? 'Nama pelanggan (wajib)' : 'Nama pelanggan (boleh kosong)') : <>Pelanggan / Toko <span className="text-red-500">*</span></>}
                       </label>
                       <input
                         id="fj-pelanggan"
                         list="fj-daftar-pelanggan"
-                        required
+                        required={!isUmkm || h.sisaPiutang > 0}
                         value={pelanggan}
                         onChange={(e) => pilihPelanggan(e.target.value)}
                         placeholder="Ketik / pilih dari daftar kontak"
@@ -257,7 +270,7 @@ export default function FormFakturPenjualan({
                       <label htmlFor="fj-telepon" className={label}>Telepon</label>
                       <input id="fj-telepon" value={telepon} onChange={(e) => setTelepon(e.target.value)} className={`${input} h-10`} />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className={isUmkm ? 'hidden' : 'sm:col-span-2'}>
                       <label htmlFor="fj-alamat" className={label}>Alamat Kirim</label>
                       <input id="fj-alamat" value={alamat} onChange={(e) => setAlamat(e.target.value)} className={`${input} h-10`} />
                     </div>
@@ -343,6 +356,11 @@ export default function FormFakturPenjualan({
                               {lebih && (
                                 <div className="text-[10px] font-semibold text-red-600 mt-1">
                                   Stok {stok ?? 0} {satuanDasarOf(produk)}
+                                  {isUmkm && (
+                                    <a href={`/stock-balancing?sku=${encodeURIComponent(b.sku)}`} className="ml-1 underline">
+                                      Sesuaikan stok
+                                    </a>
+                                  )}
                                 </div>
                               )}
                               {!lebih && b.satuan === 'karton' && (
@@ -447,7 +465,7 @@ export default function FormFakturPenjualan({
                         className={`${input} h-10`}
                       />
                     </div>
-                    <div>
+                    <div className={isUmkm ? 'hidden' : undefined}>
                       <label htmlFor="fj-salesman" className={label}>Salesman</label>
                       <input
                         id="fj-salesman"
@@ -461,8 +479,8 @@ export default function FormFakturPenjualan({
 
                   <div>
                     <span className={label}>Metode Pembayaran</span>
-                    <div role="radiogroup" aria-label="Metode pembayaran" className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
-                      {METODE.map((m) => (
+                    <div role="radiogroup" aria-label="Metode pembayaran" className={`grid gap-1.5 bg-slate-100 p-1 rounded-xl ${isUmkm ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                      {(isUmkm ? METODE_UMKM : METODE).map((m) => (
                         <button
                           key={m.id}
                           type="button"
@@ -515,6 +533,22 @@ export default function FormFakturPenjualan({
                     )}
                   </div>
 
+                  {isUmkm && metode === 'tempo' && h.dibayar > 0 && (
+                    <div>
+                      <label htmlFor="fj-uang-muka" className={label}>Uang muka dibayar lewat</label>
+                      <select
+                        id="fj-uang-muka"
+                        value={metodeUangMuka}
+                        onChange={(e) => setMetodeUangMuka(e.target.value as typeof metodeUangMuka)}
+                        className={`${input} h-10 font-semibold`}
+                      >
+                        <option value="tunai">Tunai</option>
+                        <option value="transfer">Transfer</option>
+                        <option value="qris">QRIS</option>
+                      </select>
+                    </div>
+                  )}
+
                   <div>
                     <label htmlFor="fj-catatan" className={label}>Catatan Faktur</label>
                     <textarea
@@ -553,11 +587,11 @@ export default function FormFakturPenjualan({
                       />
                     </dd>
                   </div>
-                  <div className="flex justify-between text-slate-500 text-xs">
+                  <div className={isUmkm ? 'hidden' : 'flex justify-between text-slate-500 text-xs'}>
                     <dt>DPP (setelah diskon)</dt>
                     <dd className="tabular-nums">{formatRupiah(h.dpp)}</dd>
                   </div>
-                  <div className="flex justify-between items-center gap-3">
+                  <div className={isUmkm ? 'hidden' : 'flex justify-between items-center gap-3'}>
                     <dt className="text-slate-600 flex items-center gap-2">
                       <label htmlFor="fj-ppn">PPN</label>
                       <select
@@ -573,7 +607,7 @@ export default function FormFakturPenjualan({
                     </dt>
                     <dd className="tabular-nums font-semibold">{formatRupiah(h.ppn)}</dd>
                   </div>
-                  <div className="flex justify-between items-center gap-3">
+                  <div className={isUmkm ? 'hidden' : 'flex justify-between items-center gap-3'}>
                     <dt className="text-slate-600">
                       <label htmlFor="fj-ongkir">Ongkir (Rp)</label>
                     </dt>
@@ -598,7 +632,7 @@ export default function FormFakturPenjualan({
                     <dd className="tabular-nums font-semibold">{formatRupiah(h.dibayar)}</dd>
                   </div>
                   <div className="flex justify-between items-center pt-1">
-                    <dt className="font-semibold text-slate-800 text-xs">Sisa Piutang</dt>
+                    <dt className="font-semibold text-slate-800 text-xs">{isUmkm ? 'Sisa Bon' : 'Sisa Piutang'}</dt>
                     <dd className="flex items-center gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
@@ -642,7 +676,7 @@ export default function FormFakturPenjualan({
                 className="flex-1 sm:flex-none h-11 px-6 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-95 transition touch-manipulation"
               >
                 {submitting && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
-                Simpan Faktur
+                {isUmkm ? 'Simpan Penjualan' : 'Simpan Faktur'}
               </button>
             </div>
           </div>

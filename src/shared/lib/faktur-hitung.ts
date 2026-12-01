@@ -3,7 +3,11 @@
 // Dipakai formulir (pratinjau langsung) dan server (sumber kebenaran).
 // ============================================================
 
-export type MetodeBayar = 'tunai' | 'transfer' | 'tempo';
+export type MetodeBayar = 'tunai' | 'transfer' | 'qris' | 'tempo';
+export type MetodeUang = Exclude<MetodeBayar, 'tempo'>;
+
+/** Nama pembeli tunai yang tidak disebutkan (Mode UMKM). */
+export const PELANGGAN_UMUM = 'Umum';
 export type StatusFaktur = 'lunas' | 'sebagian' | 'belum_lunas';
 
 export interface BarisFaktur {
@@ -62,6 +66,7 @@ export function hitungFaktur(baris: BarisFaktur[], o: OpsiFaktur): HasilFaktur {
 export const LABEL_METODE: Record<MetodeBayar, string> = {
   tunai: 'Tunai',
   transfer: 'Transfer Bank',
+  qris: 'QRIS',
   tempo: 'Tempo (Piutang)',
 };
 

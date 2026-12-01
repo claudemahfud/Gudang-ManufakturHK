@@ -2,14 +2,16 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { fakturPenjualan, piutangMutasi } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_FINANCE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_FINANCE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
-import { bayarPiutang, mundurkanJatuhTempo } from '@/shared/lib/piutang';
+import { bayarPiutang, mundurkanJatuhTempo, batalBayarPiutang } from '@/shared/lib/piutang';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/piutang/[noFaktur]
 // GET  = header faktur + riwayat mutasi piutang
 // POST = { aksi: 'bayar', jumlah, metode, tanggal?, jatuhTempoBaru?, catatan? }
+//      | { aksi: 'batal_bayar', mutasiId }  (Mode UMKM)
 //      | { aksi: 'tempo', jatuhTempoBaru, alasan }
 // ============================================================
 
@@ -22,12 +24,12 @@ const tanggalOpsional = (v: unknown, label: string) => {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ noFaktur: string }> }) {
   try {
-    const authResult = await requireAuthRole(ROLES_FINANCE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_FINANCE));
     if (!authResult.authorized) return authResult.response;
     const { noFaktur } = await params;
 
     const [faktur] = await db.select().from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);
-    if (!faktur) throw new BusinessError('Faktur tidak ditemukan', 404);
+    if (!faktur || !modeDiizinkan(authResult.user, faktur.divisi)) throw new BusinessError('Faktur tidak ditemukan', 404);
     const mutasi = await db
       .select()
       .from(piutangMutasi)
@@ -41,17 +43,28 @@ export async function GET(_req: Request, { params }: { params: Promise<{ noFaktu
 
 export async function POST(req: Request, { params }: { params: Promise<{ noFaktur: string }> }) {
   try {
-    const authResult = await requireAuthRole(ROLES_FINANCE);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_FINANCE));
     if (!authResult.authorized) return authResult.response;
     const { noFaktur } = await params;
     const body = await req.json();
     const user = authResult.user?.name || authResult.user?.username || 'System';
 
+    // Faktur milik Mode yang bukan hak akun diperlakukan seperti tidak ada
+    const [pemilik] = await db.select({ divisi: fakturPenjualan.divisi }).from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);
+    if (!pemilik || !modeDiizinkan(authResult.user, pemilik.divisi)) throw new BusinessError('Faktur tidak ditemukan', 404);
+
+    if (body?.aksi === 'batal_bayar') {
+      if (typeof body.mutasiId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.mutasiId)) throw new BusinessError('Pembayaran tidak valid');
+      const hasil = await db.transaction((tx) => batalBayarPiutang(tx, noFaktur, body.mutasiId, user));
+      return NextResponse.json({ success: true, data: hasil, message: 'Pembayaran dibatalkan' });
+    }
+
     if (body?.aksi === 'bayar') {
       const jumlah = Number(body.jumlah);
       if (!Number.isFinite(jumlah) || jumlah <= 0) throw new BusinessError('Jumlah pembayaran tidak valid');
-      const metode = body.metode === 'transfer' ? 'transfer' : body.metode === 'tunai' ? 'tunai' : null;
-      if (!metode) throw new BusinessError('Metode pembayaran wajib Tunai atau Transfer');
+      const qrisBoleh = pemilik.divisi === 'UMKM';
+      const metode = body.metode === 'transfer' ? 'transfer' : body.metode === 'tunai' ? 'tunai' : body.metode === 'qris' && qrisBoleh ? 'qris' : null;
+      if (!metode) throw new BusinessError(qrisBoleh ? 'Pilih Tunai, Transfer, atau QRIS' : 'Metode pembayaran wajib Tunai atau Transfer');
       const hasil = await db.transaction((tx) =>
         bayarPiutang(
           tx,

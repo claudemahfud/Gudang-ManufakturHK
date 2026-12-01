@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_STOCK_OUT, tolakMode } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_STOCK_OUT, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse, normalizeSku, parsePositiveInt } from '@/shared/lib/stock';
 import { buatFakturPenjualan, type BarisInput } from '@/shared/lib/faktur-penjualan';
-import type { MetodeBayar } from '@/shared/lib/faktur-hitung';
+import { PELANGGAN_UMUM, type MetodeBayar, type MetodeUang } from '@/shared/lib/faktur-hitung';
 import { eq, desc, and, gte, lte, inArray } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -100,7 +100,7 @@ export async function GET(req: Request) {
 // + kas masuk untuk yang dibayar; sisa menjadi piutang di faktur.
 export async function POST(req: Request) {
   try {
-    const authResult = await requireAuthRole(ROLES_STOCK_OUT);
+    const authResult = await requireAuthRole(denganUmkm(ROLES_STOCK_OUT));
     if (!authResult.authorized) return authResult.response;
     const sessionUser = authResult.user as { name?: string; username?: string; role?: string; roles?: string[]; cabang?: string };
 
@@ -111,7 +111,9 @@ export async function POST(req: Request) {
     const pelanggan = typeof body.pelanggan === 'string' ? body.pelanggan.trim() : '';
     const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-    if (!pelanggan) {
+    const umkm = divisi === 'UMKM';
+    // UMKM: penjualan tunai boleh tanpa nama ('Umum'); ngebon wajib nama (dicek di mesin faktur)
+    if (!pelanggan && !umkm) {
       return NextResponse.json({ success: false, message: 'Pelanggan wajib diisi' }, { status: 400 });
     }
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -121,9 +123,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const metodeBayar: MetodeBayar = ['tunai', 'transfer', 'tempo'].includes(body.metodeBayar)
-      ? body.metodeBayar
-      : 'tunai';
+    const pilihanMetode: MetodeBayar[] = umkm ? ['tunai', 'transfer', 'qris', 'tempo'] : ['tunai', 'transfer', 'tempo'];
+    const metodeBayar: MetodeBayar = pilihanMetode.includes(body.metodeBayar) ? body.metodeBayar : 'tunai';
+    const metodeUangMuka: MetodeUang = body.metodeUangMuka === 'transfer' || body.metodeUangMuka === 'qris' ? body.metodeUangMuka : 'tunai';
     const angka = (v: unknown, nama: string, max = Infinity) => {
       if (v === undefined || v === null || v === '') return 0;
       const n = Number(v);
@@ -134,9 +136,12 @@ export async function POST(req: Request) {
     const user = sessionUser?.name || sessionUser?.username || 'System';
     const isExecutive = roleUtamaDi(sessionUser, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum']);
     const userCabang = sessionUser?.cabang || 'Pusat';
-    const cabangToSave = (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
-      ? userCabang
-      : (body.cabang || 'Pusat');
+    // Usaha rumahan tidak punya cabang
+    const cabangToSave = umkm
+      ? 'Pusat'
+      : (!isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat')
+        ? userCabang
+        : (body.cabang || 'Pusat');
     const trxDate = body.tanggal ? new Date(body.tanggal) : new Date();
     const jatuhTempo = body.jatuhTempo ? new Date(body.jatuhTempo) : null;
     if (Number.isNaN(trxDate.getTime()) || (jatuhTempo && Number.isNaN(jatuhTempo.getTime()))) {
@@ -183,16 +188,17 @@ export async function POST(req: Request) {
         noFaktur,
         tanggal: trxDate,
         jatuhTempo,
-        pelanggan,
+        pelanggan: pelanggan || PELANGGAN_UMUM,
         pelangganId: str(body.pelangganId),
         telepon: str(body.telepon),
         alamat: str(body.alamat),
-        salesman: str(body.salesman),
+        salesman: umkm ? null : str(body.salesman),
         baris,
         diskonFaktur: angka(body.diskonFaktur, 'Diskon faktur'),
-        ppnPersen: angka(body.ppnPersen, 'PPN', 100),
-        ongkir: angka(body.ongkir, 'Ongkos kirim'),
+        ppnPersen: umkm ? 0 : angka(body.ppnPersen, 'PPN', 100),
+        ongkir: umkm ? 0 : angka(body.ongkir, 'Ongkos kirim'),
         metodeBayar,
+        metodeUangMuka,
         dibayar: body.dibayar === undefined || body.dibayar === '' ? undefined : angka(body.dibayar, 'Jumlah dibayar'),
         divisi,
         cabang: cabangToSave,
