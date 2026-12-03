@@ -9,6 +9,7 @@ import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
 import { AKUN, AKUN_KAS, barisJurnalAktif, posting } from '@/shared/lib/jurnal';
 import { tanggungKantor } from '@/shared/lib/setoran';
 import { modeDiizinkan } from '@/shared/lib/mode';
+import type { PakaiBahan } from '@/shared/lib/menu-fnb';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -60,8 +61,11 @@ export async function DELETE(
       const [item] = await tx.delete(barangKeluar).where(eq(barangKeluar.id, id)).returning();
       if (!item) throw new BusinessError('Data pengeluaran tidak ditemukan', 404);
 
-      // Rollback stok inventory (+ qty)
-      await incrementStock(tx, item.sku, item.qty, item.cabang);
+      // Rollback stok: menu 'saat_dipesan' mengembalikan bahannya, selain itu stok barang itu sendiri
+      const pakai = item.pakaiBahan as PakaiBahan | null;
+      for (const b of pakai?.bahan ?? [{ sku: item.sku, qty: item.qty }]) {
+        await incrementStock(tx, b.sku, b.qty, item.cabang);
+      }
 
       // Penjualan POS sudah tercatat sebagai kas masuk: buat jurnal pembalik
       // agar buku kas tetap sesuai dengan barang yang benar-benar terjual.
@@ -103,7 +107,8 @@ export async function DELETE(
             { akun: AKUN.PENJUALAN_POS, debit: bruto },
             { akun: AKUN.POTONGAN_PENJUALAN, kredit: rp(bruto - neto) },
             { akun: kas, kredit: neto, sales: barisKas?.sales ?? null },
-            { akun: AKUN.PERSEDIAAN, debit: hpp },
+            { akun: AKUN.PERSEDIAAN, debit: rp(hpp - (pakai?.biayaLain ?? 0)) },
+            { akun: AKUN.OVERHEAD_DIBEBANKAN, debit: pakai?.biayaLain ?? 0 },
             { akun: AKUN.HPP, kredit: hpp },
           ],
         });

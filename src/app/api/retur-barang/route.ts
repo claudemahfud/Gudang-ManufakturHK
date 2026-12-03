@@ -8,6 +8,7 @@ import { BusinessError, errorResponse, incrementStock, normalizeSku, parsePositi
 import { jurnalReturMasukStok } from '@/shared/lib/retur-pelanggan';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
+import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 
 // ============================================================
 // API: /api/retur-barang
@@ -72,12 +73,13 @@ export async function POST(req: Request) {
 
     const row = await db.transaction(async (tx) => {
       const [inv] = await tx
-        .select({ namaBarang: inventory.namaBarang, divisi: inventory.divisi })
+        .select({ namaBarang: inventory.namaBarang, divisi: inventory.divisi, metodeStok: inventory.metodeStok })
         .from(inventory)
         .where(eq(inventory.sku, normalizedSku))
         .limit(1);
       if (!inv) throw new BusinessError(`Barang dengan SKU ${normalizedSku} tidak ditemukan`, 404);
       await wajibSkuMode(tx, normalizedSku, 'MANUFAKTUR'); // retur suplier bukan menu UMKM
+      if (kembaliKeStok && dibuatSaatDipesan(inv)) throw new BusinessError('Menu yang dibuat saat dipesan tidak bisa masuk stok lagi.');
 
       const [inserted] = await tx
         .insert(returBarang)

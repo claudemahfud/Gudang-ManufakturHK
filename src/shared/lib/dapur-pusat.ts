@@ -14,6 +14,7 @@ import { BusinessError, decrementStock, incrementStock, normalizeSku, wajibSkuMo
 import { evaluasiHarga, hitungHpp, pemakaianBahan } from '@/shared/lib/resep-hitung';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, posting } from '@/shared/lib/jurnal';
+import { dibuatSaatDipesan, pakaiPerPorsi } from '@/shared/lib/menu-fnb';
 
 // ============================================================
 // Dapur Pusat: Master Resep (HPP per batch) & Produksi.
@@ -86,6 +87,12 @@ export async function ambilResep(ex: Executor, menuSku: string) {
       namaBarang: produk.namaBarang,
       brand: produk.brand,
       tipeItem: produk.tipeItem,
+      kategori: produk.kategori,
+      grupMenu: produk.grupMenu,
+      metodeStok: produk.metodeStok,
+      tambahan: produk.tambahan,
+      tampilKasir: produk.tampilKasir,
+      fotoVersi: produk.fotoVersi,
       hargaBeli: Number(produk.hargaBeli ?? 0),
       hargaFranchise,
       hargaJual,
@@ -104,7 +111,7 @@ export async function ambilResep(ex: Executor, menuSku: string) {
 export async function simpanResep(tx: Tx, r: ResepInput, user: string) {
   const menuSku = normalizeSku(r.menuSku);
   const [produk] = await tx
-    .select({ sku: inventory.sku, namaBarang: inventory.namaBarang, divisi: inventory.divisi })
+    .select({ sku: inventory.sku, namaBarang: inventory.namaBarang, divisi: inventory.divisi, metodeStok: inventory.metodeStok })
     .from(inventory)
     .where(eq(inventory.sku, menuSku))
     .limit(1);
@@ -114,6 +121,10 @@ export async function simpanResep(tx: Tx, r: ResepInput, user: string) {
   const hasilQty = Number(r.hasilQty);
   if (!Number.isInteger(hasilQty) || hasilQty < 1) throw new BusinessError('Hasil per batch minimal 1 unit');
   if (!(r.hargaFranchise >= 0) || !(r.hargaJual >= 0)) throw new BusinessError('Harga tidak valid');
+
+  if (dibuatSaatDipesan(produk) && (!r.bahan.length || r.bahan.some((b) => pakaiPerPorsi(Number(b.takaran), hasilQty) === null))) {
+    throw new BusinessError('Menu ini dibuat saat dipesan: takaran per porsi setiap bahan harus bilangan bulat');
+  }
 
   const bahanSku = r.bahan.map((b) => normalizeSku(b.sku));
   if (bahanSku.some((s) => !s)) throw new BusinessError('SKU bahan wajib diisi');
@@ -189,6 +200,7 @@ export async function buatProduksi(
   // Kunci baris produk: dua produksi bersamaan menghitung HPP rata-rata berurutan
   const [produk] = await tx.select().from(inventory).where(eq(inventory.sku, menuSku)).for('update').limit(1);
   if (!produk) throw new BusinessError(`Produk ${menuSku} tidak ditemukan`, 404);
+  if (dibuatSaatDipesan(produk)) throw new BusinessError(`${produk.namaBarang} dibuat saat dipesan, tidak perlu diproduksi`);
 
   const resep = await ambilResep(tx, menuSku);
   if (!resep?.punyaResep) throw new BusinessError(`Produk ${produk.namaBarang} belum punya resep`);

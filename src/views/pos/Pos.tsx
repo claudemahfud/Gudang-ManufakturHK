@@ -60,6 +60,8 @@ import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
 import { useBarcodeScanner } from '@/shared/hooks/useBarcodeScanner';
 import CameraBarcodeScanner from '@/shared/components/ui/CameraBarcodeScanner';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import PilihMenu from './PilihMenu';
+import { dibuatSaatDipesan, kelompokMenu, tambahanUntuk, tampilDiKasir } from '@/shared/lib/menu-fnb';
 
 // ============================================================
 // SECTION: Interfaces & Default Settings
@@ -158,7 +160,8 @@ export default function PosView() {
   const [inventoryList, setInventoryList] = useState<InventoryItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBrand, setSelectedBrand] = useState('Semua');
+  const [selectedBrand, setSelectedBrand] = useState('Semua'); // F&B: kategori menu
+  const [pilihan, setPilihan] = useState<{ nama: string; varian: InventoryItem[] } | null>(null);
 
   // Cart & Transaction
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -284,20 +287,29 @@ export default function PosView() {
   }, [division]);
 
   // Filtered Inventory
+  // F&B: hanya yang dijual, disaring per kategori. Manufaktur: semua barang, per brand.
+  const dijual = useMemo(() => (isFnb ? inventoryList.filter(tampilDiKasir) : inventoryList), [inventoryList, isFnb]);
+  const bidang = isFnb ? 'kategori' : 'brand';
   const brands = useMemo(() => {
-    const list = Array.from(new Set(inventoryList.map((i) => i.brand).filter(Boolean))) as string[];
+    const list = Array.from(new Set(dijual.filter((i) => !(isFnb && i.tambahan)).map((i) => i[bidang]).filter(Boolean))) as string[];
     return ['Semua', ...list];
-  }, [inventoryList]);
+  }, [dijual, isFnb, bidang]);
 
   const filteredItems = useMemo(() => {
-    return inventoryList.filter((item) => {
-      const matchBrand = selectedBrand === 'Semua' || item.brand === selectedBrand;
-      const matchSearch =
-        item.namaBarang.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.sku.toLowerCase().includes(searchQuery.toLowerCase());
+    return dijual.filter((item) => {
+      const matchBrand = selectedBrand === 'Semua' || item[bidang] === selectedBrand;
+      const q = searchQuery.toLowerCase();
+      const matchSearch = [item.namaBarang, item.sku, isFnb ? item.grupMenu : ''].some((t) => (t ?? '').toLowerCase().includes(q));
       return matchBrand && matchSearch;
     });
-  }, [inventoryList, selectedBrand, searchQuery]);
+  }, [dijual, isFnb, bidang, selectedBrand, searchQuery]);
+
+  const kartu = useMemo(
+    () => (isFnb ? kelompokMenu(filteredItems) : filteredItems.map((i) => ({ kunci: i.sku, nama: i.namaBarang, varian: [i] }))),
+    [filteredItems, isFnb]
+  );
+  /** Menu yang bahannya dipotong saat dipesan tidak punya stok jadi: server yang memeriksa bahan. */
+  const stokJual = (i: InventoryItem) => (isFnb && dibuatSaatDipesan(i) ? 99999 : i.stok);
 
   // Cart Calculations
   const totalItemCount = useMemo(() => cart.reduce((acc, c) => acc + c.qty, 0), [cart]);
@@ -313,7 +325,8 @@ export default function PosView() {
 
   // Cart Actions
   const addToCart = (item: InventoryItem) => {
-    if (item.stok <= 0) {
+    const stok = stokJual(item);
+    if (stok <= 0) {
       if (posSettings.enableSound) playBeep('error');
       alert(`Stok "${item.namaBarang}" habis!`);
       return;
@@ -322,9 +335,9 @@ export default function PosView() {
     setCart((prev) => {
       const existing = prev.find((c) => c.sku === item.sku);
       if (existing) {
-        if (existing.qty >= item.stok) {
+        if (existing.qty >= stok) {
           if (posSettings.enableSound) playBeep('error');
-          alert(`Maksimal stok tercapai (${item.stok} pcs)`);
+          alert(`Maksimal stok tercapai (${stok} pcs)`);
           return prev;
         }
         if (posSettings.enableSound) playBeep('add');
@@ -338,7 +351,7 @@ export default function PosView() {
             namaBarang: item.namaBarang,
             qty: 1,
             hargaJual: Number(item.hargaJual || 0),
-            stokTersedia: item.stok,
+            stokTersedia: stok,
             satuan: 'pcs',
           },
         ];
@@ -348,7 +361,7 @@ export default function PosView() {
 
   const handleBarcodeScanned = (scannedCode: string) => {
     const cleanCode = scannedCode.trim().toLowerCase();
-    const matched = inventoryList.find(
+    const matched = dijual.find(
       (i: InventoryItem) =>
         i.sku.toLowerCase() === cleanCode ||
         i.sku.toLowerCase().replace(/[^a-z0-9]/g, '') === cleanCode.replace(/[^a-z0-9]/g, '')
@@ -357,7 +370,7 @@ export default function PosView() {
     if (matched) {
       addToCart(matched);
     } else {
-      const matchedByName = inventoryList.find((i: InventoryItem) =>
+      const matchedByName = dijual.find((i: InventoryItem) =>
         i.namaBarang.toLowerCase().includes(cleanCode)
       );
       if (matchedByName) {
@@ -798,7 +811,7 @@ export default function PosView() {
               <div className="flex items-center justify-center h-64 text-slate-500 text-sm">
                 <MemuatProgres teks="Memuat katalog produk inventory..." />
               </div>
-            ) : filteredItems.length === 0 ? (
+            ) : kartu.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 text-slate-500 text-sm gap-2">
                 <AlertCircle className="w-8 h-8 text-slate-600" />
                 <p>Tidak ada produk ditemukan</p>
@@ -812,48 +825,71 @@ export default function PosView() {
                     : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-3 xl:grid-cols-4'
                 }`}
               >
-                {filteredItems.map((item) => {
-                  const inCart = cart.find((c) => c.sku === item.sku);
-                  const isOutOfStock = item.stok <= 0;
+                {kartu.map((k) => {
+                  const item = k.varian[0];
+                  const banyak = k.varian.length > 1;
+                  const ekstra = isFnb ? tambahanUntuk(item, inventoryList) : [];
+                  const jumlah = cart.filter((c) => k.varian.some((v) => v.sku === c.sku)).reduce((s, c) => s + c.qty, 0);
+                  const isOutOfStock = k.varian.every((v) => stokJual(v) <= 0);
+                  const foto = isFnb ? k.varian.find((v) => (v.fotoVersi ?? 0) > 0) : undefined;
 
                   return (
-                    <article key={item.sku}>
+                    <article key={k.kunci}>
                       <button
-                        onClick={() => addToCart(item)}
+                        onClick={() =>
+                          banyak || ekstra.length > 0 ? setPilihan({ nama: k.nama, varian: k.varian }) : addToCart(item)
+                        }
                         disabled={isOutOfStock}
                         className={`w-full h-full relative flex flex-col text-left p-3 rounded-2xl border transition-all duration-150 active:scale-95 group ${
                           isOutOfStock
                             ? 'bg-slate-950/40 border-slate-800/40 opacity-50 cursor-not-allowed'
-                            : inCart
+                            : jumlah > 0
                             ? 'bg-slate-800 border-emerald-500/70 shadow-lg shadow-emerald-500/10'
                             : 'bg-slate-950/80 hover:bg-slate-800/90 border-slate-800 hover:border-slate-700'
                         }`}
                       >
                         {/* In-Cart Badge */}
-                        {inCart && (
+                        {jumlah > 0 && (
                           <span className="absolute top-2 right-2 flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500 text-slate-950 font-black text-xs shadow-md">
-                            {inCart.qty}
+                            {jumlah}
                           </span>
                         )}
 
-                        {/* Brand & SKU */}
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-                          <span className="font-semibold uppercase truncate">{item.brand || 'Duta Pangan'}</span>
-                          <span className="font-mono text-slate-500">{item.sku}</span>
+                        {foto && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={`/api/fnb/menu/foto/${encodeURIComponent(foto.sku)}?v=${foto.fotoVersi}`}
+                            alt=""
+                            loading="lazy"
+                            className="w-full aspect-[4/3] rounded-xl object-cover mb-2"
+                          />
+                        )}
+
+                        {/* Brand/kategori & SKU */}
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 mb-1">
+                          <span className="font-semibold uppercase truncate">{isFnb ? item.kategori || 'Menu' : item.brand || 'Duta Pangan'}</span>
+                          <span className="font-mono text-slate-500">{banyak ? `${k.varian.length} varian` : item.sku}</span>
                         </div>
 
                         {/* Name */}
                         <h3 className="font-semibold text-slate-100 text-xs sm:text-sm line-clamp-2 leading-snug mb-2 group-hover:text-emerald-300 transition">
-                          {item.namaBarang}
+                          {k.nama}
                         </h3>
 
                         <div className="mt-auto pt-2 border-t border-slate-800/80 flex items-center justify-between">
                           <div>
                             <div className="text-[11px] font-bold text-emerald-400 sm:text-xs">
+                              {banyak && <span className="font-normal text-slate-400">mulai </span>}
                               {formatRupiah(Number(item.hargaJual || 0))}
                             </div>
                             <div className="text-[10px] text-slate-500">
-                              Stok: <strong className={item.stok <= 5 ? 'text-amber-400' : 'text-slate-300'}>{item.stok}</strong>
+                              {isFnb && k.varian.every(dibuatSaatDipesan) ? (
+                                'Dibuat saat dipesan'
+                              ) : banyak ? (
+                                isOutOfStock ? 'Habis' : 'Pilih varian'
+                              ) : (
+                                <>Stok: <strong className={item.stok <= 5 ? 'text-amber-400' : 'text-slate-300'}>{item.stok}</strong></>
+                              )}
                             </div>
                           </div>
 
@@ -869,6 +905,19 @@ export default function PosView() {
             )}
           </div>
         </main>
+
+        {pilihan && (
+          <PilihMenu
+            nama={pilihan.nama}
+            varian={pilihan.varian}
+            tambahan={tambahanUntuk(pilihan.varian[0], inventoryList)}
+            onClose={() => setPilihan(null)}
+            onPilih={(items) => {
+              items.forEach(addToCart);
+              setPilihan(null);
+            }}
+          />
+        )}
 
         {/* ============================================================ */}
         {/* 3. CART DRAWER: Desktop Sidebar & Mobile Slide-Over */}

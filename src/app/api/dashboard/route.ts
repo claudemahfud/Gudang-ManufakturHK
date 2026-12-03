@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       .select({
         totalSKU: sql<number>`CAST(COUNT(*) AS INTEGER)`,
         totalInventory: sql<number>`COALESCE(SUM(${inventory.stok} * CAST(${inventory.hargaJual} AS NUMERIC)), 0)::FLOAT`,
-        stokKritis: sql<number>`CAST(COUNT(CASE WHEN ${inventory.stok} <= COALESCE(${inventory.stokMinimum}, 10) THEN 1 END) AS INTEGER)`,
+        stokKritis: sql<number>`CAST(COUNT(CASE WHEN ${inventory.metodeStok} <> 'saat_dipesan' AND ${inventory.stok} <= COALESCE(${inventory.stokMinimum}, 10) THEN 1 END) AS INTEGER)`,
       })
       .from(inventory)
       .where(invDivisiCond);
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
       .limit(10);
 
     // 7. Query Barang Stok Kritis
-    const kritisCond = sql`${inventory.stok} <= COALESCE(${inventory.stokMinimum}, 10)`;
+    const kritisCond = sql`${inventory.metodeStok} <> 'saat_dipesan' and ${inventory.stok} <= COALESCE(${inventory.stokMinimum}, 10)`;
     const kritisWhere = invDivisiCond ? and(kritisCond, invDivisiCond) : kritisCond;
 
     const kritisItems = await db
