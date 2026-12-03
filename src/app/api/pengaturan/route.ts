@@ -3,6 +3,7 @@ import { db } from '@/shared/lib/db';
 import { logs, pengaturanPerusahaan } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_COMPANY_SETTINGS } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
+import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
 import { getPengaturan, hashPin, isValidPinFormat, publicPengaturan } from '@/shared/lib/pengaturan';
 
 // ============================================================
@@ -41,6 +42,13 @@ export async function PUT(req: Request) {
     }
 
     const current = await getPengaturan();
+    // Kasir F&B: tidak dikirim = tetap
+    const pajak = Number(body?.kasirPajakPersen ?? current.kasirPajakPersen);
+    const layanan = Number(body?.kasirLayananPersen ?? current.kasirLayananPersen);
+    const pembulatan = Number(body?.kasirPembulatan ?? current.kasirPembulatan);
+    if (![pajak, layanan].every((n) => n >= 0 && n <= 100) || !(KELIPATAN_PEMBULATAN as readonly number[]).includes(pembulatan)) {
+      return NextResponse.json({ success: false, message: 'Pajak/layanan harus 0-100 dan pembulatan 0, 100, 500, atau 1000' }, { status: 400 });
+    }
     if (wajibPin && !pinBaru && !current.pinHash) {
       return NextResponse.json(
         { success: false, message: 'Isi PIN supervisor dulu sebelum mewajibkan PIN.' },
@@ -55,6 +63,9 @@ export async function PUT(req: Request) {
       pinVoidCart,
       pinHapusTransaksi,
       ...(pinBaru && { pinHash: hashPin(pinBaru) }),
+      kasirPajakPersen: String(pajak),
+      kasirLayananPersen: String(layanan),
+      kasirPembulatan: pembulatan,
       updatedBy: actor,
       updatedAt: new Date(),
     };
@@ -68,7 +79,7 @@ export async function PUT(req: Request) {
     await db.insert(logs).values({
       user: actor,
       aksi: 'UBAH_PENGATURAN_PIN',
-      detail: `PIN supervisor ${wajibPin ? 'WAJIB' : 'TIDAK wajib'}; diskon tanpa PIN maks ${maxDiskonTanpaPin}%; void keranjang ${pinVoidCart ? 'pakai' : 'tanpa'} PIN; hapus transaksi ${pinHapusTransaksi ? 'pakai' : 'tanpa'} PIN${pinBaru ? '; PIN diganti' : ''}`,
+      detail: `PIN supervisor ${wajibPin ? 'WAJIB' : 'TIDAK wajib'}; diskon tanpa PIN maks ${maxDiskonTanpaPin}%; void keranjang ${pinVoidCart ? 'pakai' : 'tanpa'} PIN; hapus transaksi ${pinHapusTransaksi ? 'pakai' : 'tanpa'} PIN${pinBaru ? '; PIN diganti' : ''}; kasir F&B pajak ${pajak}% layanan ${layanan}% pembulatan ${pembulatan}`,
     });
 
     return NextResponse.json({ success: true, data: publicPengaturan(saved), message: 'Pengaturan disimpan' });

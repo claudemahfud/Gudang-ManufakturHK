@@ -1,5 +1,6 @@
 'use client';
 import { saveFile } from '@/shared/lib/simpan-berkas';
+import { barisBiaya } from '@/shared/lib/kasir-hitung';
 
 // Nota digambar langsung ke kanvas dari data transaksi (bukan tangkapan layar elemen):
 // html2canvas menggeser posisi teks sehingga baris nama barang terpotong dan "Subtotal" tercoret.
@@ -13,6 +14,11 @@ export interface DataNota {
   subtotal: number;
   nominalDiskon?: number;
   diskonPct?: number;
+  layanan?: number;
+  pajak?: number;
+  pembulatan?: number;
+  tipePesanan?: string | null;
+  meja?: string | null;
   grandTotal: number;
   metodePembayaran: string;
   uangDiterima: number;
@@ -106,6 +112,7 @@ export async function gambarNotaPng(d: DataNota, t: TokoNota): Promise<Blob> {
   kiriKanan('Waktu:', waktu);
   kiriKanan('Kasir:', d.kasir);
   kiriKanan('Pelanggan:', d.pelanggan);
+  if (d.tipePesanan) kiriKanan('Pesanan:', d.meja ? `${d.tipePesanan} · Meja ${d.meja}` : d.tipePesanan);
   putus();
 
   // Barang
@@ -124,6 +131,7 @@ export async function gambarNotaPng(d: DataNota, t: TokoNota): Promise<Blob> {
   // Total
   kiriKanan('Subtotal:', `Rp ${rp(d.subtotal)}`);
   if ((d.nominalDiskon ?? 0) > 0) kiriKanan(`Diskon (${d.diskonPct ?? 0}%):`, `- Rp ${rp(d.nominalDiskon ?? 0)}`);
+  for (const [label, n] of barisBiaya(d)) kiriKanan(`${label}:`, `Rp ${rp(n)}`);
   y += 2;
   c.strokeStyle = '#d1d5db';
   c.beginPath();

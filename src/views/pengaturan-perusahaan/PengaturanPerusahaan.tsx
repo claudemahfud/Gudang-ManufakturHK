@@ -17,6 +17,7 @@ import {
   invalidateIdentitasCache,
   type IdentitasPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
+import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
 
 async function kecilkanLogo(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -43,6 +44,9 @@ interface PengaturanPin {
   pinVoidCart: boolean;
   pinHapusTransaksi: boolean;
   pinSudahDiatur: boolean;
+  kasirPajakPersen: number;
+  kasirLayananPersen: number;
+  kasirPembulatan: number;
   updatedBy: string | null;
   updatedAt: string | null;
 }
@@ -430,6 +434,45 @@ export default function PengaturanPerusahaanView() {
                 className="mt-1 w-48 border border-gray-300 rounded-xl px-3 py-2 text-sm font-mono tracking-widest"
               />
             </label>
+            {division === 'FNB' && (
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900">Kasir F&amp;B: pajak, layanan, pembulatan</h3>
+                  <p className="text-xs text-gray-500">Layanan dihitung dari harga sesudah diskon, pajak dari harga + layanan. Isi 0 bila tidak dipakai.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {([['kasirLayananPersen', 'Biaya layanan (%)'], ['kasirPajakPersen', 'Pajak restoran PB1 (%)']] as const).map(([k, label]) => (
+                    <label key={k} className="block text-sm">
+                      <span className="font-semibold text-gray-800">{label}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.01"
+                        required
+                        value={data[k]}
+                        onChange={(e) => set(k, Number(e.target.value))}
+                        className="mt-1 w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-mono"
+                      />
+                    </label>
+                  ))}
+                  <label className="block text-sm">
+                    <span className="font-semibold text-gray-800">Pembulatan total</span>
+                    <select
+                      value={data.kasirPembulatan}
+                      onChange={(e) => set('kasirPembulatan', Number(e.target.value))}
+                      className="mt-1 w-full border border-gray-300 rounded-xl px-3 py-2 text-sm"
+                    >
+                      {KELIPATAN_PEMBULATAN.map((n) => (
+                        <option key={n} value={n}>
+                          {n ? `Terdekat Rp ${n.toLocaleString('id-ID')}` : 'Tanpa pembulatan'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+            )}
           </fieldset>
 
           <div className="flex items-center justify-between pt-3 border-t border-gray-100">

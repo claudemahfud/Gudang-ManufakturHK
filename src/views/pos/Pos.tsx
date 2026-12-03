@@ -61,6 +61,8 @@ import { useBarcodeScanner } from '@/shared/hooks/useBarcodeScanner';
 import CameraBarcodeScanner from '@/shared/components/ui/CameraBarcodeScanner';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import PilihMenu from './PilihMenu';
+import PesananFnb from './PesananFnb';
+import { barisBiaya, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN, type AturanKasir, type TipePesanan } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan, kelompokMenu, tambahanUntuk, tampilDiKasir } from '@/shared/lib/menu-fnb';
 
 // ============================================================
@@ -170,6 +172,10 @@ export default function PosView() {
   const [metodePembayaran, setMetodePembayaran] = useState<'Tunai' | 'Transfer' | 'QRIS'>('Tunai');
   const [uangDiterima, setUangDiterima] = useState<number>(0);
   const [catatan, setCatatan] = useState('');
+  // F&B: tipe pesanan, meja, dan aturan pajak/layanan/pembulatan dari Pengaturan Perusahaan
+  const [tipePesanan, setTipePesanan] = useState<TipePesanan>(TIPE_PESANAN[0]);
+  const [meja, setMeja] = useState('');
+  const [aturan, setAturan] = useState<AturanKasir>(TANPA_BIAYA);
 
   // UI Modals & Views
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
@@ -241,6 +247,11 @@ export default function PosView() {
       .then((r) => r.json())
       .then((j) => {
         if (!j?.success) return;
+        setAturan({
+          pajakPersen: Number(j.data.kasirPajakPersen) || 0,
+          layananPersen: Number(j.data.kasirLayananPersen) || 0,
+          pembulatan: Number(j.data.kasirPembulatan) || 0,
+        });
         setPosSettings((p) => ({
           ...p,
           enableSupervisorPin: Boolean(j.data.wajibPin),
@@ -314,8 +325,13 @@ export default function PosView() {
   // Cart Calculations
   const totalItemCount = useMemo(() => cart.reduce((acc, c) => acc + c.qty, 0), [cart]);
   const subtotal = useMemo(() => cart.reduce((acc, c) => acc + c.hargaJual * c.qty, 0), [cart]);
-  const nominalDiskon = useMemo(() => (subtotal * Number(diskonPct || 0)) / 100, [subtotal, diskonPct]);
-  const grandTotal = useMemo(() => Math.max(0, subtotal - nominalDiskon), [subtotal, nominalDiskon]);
+  // dibulatkan sama seperti server, agar total di layar = total yang ditagih
+  const nominalDiskon = useMemo(() => Math.round(subtotal * Number(diskonPct || 0)) / 100, [subtotal, diskonPct]);
+  const biaya = useMemo(
+    () => hitungTotalKasir(Math.max(0, Math.round((subtotal - nominalDiskon) * 100) / 100), isFnb ? aturan : TANPA_BIAYA),
+    [subtotal, nominalDiskon, isFnb, aturan]
+  );
+  const grandTotal = biaya.total;
   // Tunai: selisih uang diterima dengan tagihan. Kurang > 0 = tombol bayar dikunci.
   const kurangBayar = metodePembayaran === 'Tunai' ? Math.max(0, grandTotal - (uangDiterima || 0)) : 0;
   const kembalian = useMemo(
@@ -536,6 +552,7 @@ export default function PosView() {
           divisi: division,
           cabang,
           supervisorPin: approvedPin ?? undefined,
+          ...(isFnb ? { tipePesanan, meja } : {}),
         }),
       });
 
@@ -551,6 +568,8 @@ export default function PosView() {
       setIsReceiptModalOpen(true);
       setCart([]); // Clear cart
       setCatatan('');
+      setMeja('');
+      setTipePesanan(TIPE_PESANAN[0]);
 
       // Auto print if enabled
       if (posSettings.autoPrint) {
@@ -593,7 +612,7 @@ export default function PosView() {
           )?.toLocaleString('id-ID')}`
       )
       .join('\n');
-    const msg = `*STRUK PEMBAYARAN KASIR*\n*${posSettings.namaToko}*\n${posSettings.alamatToko}\n--------------------------------\nNo: ${lastReceipt.trxId}\nWaktu: ${new Date(lastReceipt.tanggal).toLocaleString('id-ID')}\nKasir: ${lastReceipt.kasir}\nPelanggan: ${lastReceipt.pelanggan}\n--------------------------------\n${itemsList}\n--------------------------------\n*TOTAL: Rp ${lastReceipt.grandTotal?.toLocaleString('id-ID')}*\nBayar (${lastReceipt.metodePembayaran}): Rp ${lastReceipt.uangDiterima?.toLocaleString('id-ID')}\nKembalian: Rp ${lastReceipt.kembalian?.toLocaleString('id-ID')}\n--------------------------------\n${posSettings.pesanFooter || 'Terima kasih atas kunjungan Anda!'}`;
+    const msg = `*STRUK PEMBAYARAN KASIR*\n*${posSettings.namaToko}*\n${posSettings.alamatToko}\n--------------------------------\nNo: ${lastReceipt.trxId}\nWaktu: ${new Date(lastReceipt.tanggal).toLocaleString('id-ID')}\nKasir: ${lastReceipt.kasir}\nPelanggan: ${lastReceipt.pelanggan}${lastReceipt.tipePesanan ? `\nPesanan: ${lastReceipt.tipePesanan}${lastReceipt.meja ? ` · Meja ${lastReceipt.meja}` : ''}` : ''}\n--------------------------------\n${itemsList}\n--------------------------------\n${barisBiaya(lastReceipt).map(([l, n]) => `${l}: Rp ${n.toLocaleString('id-ID')}\n`).join('')}*TOTAL: Rp ${lastReceipt.grandTotal?.toLocaleString('id-ID')}*\nBayar (${lastReceipt.metodePembayaran}): Rp ${lastReceipt.uangDiterima?.toLocaleString('id-ID')}\nKembalian: Rp ${lastReceipt.kembalian?.toLocaleString('id-ID')}\n--------------------------------\n${posSettings.pesanFooter || 'Terima kasih atas kunjungan Anda!'}`;
 
     const clean = waPhone.replace(/[^0-9]/g, '');
     const phoneParam = clean ? (clean.startsWith('0') ? '62' + clean.slice(1) : clean) : '';
@@ -973,6 +992,30 @@ export default function PosView() {
             </div>
           </div>
 
+          {isFnb && (
+            <PesananFnb
+              cabang={cabang}
+              cart={cart}
+              onCart={setCart}
+              tipe={tipePesanan}
+              onTipe={setTipePesanan}
+              meja={meja}
+              onMeja={setMeja}
+              pelanggan={pelanggan}
+              onPelanggan={setPelanggan}
+              catatan={catatan}
+              onCatatan={setCatatan}
+              onDisimpan={() => {
+                setCart([]);
+                setDiskonPct(0);
+                setApprovedPin(null);
+                setCatatan('');
+                setPelanggan('Umum (Cash)');
+                setMeja('');
+              }}
+            />
+          )}
+
           {/* Cart Items List */}
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
             {cart.length === 0 ? (
@@ -1065,6 +1108,12 @@ export default function PosView() {
                   <span className="font-mono">- {formatRupiah(nominalDiskon)}</span>
                 </div>
               )}
+              {barisBiaya(biaya).map(([label, n]) => (
+                <div key={label} className="flex justify-between text-slate-400">
+                  <span>{label}</span>
+                  <span className="font-mono text-slate-200">{formatRupiah(n)}</span>
+                </div>
+              ))}
               <div className="flex justify-between text-base font-extrabold text-white pt-2 border-t border-slate-800">
                 <span>Grand Total</span>
                 <span className="text-emerald-400 font-mono">{formatRupiah(grandTotal)}</span>
@@ -1404,6 +1453,15 @@ export default function PosView() {
                     <span>Pelanggan:</span>
                     <span>{lastReceipt.pelanggan}</span>
                   </div>
+                  {lastReceipt.tipePesanan && (
+                    <div className="flex justify-between">
+                      <span>Pesanan:</span>
+                      <span>
+                        {lastReceipt.tipePesanan}
+                        {lastReceipt.meja ? ` · Meja ${lastReceipt.meja}` : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Itemized List */}
@@ -1433,6 +1491,12 @@ export default function PosView() {
                       <span>- Rp {lastReceipt.nominalDiskon?.toLocaleString('id-ID')}</span>
                     </div>
                   )}
+                  {barisBiaya(lastReceipt).map(([label, n]) => (
+                    <div key={label} className="flex justify-between">
+                      <span>{label}:</span>
+                      <span>Rp {n.toLocaleString('id-ID')}</span>
+                    </div>
+                  ))}
                   <div className="flex justify-between text-xs font-black pt-1 border-t border-gray-300">
                     <span>TOTAL:</span>
                     <span>Rp {lastReceipt.grandTotal?.toLocaleString('id-ID')}</span>

@@ -10,6 +10,7 @@ import { AKUN, AKUN_KAS, barisJurnalAktif, posting } from '@/shared/lib/jurnal';
 import { tanggungKantor } from '@/shared/lib/setoran';
 import { modeDiizinkan } from '@/shared/lib/mode';
 import type { PakaiBahan } from '@/shared/lib/menu-fnb';
+import type { BiayaKasir } from '@/shared/lib/kasir-hitung';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -70,12 +71,15 @@ export async function DELETE(
       // Penjualan POS sudah tercatat sebagai kas masuk: buat jurnal pembalik
       // agar buku kas tetap sesuai dengan barang yang benar-benar terjual.
       const total = Number(item.total ?? 0);
+      // kasir F&B: porsi layanan, pajak, pembulatan baris ini ikut dikembalikan
+      const biaya = (item.biayaKasir as BiayaKasir | null) ?? { layanan: 0, pajak: 0, pembulatan: 0 };
+      const dibayar = rp(total + biaya.layanan + biaya.pajak + biaya.pembulatan);
       if (item.channel === 'POS' && total > 0) {
         await tx.insert(keuangan).values({
           tanggal: new Date(),
           jenis: 'keluar',
           kategori: 'Pembatalan Penjualan POS',
-          jumlah: String(total),
+          jumlah: String(dibayar),
           divisi: item.divisi,
           cabang: item.cabang,
           keterangan: `Pembatalan item ${item.sku} x${item.qty} dari transaksi POS #${item.trxId}`,
@@ -92,8 +96,8 @@ export async function DELETE(
         const bruto = rp(Number(item.hargaJual ?? 0) * item.qty);
         const neto = rp(total);
         const hpp = rp(Number(item.hpp ?? 0));
-        if (kas === AKUN.KAS_SALES && barisKas?.sales && neto > 0) {
-          await tanggungKantor(tx, { divisi: item.divisi, cabang: item.cabang, referensi: item.trxId, user }, barisKas.sales, neto);
+        if (kas === AKUN.KAS_SALES && barisKas?.sales && dibayar > 0) {
+          await tanggungKantor(tx, { divisi: item.divisi, cabang: item.cabang, referensi: item.trxId, user }, barisKas.sales, dibayar);
         }
         await posting(tx, {
           tanggal: new Date(),
@@ -106,7 +110,10 @@ export async function DELETE(
           baris: [
             { akun: AKUN.PENJUALAN_POS, debit: bruto },
             { akun: AKUN.POTONGAN_PENJUALAN, kredit: rp(bruto - neto) },
-            { akun: kas, kredit: neto, sales: barisKas?.sales ?? null },
+            { akun: kas, kredit: dibayar, sales: barisKas?.sales ?? null },
+            { akun: AKUN.PENDAPATAN_LAYANAN, debit: biaya.layanan },
+            { akun: AKUN.PAJAK_RESTORAN, debit: biaya.pajak },
+            { akun: AKUN.PENDAPATAN_LAIN, debit: biaya.pembulatan, kredit: -biaya.pembulatan },
             { akun: AKUN.PERSEDIAAN, debit: rp(hpp - (pakai?.biayaLain ?? 0)) },
             { akun: AKUN.OVERHEAD_DIBEBANKAN, debit: pakai?.biayaLain ?? 0 },
             { akun: AKUN.HPP, kredit: hpp },
