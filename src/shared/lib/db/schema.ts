@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 // ============================================================
@@ -44,8 +44,20 @@ export const inventory = pgTable('inventory', {
   cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
   tipeItem: varchar('tipe_item', { length: 30 }).notNull().default('barang_jadi'), // barang_jadi | bahan_baku | kemasan | menu_olahan
   hargaFranchise: decimal('harga_franchise', { precision: 15, scale: 2 }).notNull().default('0'), // harga Dapur Pusat ke franchise
+  // Menu F&B (migrasi 027)
+  kategori: varchar('kategori', { length: 50 }),
+  grupMenu: varchar('grup_menu', { length: 100 }), // nama kelompok varian
+  metodeStok: varchar('metode_stok', { length: 15 }).notNull().default('stok_jadi'), // stok_jadi | saat_dipesan
+  tambahan: boolean('tambahan').notNull().default(false),
+  tampilKasir: boolean('tampil_kasir'), // null = otomatis
+  fotoVersi: integer('foto_versi').notNull().default(0),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const menuFoto = pgTable('menu_foto', {
+  sku: varchar('sku', { length: 50 }).primaryKey(),
+  foto: text('foto').notNull(),
 });
 
 // ============================================================
@@ -97,6 +109,7 @@ export const barangKeluar = pgTable('barang_keluar', {
   cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
   channel: varchar('channel', { length: 30 }).notNull().default('GROSIR'), // GROSIR | POS | INTERNAL
   hpp: decimal('hpp', { precision: 15, scale: 2 }).notNull().default('0'), // HPP aktual baris (migrasi 012)
+  pakaiBahan: jsonb('pakai_bahan'), // PakaiBahan; hanya menu 'saat_dipesan' (migrasi 027)
   keterangan: text('keterangan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),

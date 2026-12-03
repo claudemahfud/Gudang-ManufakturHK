@@ -16,6 +16,7 @@ import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/s
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, akunKas, balikJurnal, entitasDari, posting } from '@/shared/lib/jurnal';
 import { saldoSales } from '@/shared/lib/setoran';
+import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 
 // ============================================================
 // Retur dari pelanggan (dicatat lewat Barang Masuk, jenis RETUR_PELANGGAN).
@@ -165,11 +166,14 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
   if (p.kondisi !== 'layak' && p.kondisi !== 'rusak') throw new BusinessError('Kondisi barang retur tidak valid');
 
   const [inv] = await tx
-    .select({ namaBarang: inventory.namaBarang, hargaBeli: inventory.hargaBeli, divisi: inventory.divisi })
+    .select({ namaBarang: inventory.namaBarang, hargaBeli: inventory.hargaBeli, divisi: inventory.divisi, metodeStok: inventory.metodeStok })
     .from(inventory)
     .where(eq(inventory.sku, p.sku))
     .limit(1);
   if (!inv) throw new BusinessError(`Barang dengan SKU ${p.sku} tidak ditemukan`, 404);
+  if (p.kondisi === 'layak' && dibuatSaatDipesan(inv)) {
+    throw new BusinessError('Menu yang dibuat saat dipesan tidak bisa masuk stok lagi. Pilih kondisi rusak.');
+  }
 
   let pelanggan = p.pelanggan?.trim() || '';
   let cabang = p.cabang;

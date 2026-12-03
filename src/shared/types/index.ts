@@ -54,6 +54,12 @@ export interface InventoryItem {
   keterangan?: string | null;
   divisi?: 'MANUFAKTUR' | 'FNB';
   tipeItem?: 'barang_jadi' | 'bahan_baku' | 'kemasan' | 'menu_olahan';
+  kategori?: string | null;
+  grupMenu?: string | null;
+  metodeStok?: string | null;
+  tambahan?: boolean | null;
+  tampilKasir?: boolean | null;
+  fotoVersi?: number | null;
   createdAt?: Date | null;
   updatedAt?: Date | null;
 }

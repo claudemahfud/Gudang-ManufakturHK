@@ -9,6 +9,8 @@ import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { modeNonUmkm } from '@/shared/lib/mode';
+import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
+import { potongBahanSaatDipesan } from '@/shared/lib/menu-fnb-server';
 
 // ============================================================
 // API: /api/pos/checkout
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
 
     // 1. Validasi item & ambil harga resmi dari master inventory.
     //    Harga & nama dari klien diabaikan agar tidak bisa dimanipulasi.
-    const lines: { sku: string; namaBarang: string; qty: number; hargaJual: number; hargaBeli: number; satuan: string }[] = [];
+    const lines: { sku: string; namaBarang: string; qty: number; hargaJual: number; hargaBeli: number; satuan: string; saatDipesan: boolean }[] = [];
     for (const item of items) {
       const sku = normalizeSku(item?.sku);
       const qty = parsePositiveInt(item?.qty);
@@ -84,7 +86,7 @@ export async function POST(req: Request) {
       }
 
       const [inv] = await db
-        .select({ namaBarang: inventory.namaBarang, hargaJual: inventory.hargaJual, hargaBeli: inventory.hargaBeli, stok: inventory.stok })
+        .select({ namaBarang: inventory.namaBarang, hargaJual: inventory.hargaJual, hargaBeli: inventory.hargaBeli, divisi: inventory.divisi, metodeStok: inventory.metodeStok })
         .from(inventory)
         .where(eq(inventory.sku, sku))
         .limit(1);
@@ -103,6 +105,7 @@ export async function POST(req: Request) {
         hargaJual: Number(inv.hargaJual ?? 0),
         hargaBeli: Number(inv.hargaBeli ?? 0) || 0,
         satuan: item.satuan || 'pcs',
+        saatDipesan: inv.divisi === 'FNB' && dibuatSaatDipesan(inv),
       });
     }
 
@@ -140,15 +143,20 @@ export async function POST(req: Request) {
     await db.transaction(async (tx) => {
       trxId = await nomorUrut(tx, 'POS');
       let totalHpp = 0;
+      let totalOverhead = 0; // biaya lain resep dari menu 'saat_dipesan'
       for (const item of lines) {
-        const hpp = roundRp(item.qty * item.hargaBeli);
-        totalHpp = roundRp(totalHpp + hpp);
         const itemSubtotal = item.hargaJual * item.qty;
         const itemNetTotal = roundRp(itemSubtotal - (itemSubtotal * diskon) / 100);
 
         // Kurangi stok hanya bila masih cukup (aman dari checkout bersamaan)
         await wajibSkuMode(tx, item.sku, divisi);
-        await decrementStock(tx, item.sku, item.qty, finalCabang);
+        const pakaiBahan = item.saatDipesan ? await potongBahanSaatDipesan(tx, item.sku, item.qty, finalCabang) : null;
+        if (!pakaiBahan) await decrementStock(tx, item.sku, item.qty, finalCabang);
+        const hpp = pakaiBahan
+          ? roundRp(pakaiBahan.biayaBahan + pakaiBahan.biayaLain)
+          : roundRp(item.qty * item.hargaBeli);
+        totalHpp = roundRp(totalHpp + hpp);
+        totalOverhead = roundRp(totalOverhead + (pakaiBahan?.biayaLain ?? 0));
 
         // Catat ke barang_keluar
         await tx
@@ -163,6 +171,7 @@ export async function POST(req: Request) {
             hargaJual: String(item.hargaJual),
             total: String(itemNetTotal),
             hpp: String(hpp),
+            pakaiBahan,
             pelanggan,
             salesman: cashierName,
             diskon: String(diskon),
@@ -202,7 +211,8 @@ export async function POST(req: Request) {
           { akun: AKUN.POTONGAN_PENJUALAN, debit: nominalDiskon },
           { akun: AKUN.PENJUALAN_POS, kredit: subtotal },
           { akun: AKUN.HPP, debit: totalHpp },
-          { akun: AKUN.PERSEDIAAN, kredit: totalHpp },
+          { akun: AKUN.PERSEDIAAN, kredit: roundRp(totalHpp - totalOverhead) },
+          { akun: AKUN.OVERHEAD_DIBEBANKAN, kredit: totalOverhead },
         ],
       });
 

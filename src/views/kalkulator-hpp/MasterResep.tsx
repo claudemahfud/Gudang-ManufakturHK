@@ -5,6 +5,7 @@ import { ChefHat, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { formatRupiah } from '@/shared/lib/utils';
 import { evaluasiHarga, hitungHpp } from '@/shared/lib/resep-hitung';
 import Bingkai from '@/shared/components/ui/Bingkai';
+import AturMenu from './AturMenu';
 
 // ============================================================
 // Master Resep & HPP Dapur Pusat (docs/PRD-dapur-pusat-franchise.md, F1).
@@ -21,7 +22,10 @@ interface BahanResep {
 }
 
 interface Resep {
-  produk: { sku: string; namaBarang: string; brand: string | null; hargaBeli: number; hargaFranchise: number; hargaJual: number };
+  produk: {
+    sku: string; namaBarang: string; brand: string | null; hargaBeli: number; hargaFranchise: number; hargaJual: number;
+    kategori: string | null; grupMenu: string | null; metodeStok: string; tambahan: boolean; tampilKasir: boolean | null; fotoVersi: number;
+  };
   punyaResep: boolean;
   hasilQty: number;
   catatan: string | null;
@@ -47,6 +51,7 @@ export default function MasterResep() {
   const [versi, setVersi] = useState(0);
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Resep | null>(null);
+  const [menu, setMenu] = useState<Resep | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const notify: Notify = useCallback((message, type) => {
@@ -168,6 +173,9 @@ export default function MasterResep() {
                   <td className="px-4 py-3">
                     <div className="font-semibold text-gray-900 leading-tight">{d.produk.namaBarang}</div>
                     <div className="text-[11px] text-gray-500 font-mono mt-0.5">{d.produk.sku}</div>
+                    <div className="text-[11px] text-gray-500 mt-0.5">
+                      {[d.produk.kategori, d.produk.grupMenu && `Grup: ${d.produk.grupMenu}`, d.produk.tambahan && 'Tambahan', d.produk.metodeStok === 'saat_dipesan' && 'Dibuat saat dipesan'].filter(Boolean).join(' · ')}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{d.punyaResep ? `${d.hasilQty} unit` : '-'}</td>
                   <td className="px-4 py-3 text-right tabular-nums font-semibold">{d.punyaResep ? formatRupiah(d.hpp.hppPerUnit) : '-'}</td>
@@ -179,7 +187,10 @@ export default function MasterResep() {
                   <td className={`px-4 py-3 text-right tabular-nums ${d.evaluasi.foodCostPersen > 40 ? 'text-amber-700 font-semibold' : ''}`}>
                     {d.punyaResep && d.produk.hargaJual > 0 ? `${d.evaluasi.foodCostPersen}%` : '-'}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <button type="button" onClick={() => setMenu(d)} className="h-8 px-3 mr-2 rounded-lg text-xs font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50">
+                      Atur Menu
+                    </button>
                     <button
                       type="button"
                       onClick={() => setEdit(d)}
@@ -203,6 +214,21 @@ export default function MasterResep() {
           </table>
         </div>
       </section>
+
+      {menu && (
+        <AturMenu
+          produk={menu.produk}
+          kategoriAda={[...new Set(data.map((d) => d.produk.kategori).filter(Boolean) as string[])]}
+          grupAda={[...new Set(data.map((d) => d.produk.grupMenu).filter(Boolean) as string[])]}
+          onClose={() => setMenu(null)}
+          onSaved={(r) => {
+            setData((list) => list.map((x) => (x.produk.sku === r.produk.sku ? (r as Resep) : x)));
+            setMenu(null);
+            notify(`Menu ${r.produk.namaBarang} tersimpan`, 'success');
+          }}
+          notify={notify}
+        />
+      )}
 
       {edit && (
         <ModalResep
