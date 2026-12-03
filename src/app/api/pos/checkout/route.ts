@@ -9,6 +9,7 @@ import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { modeNonUmkm } from '@/shared/lib/mode';
+import { bagiProporsi, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 import { potongBahanSaatDipesan } from '@/shared/lib/menu-fnb-server';
 
@@ -44,8 +45,12 @@ export async function POST(req: Request) {
       divisi = 'MANUFAKTUR',
       cabang = 'Pusat',
       supervisorPin,
+      tipePesanan,
+      meja,
     } = body as {
       supervisorPin?: string;
+      tipePesanan?: string;
+      meja?: string;
       items: CartItemInput[];
       pelanggan?: string;
       metodePembayaran?: 'Tunai' | 'Transfer' | 'QRIS';
@@ -120,7 +125,17 @@ export async function POST(req: Request) {
     }
     const subtotal = roundRp(lines.reduce((acc, l) => acc + l.hargaJual * l.qty, 0));
     const nominalDiskon = roundRp((subtotal * diskon) / 100);
-    const grandTotal = Math.max(0, roundRp(subtotal - nominalDiskon));
+    const netto = Math.max(0, roundRp(subtotal - nominalDiskon));
+    // Pajak, layanan, pembulatan, tipe pesanan: hanya kasir F&B
+    const fnb = divisi === 'FNB';
+    const biaya = hitungTotalKasir(netto, fnb
+      ? { pajakPersen: Number(pengaturan.kasirPajakPersen), layananPersen: Number(pengaturan.kasirLayananPersen), pembulatan: pengaturan.kasirPembulatan }
+      : TANPA_BIAYA);
+    const grandTotal = biaya.total;
+    const tipe = fnb ? TIPE_PESANAN.find((t) => t === tipePesanan) ?? TIPE_PESANAN[0] : null;
+    const nomorMeja = fnb && typeof meja === 'string' && meja.trim() ? meja.trim().slice(0, 30) : null;
+    const nettoBaris = lines.map((l) => roundRp(l.hargaJual * l.qty - (l.hargaJual * l.qty * diskon) / 100));
+    const bagian = [biaya.layanan, biaya.pajak, biaya.pembulatan].map((n) => bagiProporsi(n, nettoBaris));
     const uangMasuk = Math.max(0, Number(uangDiterima) || 0);
     const kembalian = metodePembayaran === 'Tunai' ? Math.max(0, roundRp(uangMasuk - grandTotal)) : 0;
 
@@ -144,9 +159,8 @@ export async function POST(req: Request) {
       trxId = await nomorUrut(tx, 'POS');
       let totalHpp = 0;
       let totalOverhead = 0; // biaya lain resep dari menu 'saat_dipesan'
-      for (const item of lines) {
-        const itemSubtotal = item.hargaJual * item.qty;
-        const itemNetTotal = roundRp(itemSubtotal - (itemSubtotal * diskon) / 100);
+      for (const [i, item] of lines.entries()) {
+        const itemNetTotal = nettoBaris[i];
 
         // Kurangi stok hanya bila masih cukup (aman dari checkout bersamaan)
         await wajibSkuMode(tx, item.sku, divisi);
@@ -172,6 +186,9 @@ export async function POST(req: Request) {
             total: String(itemNetTotal),
             hpp: String(hpp),
             pakaiBahan,
+            tipePesanan: tipe,
+            meja: nomorMeja,
+            biayaKasir: fnb ? { layanan: bagian[0][i], pajak: bagian[1][i], pembulatan: bagian[2][i] } : null,
             pelanggan,
             salesman: cashierName,
             diskon: String(diskon),
@@ -210,6 +227,9 @@ export async function POST(req: Request) {
           { akun: terima.akun, debit: grandTotal, sales: terima.sales },
           { akun: AKUN.POTONGAN_PENJUALAN, debit: nominalDiskon },
           { akun: AKUN.PENJUALAN_POS, kredit: subtotal },
+          { akun: AKUN.PENDAPATAN_LAYANAN, kredit: biaya.layanan },
+          { akun: AKUN.PAJAK_RESTORAN, kredit: biaya.pajak },
+          { akun: AKUN.PENDAPATAN_LAIN, debit: -biaya.pembulatan, kredit: biaya.pembulatan }, // baris negatif diabaikan posting
           { akun: AKUN.HPP, debit: totalHpp },
           { akun: AKUN.PERSEDIAAN, kredit: roundRp(totalHpp - totalOverhead) },
           { akun: AKUN.OVERHEAD_DIBEBANKAN, kredit: totalOverhead },
@@ -243,6 +263,11 @@ export async function POST(req: Request) {
       subtotal,
       diskonPct: diskon,
       nominalDiskon,
+      layanan: biaya.layanan,
+      pajak: biaya.pajak,
+      pembulatan: biaya.pembulatan,
+      tipePesanan: tipe,
+      meja: nomorMeja,
       grandTotal,
       uangDiterima: uangMasuk || grandTotal,
       kembalian,

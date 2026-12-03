@@ -18,6 +18,9 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
   pinVoidCart: true,
   pinHapusTransaksi: true,
   pinHash: null,
+  kasirPajakPersen: '0',
+  kasirLayananPersen: '0',
+  kasirPembulatan: 0,
   updatedBy: null,
   updatedAt: null,
 };
@@ -47,6 +50,9 @@ export function publicPengaturan(p: Pengaturan) {
     pinVoidCart: p.pinVoidCart,
     pinHapusTransaksi: p.pinHapusTransaksi,
     pinSudahDiatur: Boolean(p.pinHash),
+    kasirPajakPersen: Number(p.kasirPajakPersen),
+    kasirLayananPersen: Number(p.kasirLayananPersen),
+    kasirPembulatan: p.kasirPembulatan,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   };

@@ -55,6 +55,18 @@ export const inventory = pgTable('inventory', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
+export const pesananTahan = pgTable('pesanan_tahan', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  cabang: varchar('cabang', { length: 50 }).notNull(),
+  tipe: varchar('tipe', { length: 20 }).notNull(),
+  meja: varchar('meja', { length: 30 }),
+  pelanggan: varchar('pelanggan', { length: 150 }),
+  catatan: varchar('catatan', { length: 250 }),
+  isi: jsonb('isi').notNull(),
+  dibuatOleh: varchar('dibuat_oleh', { length: 50 }),
+  dibuatPada: timestamp('dibuat_pada').notNull().defaultNow(),
+});
+
 export const menuFoto = pgTable('menu_foto', {
   sku: varchar('sku', { length: 50 }).primaryKey(),
   foto: text('foto').notNull(),
@@ -110,6 +122,9 @@ export const barangKeluar = pgTable('barang_keluar', {
   channel: varchar('channel', { length: 30 }).notNull().default('GROSIR'), // GROSIR | POS | INTERNAL
   hpp: decimal('hpp', { precision: 15, scale: 2 }).notNull().default('0'), // HPP aktual baris (migrasi 012)
   pakaiBahan: jsonb('pakai_bahan'), // PakaiBahan; hanya menu 'saat_dipesan' (migrasi 027)
+  tipePesanan: varchar('tipe_pesanan', { length: 20 }), // kasir F&B (migrasi 028)
+  meja: varchar('meja', { length: 30 }),
+  biayaKasir: jsonb('biaya_kasir'), // BiayaKasir porsi baris ini
   keterangan: text('keterangan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
@@ -547,6 +562,10 @@ export const pengaturanPerusahaan = pgTable('pengaturan_perusahaan', {
   pinVoidCart: boolean('pin_void_cart').notNull().default(true),
   pinHapusTransaksi: boolean('pin_hapus_transaksi').notNull().default(true),
   pinHash: text('pin_hash'), // scrypt; PIN asli tidak pernah disimpan
+  // Kasir F&B (migrasi 028)
+  kasirPajakPersen: decimal('kasir_pajak_persen', { precision: 5, scale: 2 }).notNull().default('0'),
+  kasirLayananPersen: decimal('kasir_layanan_persen', { precision: 5, scale: 2 }).notNull().default('0'),
+  kasirPembulatan: integer('kasir_pembulatan').notNull().default(0),
   updatedBy: varchar('updated_by', { length: 50 }),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
