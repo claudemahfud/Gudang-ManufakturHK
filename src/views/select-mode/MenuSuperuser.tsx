@@ -18,7 +18,7 @@ export default function MenuSuperuser() {
     <section aria-labelledby="menu-superuser" className="shrink-0 rounded-2xl border border-violet-500/40 bg-slate-900/80 p-3 sm:p-4">
       <h3 id="menu-superuser" className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-white">
         <ShieldCheck className="w-4 h-4 text-violet-300" aria-hidden="true" />
-        Administrator Superuser
+        Administrator Center
       </h3>
       <ul className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
         {MENU.map((m) => {
