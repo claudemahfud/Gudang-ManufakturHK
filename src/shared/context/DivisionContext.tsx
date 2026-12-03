@@ -69,7 +69,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status: statusSesi } = useSession();
   const user = session?.user as any;
   const divisiAssigned = user?.divisiAssigned as 'ALL' | DivisionMode | undefined;
-  // Hak atas Gudang UMKM mengikuti aturan server (mode.ts): Pengelola UMKM atau Direktur Utama
+  // Hak atas Gudang UMKM mengikuti aturan server (mode.ts): Pengelola UMKM, Direktur Utama, atau superuser
   const isPengelolaUmkm = user?.role === ROLE_UMKM;
   const bolehUmkm = modeDiizinkan(user, 'UMKM') === 'UMKM';
   const userCabang = user?.cabang || 'Pusat';

@@ -100,6 +100,7 @@ Pembelian dari pasar tidak membuat catatan suplier palsu. `barang_masuk.supplier
 
 ## Akun dan akses
 - [usulan] Role baru **Pengelola UMKM**, dibuat oleh Administrator, `divisi_assigned = 'UMKM'`. Ia memegang semua menu UMKM termasuk harga beli, margin, profit, dan hutang, serta tidak bisa pindah Mode.
+- [pemilik, 03/12/2026] Superuser (role utama Administrator) juga boleh membuka Mode UMKM, termasuk Hutang Suplier dan Profil Usaha.
 - [usulan] Direktur Utama boleh pindah ke Mode UMKM untuk melihat dan mengelola. Role lain tidak mendapat akses.
 - Server yang menentukan: akun Pengelola UMKM **hanya** bisa membaca dan mengubah data `divisi = 'UMKM'`, apa pun yang dikirim browser; API di luar menu UMKM menolaknya. Akun lain tanpa hak tidak bisa membaca atau menulis data UMKM.
 - Pemisahan tugas (setoran, "tidak boleh memproses milik sendiri") tidak berlaku di UMKM. Uang penjualan **langsung** masuk Kas/Bank/QRIS UMKM, tidak lewat akun "Kas di Tangan Sales".

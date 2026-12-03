@@ -57,6 +57,14 @@ export function roleUtamaDi(u: PembawaRole, daftar: readonly string[]): boolean 
   return Boolean(u?.role && daftar.includes(u.role));
 }
 
+/**
+ * Hak aksi yang dijaga daftar role. Di Mode UMKM, superuser dan Pengelola UMKM (role utama) juga boleh;
+ * di Mode lain daftar role berlaku apa adanya. Pemanggil tetap wajib memeriksa Mode (modeDiizinkan).
+ */
+export function bolehDiUsaha(u: PembawaRole, divisi: string, daftar: readonly string[]): boolean {
+  return (divisi === 'UMKM' && roleUtamaDi(u, ['Administrator', ROLE_UMKM])) || punyaRole(u, daftar);
+}
+
 /** Label ringkas untuk header/kartu: "Kepala Gudang +2". */
 export function labelRole(u: PembawaRole): string {
   const r = rolesOf(u);

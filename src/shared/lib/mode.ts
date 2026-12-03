@@ -10,8 +10,8 @@ export type ModeUsaha = (typeof MODE)[number];
 /** Pengelola usaha rumahan: hanya Mode UMKM, ditolak secara bawaan di luar daftar izinnya. */
 export const ROLE_UMKM = 'Pengelola UMKM';
 
-/** Selain Pengelola UMKM, hanya role UTAMA ini yang boleh membuka Mode UMKM. */
-const ROLE_BOLEH_UMKM: readonly string[] = ['Direktur Utama', ROLE_UMKM];
+/** Selain Pengelola UMKM, hanya role UTAMA ini (superuser, Direktur) yang boleh membuka Mode UMKM. */
+const ROLE_BOLEH_UMKM: readonly string[] = ['Administrator', 'Direktur Utama', ROLE_UMKM];
 
 /** Nilai kosong / tak dikenal dianggap MANUFAKTUR (perilaku data & klien lama). */
 export function modeDari(nilai: unknown): ModeUsaha {
