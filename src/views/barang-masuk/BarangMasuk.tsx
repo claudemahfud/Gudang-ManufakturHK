@@ -187,7 +187,7 @@ export default function BarangMasuk() {
       if (startDate) params.set('startDate', startDate);
       if (endDate) params.set('endDate', endDate);
       if (search) params.set('search', search);
-      if (isUmkm) params.set('divisi', 'UMKM');
+      params.set('divisi', division);
 
       const res = await fetch(`/api/barang-masuk?${params.toString()}`);
       const json = await res.json();
@@ -206,7 +206,7 @@ export default function BarangMasuk() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch(`/api/inventory?limit=500&divisi=${isUmkm ? 'UMKM' : 'SEMUA'}`);
+      const res = await fetch(`/api/inventory?limit=500&divisi=${division}`);
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setInventoryList(json.data);
@@ -345,7 +345,8 @@ export default function BarangMasuk() {
         hargaBeli: Number(form.hargaBeli) || 0,
         totalBeli: calculatedTotalBeli,
         supplier: dariPasar ? '' : form.supplier.trim(),
-        ...(isUmkm ? { divisi: 'UMKM', sumberBeli: form.sumberBeli, namaPasar: dariPasar ? form.namaPasar.trim() || null : null, metodeBayar: form.metodeBayar } : {}),
+        divisi: division,
+        ...(isUmkm ? { sumberBeli: form.sumberBeli, namaPasar: dariPasar ? form.namaPasar.trim() || null : null, metodeBayar: form.metodeBayar } : {}),
         skemaBayar,
         jatuhTempo: skemaBayar === 'hutang' ? form.jatuhTempo : null,
         noFaktur: form.noFaktur.trim() || null,

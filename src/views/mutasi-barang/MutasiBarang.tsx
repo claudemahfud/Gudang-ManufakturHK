@@ -36,7 +36,7 @@ interface InventoryOption {
 
 export default function MutasiBarang() {
   // Mutasi memindahkan stok antar cabang (Manajemen Cabang)
-  const { availableCabang, allCabangList, cabang: cabangAktif, isCabangLocked } = useDivision();
+  const { division, availableCabang, allCabangList, cabang: cabangAktif, isCabangLocked } = useDivision();
   // Tujuan boleh cabang mana pun; asal dibatasi cabang yang boleh diakses pengguna
   const allCabangNames = allCabangList.length ? allCabangList.map((c) => c.namaCabang) : availableCabang;
   const [data, setData] = useState<ItemMutasi[]>([]);
@@ -237,7 +237,7 @@ export default function MutasiBarang() {
       const res = await fetch('/api/mutasi-barang', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, divisi: division }),
       });
       const json = await res.json();
       if (json.success) {

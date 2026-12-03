@@ -100,7 +100,7 @@ export default function BarangKeluar() {
       if (endDate) params.set('endDate', endDate);
       if (search) params.set('search', search);
       if (selectedChannel !== 'ALL') params.set('channel', selectedChannel);
-      if (isUmkm) params.set('divisi', 'UMKM');
+      params.set('divisi', division);
 
       const res = await fetch(`/api/barang-keluar?${params.toString()}`);
       const json = await res.json();
@@ -116,7 +116,7 @@ export default function BarangKeluar() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch(`/api/inventory?limit=500&divisi=${isUmkm ? 'UMKM' : 'SEMUA'}`);
+      const res = await fetch(`/api/inventory?limit=500&divisi=${division}`);
       const json = await res.json();
       if (json.success) {
         setInventoryList(json.data);

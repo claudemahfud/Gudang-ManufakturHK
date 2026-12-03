@@ -72,7 +72,7 @@ export async function POST(req: Request) {
 
     const row = await db.transaction(async (tx) => {
       const [inv] = await tx
-        .select({ namaBarang: inventory.namaBarang })
+        .select({ namaBarang: inventory.namaBarang, divisi: inventory.divisi })
         .from(inventory)
         .where(eq(inventory.sku, normalizedSku))
         .limit(1);
@@ -86,6 +86,7 @@ export async function POST(req: Request) {
           tanggal: tanggal ? new Date(tanggal) : new Date(),
           sku: normalizedSku,
           namaBarang: inv.namaBarang || namaBarang,
+          divisi: inv.divisi, // ikut barangnya, agar laporan per Mode memuatnya
           qty: parsedQty,
           alasan: alasan || null,
           pelanggan: pelanggan || null,
