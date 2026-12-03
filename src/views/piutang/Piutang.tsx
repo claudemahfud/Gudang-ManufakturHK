@@ -115,7 +115,7 @@ function BadgeTempo({ f }: { f: Faktur }) {
 }
 
 export default function Piutang() {
-  const { isUmkm } = useDivision();
+  const { division, isUmkm } = useDivision();
   const [data, setData] = useState<Faktur[]>([]);
   const [ringkasan, setRingkasan] = useState<Ringkasan | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -144,7 +144,7 @@ export default function Piutang() {
     const params = new URLSearchParams();
     if (cari) params.set('q', cari);
     if (semua) params.set('semua', '1');
-    if (isUmkm) params.set('divisi', 'UMKM');
+    params.set('divisi', division);
     Promise.all([
       fetch(`/api/piutang?${params}`).then((r) => r.json()),
       // audit arus kas hanya untuk Manufaktur & F&B
@@ -163,7 +163,7 @@ export default function Piutang() {
     return () => {
       batal = true;
     };
-  }, [cari, semua, versi, notify, isUmkm]);
+  }, [cari, semua, versi, notify, division, isUmkm]);
 
   const muatUlang = () => {
     setLoading(true);
