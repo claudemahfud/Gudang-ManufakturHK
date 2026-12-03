@@ -101,6 +101,12 @@ export default auth((req: any) => {
     return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
   }
 
+  // Superuser di Mode UMKM membuka Hutang Suplier. Cookie hanya meloloskan rute ini;
+  // API-nya sendiri menolak superuser untuk data Mode lain (bolehDiUsaha).
+  if (userRole === 'Administrator' && req.cookies.get('app_active_division')?.value === 'UMKM' && /^(\/api)?\/hutang(\/|$)/.test(pathname)) {
+    return NextResponse.next();
+  }
+
   const matchedRoute = Object.keys(ROUTE_ROLES).find(
     (route) => pathname === route || pathname.startsWith(route + '/')
   );

@@ -11,6 +11,7 @@ import {
   type DivisiPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
 import { ROLE_UMKM, modeDiizinkan } from '@/shared/lib/mode';
+import { bolehDiUsaha } from '@/shared/lib/auth/roles';
 
 // ============================================================
 // API: /api/pengaturan/identitas
@@ -65,13 +66,16 @@ export async function GET(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const authResult = await requireAuthRole(denganUmkm(ROLES_COMPANY_SETTINGS));
+    const authResult = await requireAuthRole([...denganUmkm(ROLES_COMPANY_SETTINGS), 'Administrator']);
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
     const cookieHeader = req.headers.get('cookie') || '';
     const cookieDiv = cookieHeader.match(/app_active_division=([^;]+)/)?.[1];
     const divisi = resolveAuthorizedDivisi(authResult.user, body?.divisi || cookieDiv || 'MANUFAKTUR');
+    if (!bolehDiUsaha(authResult.user, divisi, ROLES_COMPANY_SETTINGS)) {
+      throw new BusinessError('Akses ditolak: profil perusahaan mode ini diatur Direktur Utama.', 403);
+    }
 
     const namaPerusahaan = String(body?.namaPerusahaan ?? '').trim();
     const badanHukum = String(body?.badanHukum ?? '').trim();

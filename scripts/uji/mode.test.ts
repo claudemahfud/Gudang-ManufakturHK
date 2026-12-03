@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { punyaRole } from '@/shared/lib/auth/roles';
+import { bolehDiUsaha, punyaRole } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, modeDari, modeDiizinkan, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 const pengelola = { role: ROLE_UMKM };
@@ -22,10 +22,11 @@ test('Pengelola UMKM selalu UMKM dan ditolak bila meminta Mode lain', () => {
   assert.equal(modeDiizinkan(pengelola, 'SEMUA'), null);
 });
 
-test('Mode UMKM hanya untuk Direktur Utama dan Pengelola UMKM', () => {
+test('Mode UMKM hanya untuk superuser, Direktur Utama, dan Pengelola UMKM', () => {
   assert.equal(modeDiizinkan({ role: 'Direktur Utama' }, 'UMKM'), 'UMKM');
   assert.equal(modeDiizinkan({ role: 'Manager' }, 'UMKM'), null);
-  assert.equal(modeDiizinkan({ role: 'Administrator' }, 'UMKM'), null);
+  assert.equal(modeDiizinkan({ role: 'Administrator' }, 'UMKM'), 'UMKM');
+  assert.equal(modeDiizinkan({ role: 'Manager', roles: ['Manager', 'Administrator'] }, 'UMKM'), null);
   // role tambahan tidak membuka Mode
   assert.equal(modeDiizinkan({ role: 'Manager', roles: ['Manager', 'Direktur Utama'] }, 'UMKM'), null);
   assert.equal(modeDiizinkan(null, 'UMKM'), null);
@@ -87,4 +88,14 @@ test('modul di luar menu UMKM menolak UMKM', () => {
   assert.equal(modeNonUmkm('UMKM'), null);
   assert.equal(modeNonUmkm('FNB'), 'FNB');
   assert.equal(modeNonUmkm(undefined), 'MANUFAKTUR');
+});
+
+test('superuser boleh aksi khusus Direktur hanya di Mode UMKM', () => {
+  const pimpinan = ['Direktur Utama', 'Manager'];
+  assert.equal(bolehDiUsaha({ role: 'Administrator' }, 'UMKM', pimpinan), true);
+  assert.equal(bolehDiUsaha({ role: 'Administrator' }, 'FNB', pimpinan), false);
+  assert.equal(bolehDiUsaha({ role: 'Administrator' }, 'MANUFAKTUR', pimpinan), false);
+  assert.equal(bolehDiUsaha({ role: ROLE_UMKM }, 'UMKM', pimpinan), true);
+  assert.equal(bolehDiUsaha({ role: 'Salesman', roles: ['Salesman', 'Administrator'] }, 'UMKM', pimpinan), false);
+  assert.equal(bolehDiUsaha({ role: 'Manager' }, 'FNB', pimpinan), true);
 });
