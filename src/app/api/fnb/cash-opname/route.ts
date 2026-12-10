@@ -80,6 +80,7 @@ export async function POST(req: Request) {
           kasFisik: Number(body.kasFisik),
           kasKeluar: Number(body.kasKeluar || 0),
           catatan: String(body.catatan ?? ''),
+          tunaiDilihat: Number(body.tunaiDilihat),
         })
       );
       return NextResponse.json({ success: true, data: row, message: 'Shift ditutup' });

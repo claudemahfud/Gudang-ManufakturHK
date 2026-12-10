@@ -72,7 +72,7 @@ export async function bukaShift(tx: Tx, p: { username: string; nama: string; cab
 
 export async function tutupShift(
   tx: Tx,
-  p: { id: string; username: string; pimpinan: boolean; kasFisik: number; kasKeluar: number; catatan: string }
+  p: { id: string; username: string; pimpinan: boolean; kasFisik: number; kasKeluar: number; catatan: string; tunaiDilihat: number }
 ) {
   if (!Number.isFinite(p.kasFisik) || p.kasFisik < 0) throw new BusinessError('Uang fisik di laci wajib diisi');
   if (!Number.isFinite(p.kasKeluar) || p.kasKeluar < 0) throw new BusinessError('Kas keluar tidak boleh negatif');
@@ -81,6 +81,8 @@ export async function tutupShift(
   if (s.status !== 'buka') throw new BusinessError('Shift sudah ditutup', 409);
 
   const { tunai } = await omsetShift(tx, s.id);
+  // Shift tertutup tidak bisa dibuka lagi: jangan simpan selisih yang berbeda dari yang dilihat kasir
+  if (rp(p.tunaiDilihat) !== rp(tunai)) throw new BusinessError('Ada penjualan atau pembatalan baru di shift ini. Periksa angkanya, lalu tutup lagi.', 409);
   const seharusnya = rp(Number(s.kasAwal) + tunai - p.kasKeluar);
   const selisih = rp(p.kasFisik - seharusnya);
   const status = selisih > 0 ? 'lebih' : selisih < 0 ? 'kurang' : 'pas';
