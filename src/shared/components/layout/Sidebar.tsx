@@ -52,6 +52,8 @@ import {
   MonitorDot,
   LogOut,
 } from 'lucide-react';
+import { ditolakPaket } from '@/shared/lib/langganan';
+import { useKunci } from '@/shared/lib/pakai-kunci';
 
 interface SubMenuItem {
   label: string;
@@ -369,6 +371,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
   const bolehLihat = (roles?: string[]) => !roles || userRoles.length === 0 || roles.some((r) => userRoles.includes(r));
   const pathname = usePathname();
   const router = useRouter();
+  const kunci = useKunci();
   const {
     division,
     isManufaktur,
@@ -529,6 +532,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
           // Filter sub-items berdasarkan role & divisi
           const visibleSubItems = parent.items.filter((sub) => {
+            if (ditolakPaket(kunci, sub.href)) return false;
             if (!bolehLihat(sub.roles)) return false;
             if (sub.division && sub.division !== division) return false;
             return true;

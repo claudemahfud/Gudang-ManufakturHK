@@ -19,11 +19,12 @@ export function modeDari(nilai: unknown): ModeUsaha {
 }
 
 /**
- * Middleware membaca peran dari token. Bila peran berpindah dari atau ke Pengelola UMKM,
+ * Middleware membaca peran dari token. Bila peran berpindah dari atau ke Pengelola UMKM / Administrator,
  * token lama tidak boleh dipakai (tolak-secara-bawaan tidak akan berlaku): wajib login ulang.
  */
 export function peranUmkmBerubah(peranToken: unknown, peranSekarang: unknown): boolean {
-  return peranToken !== peranSekarang && (peranToken === ROLE_UMKM || peranSekarang === ROLE_UMKM);
+  const terbatas: unknown[] = [ROLE_UMKM, 'Administrator'];
+  return peranToken !== peranSekarang && (terbatas.includes(peranToken) || terbatas.includes(peranSekarang));
 }
 
 type PemilikRole = { role?: string | null; roles?: readonly string[] | null } | null | undefined;

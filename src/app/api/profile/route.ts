@@ -43,7 +43,7 @@ export async function GET() {
       return NextResponse.json({ success: false, message: 'Pengguna tidak ditemukan' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, data: user });
+    return NextResponse.json({ success: true, data: user, kunci: (session.user as { kunci?: string[] }).kunci ?? [] });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

@@ -64,6 +64,7 @@ import PilihMenu from './PilihMenu';
 import PesananFnb from './PesananFnb';
 import BarShift from './BarShift';
 import PromoAnggota, { type Anggota } from './PromoAnggota';
+import { useKunci } from '@/shared/lib/pakai-kunci';
 import { hariIniWib, hitungPromoPoin, type Promo } from '@/shared/lib/promo';
 import { barisBiaya, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN, type AturanKasir, type TipePesanan } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan, kelompokMenu, tambahanUntuk, tampilDiKasir } from '@/shared/lib/menu-fnb';
@@ -158,6 +159,7 @@ function playBeep(type: 'add' | 'success' | 'error') {
 export default function PosView() {
   const { data: session } = useSession();
   const { division, isManufaktur, isFnb, cabang, setCabang, availableCabang } = useDivision();
+  const promoTerkunci = useKunci().includes('FITUR:promo');
   const user = session?.user as any;
   const [showPosCabang, setShowPosCabang] = useState(false);
 
@@ -1058,7 +1060,7 @@ export default function PosView() {
               }}
             />
           )}
-          {isFnb && (
+          {isFnb && !promoTerkunci && (
             <PromoAnggota
               adaKupon={daftarPromo.some((x) => x.kode !== null)}
               adaPoin={aturanPoin.belanja > 0 || aturanPoin.nilai > 0}

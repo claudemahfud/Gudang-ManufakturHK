@@ -19,7 +19,7 @@ import { ambilJatah, kembalikanJatah } from '@/shared/lib/auth/percobaan';
 const GAGAL = 'RESET_TOTAL_GAGAL';
 const KONFIRMASI = 'RESET TOTAL';
 // Tabel yang tidak dikosongkan seluruhnya (ditangani khusus di bawah)
-const DIKECUALIKAN = new Set(['users', 'akun', 'master_cabang']);
+const DIKECUALIKAN = new Set(['users', 'akun', 'master_cabang', 'langganan']);
 
 export async function POST(req: Request) {
   const { galat, user } = await superuserSaja();
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: `Ketik "${KONFIRMASI}" untuk konfirmasi` }, { status: 400 });
   }
   if (!user.pinResetHash) {
-    return NextResponse.json({ success: false, message: 'PIN Reset Total belum diatur. Atur di Setting Akun & Profil.' }, { status: 400 });
+    return NextResponse.json({ success: false, message: 'PIN Reset Total belum diatur. Atur di tab Keamanan.' }, { status: 400 });
   }
   const pin = typeof body?.pin === 'string' ? body.pin : '';
   const jatah = await ambilJatah(user.username, GAGAL, BATAS_GAGAL, JENDELA_MS, 'PIN salah saat Reset Total');

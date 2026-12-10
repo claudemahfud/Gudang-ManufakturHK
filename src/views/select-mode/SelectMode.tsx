@@ -18,8 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { modeDiizinkan } from '@/shared/lib/mode';
-import { roleUtamaDi } from '@/shared/lib/auth/roles';
-import MenuSuperuser from './MenuSuperuser';
+import { useKunci } from '@/shared/lib/pakai-kunci';
 
 export default function SelectMode() {
   const router = useRouter();
@@ -40,8 +39,7 @@ export default function SelectMode() {
   const userName = session?.user?.name || 'Administrator';
   const userRole = (session?.user as any)?.role || 'Petugas';
   const bolehUmkm = modeDiizinkan(session?.user as { role?: string } | undefined, 'UMKM') === 'UMKM';
-  // Superuser = role UTAMA Administrator; role tambahan tidak memunculkan menu ini
-  const superuser = roleUtamaDi(session?.user as { role?: string } | undefined, ['Administrator']);
+  const kunci = useKunci();
 
   const handleSelect = (mode: DivisionMode) => {
     setSelected(mode);
@@ -107,6 +105,7 @@ export default function SelectMode() {
         <section aria-label="Pilihan Divisi" className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5">
           {/* CARD 1: MANUFAKTUR */}
           <article
+            hidden={kunci.includes('MODE:MANUFAKTUR')}
             onClick={() => !submitting && handleSelect('MANUFAKTUR')}
             className={`group cursor-pointer relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-all duration-200 flex flex-col justify-between touch-manipulation active:scale-[0.99] ${
               selected === 'MANUFAKTUR'
@@ -173,6 +172,7 @@ export default function SelectMode() {
 
           {/* CARD 2: FOOD AND BEVERAGES */}
           <article
+            hidden={kunci.includes('MODE:FNB')}
             onClick={() => !submitting && handleSelect('FNB')}
             className={`group cursor-pointer relative rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-all duration-200 flex flex-col justify-between touch-manipulation active:scale-[0.99] ${
               selected === 'FNB'
@@ -237,7 +237,7 @@ export default function SelectMode() {
             </div>
           </article>
 
-          {bolehUmkm && (
+          {bolehUmkm && !kunci.includes('MODE:UMKM') && (
             <button
               type="button"
               disabled={submitting}
@@ -257,8 +257,6 @@ export default function SelectMode() {
             </button>
           )}
         </section>
-
-        {superuser && <MenuSuperuser />}
       </main>
 
       {/* Bottom Note */}

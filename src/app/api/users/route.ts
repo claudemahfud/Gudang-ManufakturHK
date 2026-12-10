@@ -7,6 +7,7 @@ import { hashPassword } from '@/shared/lib/auth/password';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { PENENTU_MULTI_ROLE } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM } from '@/shared/lib/mode';
+import { kuotaPenuh } from '@/shared/lib/langganan-server';
 
 // ============================================================
 // API: /api/users
@@ -57,6 +58,18 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+
+    if (role === 'Administrator') {
+      return NextResponse.json({ success: false, message: 'Akun Administrator tidak dibuat dari sini' }, { status: 400 });
+    }
+    if (!/^[a-z0-9._-]{3,50}$/.test(String(username).trim().toLowerCase())) {
+      return NextResponse.json({ success: false, message: 'Username 3-50 karakter: huruf kecil, angka, titik, minus, garis bawah' }, { status: 400 });
+    }
+    if (String(password).length < 6 || String(password).length > 128) {
+      return NextResponse.json({ success: false, message: 'Password harus 6-128 karakter' }, { status: 400 });
+    }
+    const penuh = await kuotaPenuh();
+    if (penuh) return NextResponse.json({ success: false, message: penuh }, { status: 409 });
 
     const pengelolaUmkm = role === ROLE_UMKM;
     if (!pengelolaUmkm && body.divisiAssigned === 'UMKM') {

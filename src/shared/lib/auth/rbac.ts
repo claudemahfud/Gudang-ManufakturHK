@@ -1,7 +1,9 @@
 import type { UserRole } from '@/shared/types';
 import { auth } from './config';
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { cookies, headers } from 'next/headers';
+import { ditolakPaket } from '@/shared/lib/langganan';
 import { db } from '@/shared/lib/db';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
@@ -206,7 +208,11 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
   // Role dibaca ulang dari DB: role yang dicabut / akun yang dinonaktifkan langsung berlaku di API
   if (user.username) {
     const [segar] = await db
-      .select({ role: users.role, rolesTambahan: users.rolesTambahan, aktif: users.aktif, namaLengkap: users.namaLengkap })
+      .select({
+        role: users.role, rolesTambahan: users.rolesTambahan, aktif: users.aktif, namaLengkap: users.namaLengkap,
+        divisi: users.divisiAssigned,
+        kunci: sql<string[] | null>`(SELECT kunci FROM langganan WHERE id = 1)`,
+      })
       .from(users)
       .where(eq(users.username, user.username))
       .limit(1);
@@ -233,6 +239,13 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
     // Nama segar: log aktivitas tidak memakai nama lama yang tersimpan di token
     user.name = segar.namaLengkap;
     user.roles = rolesOf({ role: segar.role, roles: segar.rolesTambahan });
+    user.kunci = segar.kunci ?? [];
+    if (segar.role !== 'Administrator' && user.kunci.length) {
+      const alasan = ditolakPaket(user.kunci, (await headers()).get('x-jalur') ?? '', segar.divisi, (await cookies()).get('app_active_division')?.value);
+      if (alasan) {
+        return { authorized: false as const, user, userRole: segar.role as UserRole, response: NextResponse.json({ success: false, message: alasan }, { status: 403 }) };
+      }
+    }
   }
   const userRole = user.role as UserRole;
 
