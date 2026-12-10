@@ -1,0 +1,118 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '@/shared/lib/db';
+import { barangKeluar, cashOpname, logs } from '@/shared/lib/db/schema';
+import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
+import { BusinessError } from '@/shared/lib/stock';
+
+// ============================================================
+// Shift kasir F&B: satu baris cash_opname per shift. Wajib di dalam db.transaction.
+// Lihat docs/superpowers/specs/2026-12-10-shift-laporan-f3-design.md
+// ============================================================
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type Executor = typeof db | Tx;
+
+const rp = (n: number) => Math.round(n * 100) / 100;
+
+const milikTerbuka = (username: string) => and(eq(cashOpname.createdBy, username), eq(cashOpname.status, 'buka'));
+
+export async function shiftTerbuka(ex: Executor, username: string) {
+  const [row] = await ex.select().from(cashOpname).where(milikTerbuka(username)).limit(1);
+  return row ?? null;
+}
+
+/** Dipakai checkout: kunci bersama agar shift tidak ditutup saat penjualannya belum selesai disimpan. */
+export async function shiftUntukJual(tx: Tx, username: string, cabang: string) {
+  const [row] = await tx.select({ id: cashOpname.id }).from(cashOpname)
+    .where(and(milikTerbuka(username), eq(cashOpname.cabang, cabang))).for('share').limit(1);
+  return row?.id ?? null;
+}
+
+/** Uang yang dibayar pelanggan selama shift (barang + layanan + pajak + pembulatan). */
+export async function omsetShift(ex: Executor, shiftId: string) {
+  const dibayar = sql`${barangKeluar.total}
+    + coalesce((${barangKeluar.biayaKasir}->>'layanan')::numeric, 0)
+    + coalesce((${barangKeluar.biayaKasir}->>'pajak')::numeric, 0)
+    + coalesce((${barangKeluar.biayaKasir}->>'pembulatan')::numeric, 0)`;
+  const [r] = await ex
+    .select({
+      tunai: sql<string>`coalesce(sum(${dibayar}) filter (where ${barangKeluar.metodeBayar} = 'Tunai'), 0)`,
+      nonTunai: sql<string>`coalesce(sum(${dibayar}) filter (where ${barangKeluar.metodeBayar} is distinct from 'Tunai'), 0)`,
+      transaksi: sql<number>`count(distinct ${barangKeluar.trxId})::int`,
+    })
+    .from(barangKeluar)
+    .where(eq(barangKeluar.shiftId, shiftId));
+  return { tunai: rp(Number(r.tunai)), nonTunai: rp(Number(r.nonTunai)), transaksi: r.transaksi };
+}
+
+export async function bukaShift(tx: Tx, p: { username: string; nama: string; cabang: string; shift: string; kasAwal: number }) {
+  if (!Number.isFinite(p.kasAwal) || p.kasAwal < 0) throw new BusinessError('Kas awal tidak boleh negatif');
+  const [row] = await tx
+    .insert(cashOpname)
+    .values({
+      tanggal: new Date(),
+      shift: p.shift.trim().slice(0, 50) || 'Shift',
+      kasir: p.nama,
+      cabang: p.cabang,
+      kasAwal: String(rp(p.kasAwal)),
+      status: 'buka',
+      createdBy: p.username,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!row) throw new BusinessError('Anda masih punya shift yang belum ditutup', 409);
+  await tx.insert(logs).values({ user: p.username, aksi: 'BUKA_SHIFT', detail: `${row.shift} (${p.cabang}), kas awal Rp ${p.kasAwal.toLocaleString('id-ID')}` });
+  return row;
+}
+
+export async function tutupShift(
+  tx: Tx,
+  p: { id: string; username: string; pimpinan: boolean; kasFisik: number; kasKeluar: number; catatan: string }
+) {
+  if (!Number.isFinite(p.kasFisik) || p.kasFisik < 0) throw new BusinessError('Uang fisik di laci wajib diisi');
+  if (!Number.isFinite(p.kasKeluar) || p.kasKeluar < 0) throw new BusinessError('Kas keluar tidak boleh negatif');
+  const [s] = await tx.select().from(cashOpname).where(eq(cashOpname.id, p.id)).for('update').limit(1);
+  if (!s || (!p.pimpinan && s.createdBy !== p.username)) throw new BusinessError('Shift tidak ditemukan', 404);
+  if (s.status !== 'buka') throw new BusinessError('Shift sudah ditutup', 409);
+
+  const { tunai } = await omsetShift(tx, s.id);
+  const seharusnya = rp(Number(s.kasAwal) + tunai - p.kasKeluar);
+  const selisih = rp(p.kasFisik - seharusnya);
+  const status = selisih > 0 ? 'lebih' : selisih < 0 ? 'kurang' : 'pas';
+  const [row] = await tx
+    .update(cashOpname)
+    .set({
+      omsetTunai: String(tunai),
+      kasKeluar: String(rp(p.kasKeluar)),
+      kasSeharusnya: String(seharusnya),
+      kasFisik: String(rp(p.kasFisik)),
+      selisih: String(selisih),
+      status,
+      catatan: p.catatan.trim().slice(0, 500),
+      ditutupPada: new Date(),
+    })
+    .where(eq(cashOpname.id, s.id))
+    .returning();
+
+  // Selisih laci dibukukan ke Selisih Kas, pada akun kas yang dipegang pemilik shift
+  const laci = await penerimaKas(tx, s.createdBy, 'tunai', 'FNB');
+  await posting(tx, {
+    tanggal: row.ditutupPada!,
+    divisi: 'FNB',
+    cabang: s.cabang,
+    sumber: 'KAS_OPNAME',
+    referensi: s.id,
+    keterangan: `Selisih kas ${s.shift} (${s.kasir}): ${status}`,
+    user: p.username,
+    baris:
+      selisih > 0
+        ? [{ akun: laci.akun, debit: selisih, sales: laci.sales }, { akun: AKUN.SELISIH_KAS, kredit: selisih }]
+        : [{ akun: AKUN.SELISIH_KAS, debit: -selisih }, { akun: laci.akun, kredit: -selisih, sales: laci.sales }],
+  });
+  await tx.insert(logs).values({
+    user: p.username,
+    aksi: 'TUTUP_SHIFT',
+    detail: `${s.shift} (${s.kasir}): fisik Rp ${p.kasFisik.toLocaleString('id-ID')} vs sistem Rp ${seharusnya.toLocaleString('id-ID')} (selisih Rp ${selisih.toLocaleString('id-ID')})`,
+  });
+  return row;
+}

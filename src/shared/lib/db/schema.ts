@@ -125,6 +125,8 @@ export const barangKeluar = pgTable('barang_keluar', {
   tipePesanan: varchar('tipe_pesanan', { length: 20 }), // kasir F&B (migrasi 028)
   meja: varchar('meja', { length: 30 }),
   biayaKasir: jsonb('biaya_kasir'), // BiayaKasir porsi baris ini
+  metodeBayar: varchar('metode_bayar', { length: 15 }), // kasir (migrasi 029)
+  shiftId: uuid('shift_id'), // cash_opname.id
   keterangan: text('keterangan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
@@ -512,7 +514,9 @@ export const cashOpname = pgTable('cash_opname', {
   kasSeharusnya: decimal('kas_seharusnya', { precision: 15, scale: 2 }).notNull().default('0'),
   kasFisik: decimal('kas_fisik', { precision: 15, scale: 2 }).notNull().default('0'),
   selisih: decimal('selisih', { precision: 15, scale: 2 }).notNull().default('0'),
-  status: varchar('status', { length: 30 }).notNull().default('pas'), // pas | lebih | kurang
+  status: varchar('status', { length: 30 }).notNull().default('pas'), // buka | pas | lebih | kurang
+  cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
+  ditutupPada: timestamp('ditutup_pada'),
   catatan: text('catatan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),

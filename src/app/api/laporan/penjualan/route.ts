@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { barangKeluar, inventory } from '@/shared/lib/db/schema';
+import { barangKeluar, cashOpname, inventory } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_PROFIT_MARGIN, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, and, gte, lte, eq, sql, inArray } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
@@ -56,9 +56,18 @@ export async function GET(req: Request) {
         cabang: barangKeluar.cabang,
         keterangan: barangKeluar.keterangan,
         hargaBeli: inventory.hargaBeli,
+        hpp: barangKeluar.hpp,
+        kategori: inventory.kategori,
+        metodeBayar: barangKeluar.metodeBayar,
+        biayaKasir: barangKeluar.biayaKasir,
+        shiftId: barangKeluar.shiftId,
+        shiftNama: cashOpname.shift,
+        shiftKasir: cashOpname.kasir,
+        shiftBuka: cashOpname.tanggal,
       })
       .from(barangKeluar)
       .leftJoin(inventory, eq(barangKeluar.sku, inventory.sku))
+      .leftJoin(cashOpname, eq(barangKeluar.shiftId, cashOpname.id))
       .where(syarat.length ? and(...syarat) : undefined)
       .orderBy(desc(barangKeluar.tanggal))
       .limit(20000); // pengaman memori; per periode jauh di bawah angka ini
@@ -114,7 +123,8 @@ export async function GET(req: Request) {
 
       const subtotalKotor = hj * qty;
       const nominalDiskon = (subtotalKotor * diskonPct) / 100;
-      const hppTotal = hb * qty;
+      // HPP aktual baris (menu saat dipesan tidak punya harga beli); data lama: taksir dari harga beli
+      const hppTotal = Number(row.hpp) > 0 ? Number(row.hpp) : hb * qty;
       const laba = totalNetto - hppTotal;
       const marginPct = totalNetto > 0 ? (laba / totalNetto) * 100 : 0;
 

@@ -30,7 +30,9 @@ import DateTimeFilterBar from '@/shared/components/ui/DateTimeFilterBar';
 import { AksiHeader, GrupIkon, TombolIkon } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 
-interface PenjualanRow {
+import RingkasanKasir, { type BarisKasir } from './RingkasanKasir';
+
+interface PenjualanRow extends BarisKasir {
   id: string;
   trxId: string;
   tanggal: string;
@@ -331,6 +333,8 @@ export default function LaporanPenjualanView() {
           <div className="text-[10px] text-gray-400 mt-1">Rasio profit terhadap omset</div>
         </article>
       </section>
+
+      {isFnb && <RingkasanKasir baris={filteredData} />}
 
       {/* 3. Filter Sales & Pencarian (F-Pattern Second Row) */}
       <section aria-label="Filter Kasir dan Pencarian" className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
