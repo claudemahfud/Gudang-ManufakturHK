@@ -6,12 +6,14 @@ import { isian, kartu, label, tombol, type Pesan } from './umum';
 export default function TabBackup({ beri, muatUlang }: { beri: Pesan; muatUlang: () => void }) {
   const [pin, setPin] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  // tautan "Backup" di Daftar Membership membawa pilihan format lewat #backup-csv
+  const [format, setFormat] = useState<'json' | 'csv'>(() => (window.location.hash === '#backup-csv' ? 'csv' : 'json'));
 
   const unduh = async (e: React.FormEvent) => {
     e.preventDefault();
     setSibuk(true);
     try {
-      const res = await fetch('/api/admin/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+      const res = await fetch('/api/admin/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, format }) });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         beri(j.message || 'Backup gagal', false);
@@ -35,11 +37,22 @@ export default function TabBackup({ beri, muatUlang }: { beri: Pesan; muatUlang:
 
   return (
     <form onSubmit={unduh} className={`${kartu} space-y-3`}>
-      <h2 className="text-sm font-extrabold">Backup data</h2>
+      <h2 className="text-sm font-extrabold">Full Backup</h2>
       <p className="text-xs leading-relaxed text-slate-700">
-        Mengunduh salinan seluruh data (berkas .json.gz). Tidak mengubah apa pun. Sandi dan PIN tidak ikut. Berkas berisi data
-        pelanggan: simpan di tempat terkunci dan jangan dikirim ke pihak lain.
+        Mengunduh salinan seluruh data aplikasi ini. Tidak mengubah apa pun. Sandi dan PIN tidak ikut. Berkas berisi data
+        pelanggan: simpan di tempat terkunci dan jangan dikirim ke pihak lain. Backup milik member ada di Daftar Membership, tombol Edit.
       </p>
+      <fieldset>
+        <legend className={label}>Format</legend>
+        <div className="mt-1 flex flex-wrap gap-4 text-sm">
+          {([['json', 'JSON (.json.gz)'], ['csv', 'CSV untuk Excel (.zip)']] as const).map(([nilai, judul]) => (
+            <label key={nilai} className="flex items-center gap-2">
+              <input type="radio" name="format" checked={format === nilai} onChange={() => setFormat(nilai)} className="h-4 w-4 accent-violet-700" />
+              {judul}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <label className={`${label} max-w-40`}>
         PIN Superuser (6 angka)
         <input type="password" inputMode="numeric" maxLength={6} autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className={`${isian} font-mono tracking-[0.3em]`} />

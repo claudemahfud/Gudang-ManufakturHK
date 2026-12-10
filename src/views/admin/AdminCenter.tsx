@@ -43,6 +43,7 @@ export default function AdminCenter() {
     // pengambilan data awal; setState terjadi sesudah await
     // eslint-disable-next-line react-hooks/set-state-in-effect
     muat();
+    if (window.location.hash.startsWith('#backup')) setTab('backup');
   }, [muat]);
 
   const beri = (teks: string, ok: boolean) => setPesan({ teks, ok });
