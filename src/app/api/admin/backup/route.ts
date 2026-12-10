@@ -7,9 +7,10 @@ import { verifyPassword } from '@/shared/lib/auth/password';
 import { ambilJatah, kembalikanJatah } from '@/shared/lib/auth/percobaan';
 import { BATAS_GAGAL, JENDELA_MS, superuserSaja, terkunci } from '@/shared/lib/keamanan-superuser';
 import { errorResponse } from '@/shared/lib/stock';
+import { buatZip, keCsv } from '@/shared/lib/backup-csv';
 
 // ============================================================
-// API: POST /api/admin/backup { pin } — unduh seluruh data (.json.gz)
+// API: POST /api/admin/backup { pin, format } — unduh seluruh data (.json.gz, atau .zip berisi CSV)
 // Hanya salinan: tidak mengubah apa pun. Kolom sandi/PIN/OTP tidak ikut.
 // shortcut: seluruh data disusun di memori; ganti ke ekspor bertahap bila database mendekati ratusan MB.
 // ============================================================
@@ -35,15 +36,18 @@ export async function POST(req: Request) {
       const tabel = (await tx.execute(sql`
         SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'otp_codes' ORDER BY tablename
       `)) as unknown as { tablename: string }[];
-      const data: Record<string, unknown[]> = {};
+      const data: Record<string, Record<string, unknown>[]> = {};
       for (const { tablename } of tabel) {
-        data[tablename] = (await tx.execute(sql`SELECT * FROM ${sql.identifier(tablename)}`)) as unknown as unknown[];
+        data[tablename] = (await tx.execute(sql`SELECT * FROM ${sql.identifier(tablename)}`)) as unknown as Record<string, unknown>[];
       }
       return data;
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 
-    const berkas = gzipSync(JSON.stringify({ dibuat: new Date().toISOString(), tabel: isi }, (k, v) => (RAHASIA.test(k) ? undefined : v)));
-    await db.insert(logs).values({ user: user.username, aksi: 'BACKUP', detail: `Mengunduh backup ${Object.keys(isi).length} tabel` });
+    const csv = body?.format === 'csv';
+    const berkas = csv
+      ? buatZip(Object.entries(isi).map(([nama, baris]) => ({ nama: `${nama}.csv`, isi: keCsv(baris, RAHASIA) })))
+      : gzipSync(JSON.stringify({ dibuat: new Date().toISOString(), tabel: isi }, (k, v) => (RAHASIA.test(k) ? undefined : v)));
+    await db.insert(logs).values({ user: user.username, aksi: 'BACKUP', detail: `Mengunduh backup ${csv ? 'CSV' : 'JSON'} ${Object.keys(isi).length} tabel` });
 
     // Dikirim sebagai aliran agar tidak terkena batas ukuran respons biasa di Vercel
     const aliran = new ReadableStream({
@@ -54,8 +58,8 @@ export async function POST(req: Request) {
     });
     return new Response(aliran, {
       headers: {
-        'Content-Type': 'application/gzip',
-        'Content-Disposition': `attachment; filename="backup-${new Date().toISOString().slice(0, 10)}.json.gz"`,
+        'Content-Type': csv ? 'application/zip' : 'application/gzip',
+        'Content-Disposition': `attachment; filename="backup-${new Date().toISOString().slice(0, 10)}.${csv ? 'csv.zip' : 'json.gz'}"`,
         'Cache-Control': 'no-store',
       },
     });
