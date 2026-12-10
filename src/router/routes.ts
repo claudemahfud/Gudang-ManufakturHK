@@ -63,6 +63,7 @@ export const ROUTES = {
   SUPLIER: '/suplier',
 
   // Admin
+  ADMIN: '/admin',
   USERS: '/users',
   CABANG: '/cabang',
   PENGATURAN_PERUSAHAAN: '/pengaturan-perusahaan',

@@ -7,6 +7,7 @@ import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { SEMUA_ROLE } from '@/shared/lib/auth/roles';
 import { punyaRiwayatKas } from '@/shared/lib/setoran';
 import { ROLE_UMKM } from '@/shared/lib/mode';
+import { kuotaPenuh } from '@/shared/lib/langganan-server';
 
 const POLA_USERNAME = /^[a-z0-9._-]{3,50}$/;
 const DIVISI = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM'];
@@ -66,6 +67,12 @@ export async function PUT(
     const diriSendiri = authResult.user?.username === lama.username;
     if (diriSendiri && (role !== lama.role || !aktif || usernameBaru !== lama.username)) {
       return gagal('Username, role utama, dan status aktif akun Anda sendiri tidak bisa diubah dari sini');
+    }
+
+    if (role === 'Administrator' && lama.role !== 'Administrator') return gagal('Akun tidak bisa dinaikkan menjadi Administrator');
+    if (aktif && !lama.aktif) {
+      const penuh = await kuotaPenuh();
+      if (penuh) return gagal(penuh, 409);
     }
 
     const gantiUsername = usernameBaru !== lama.username;

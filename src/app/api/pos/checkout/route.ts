@@ -139,15 +139,17 @@ export async function POST(req: Request) {
     const belanja = Math.max(0, roundRp(subtotal - nominalDiskon));
     // Pajak, layanan, pembulatan, tipe pesanan, promo, poin: hanya kasir F&B
     const fnb = divisi === 'FNB';
-    const anggota = fnb && /^[0-9a-f-]{36}$/i.test(String(anggotaId ?? '')) ? await cariAnggota(db, { id: String(anggotaId) }) : null;
-    if (fnb && anggotaId && !anggota) throw new BusinessError('Pelanggan poin tidak ditemukan', 404);
+    // Fitur promo terkunci di paket: tidak ada promo, kupon, maupun poin
+    const pakaiPromo = fnb && !(user as { kunci?: string[] }).kunci?.includes('FITUR:promo');
+    const anggota = pakaiPromo && /^[0-9a-f-]{36}$/i.test(String(anggotaId ?? '')) ? await cariAnggota(db, { id: String(anggotaId) }) : null;
+    if (pakaiPromo && anggotaId && !anggota) throw new BusinessError('Pelanggan poin tidak ditemukan', 404);
     const hemat = hitungPromoPoin({
       belanja,
-      promo: fnb ? await daftarPromo(db) : [],
-      kode: fnb ? String(kodeKupon ?? '') : '',
+      promo: pakaiPromo ? await daftarPromo(db) : [],
+      kode: pakaiPromo ? String(kodeKupon ?? '') : '',
       hari: hariIniWib(),
-      poinBelanja: pengaturan.poinBelanja,
-      poinNilai: pengaturan.poinNilai,
+      poinBelanja: pakaiPromo ? pengaturan.poinBelanja : 0,
+      poinNilai: pakaiPromo ? pengaturan.poinNilai : 0,
       anggota: !!anggota,
       saldo: anggota?.saldo ?? 0,
       tukar: Number(tukarPoin) || 0,

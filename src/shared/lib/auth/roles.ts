@@ -40,7 +40,8 @@ export function rolesOf(u: PembawaRole): string[] {
   if (u?.role) out.add(u.role);
   // Pengelola UMKM hanya sah sebagai role utama: sebagai role tambahan ia akan lolos pemeriksaan
   // role di rute UMKM sementara ruang lingkup datanya (role utama) tetap Mode lain.
-  for (const r of u?.roles ?? []) if (r && r !== ROLE_UMKM) out.add(r);
+  // Administrator pun hanya sah sebagai role utama: superuser tidak dibagikan sebagai tambahan.
+  for (const r of u?.roles ?? []) if (r && r !== ROLE_UMKM && r !== 'Administrator') out.add(r);
   return [...out];
 }
 
@@ -76,7 +77,7 @@ export function rapikanRoleTambahan(input: unknown, roleUtama: string): UserRole
   if (!Array.isArray(input)) return [];
   const sah = new Set<UserRole>();
   for (const r of input) {
-    if (typeof r === 'string' && (SEMUA_ROLE as string[]).includes(r) && r !== roleUtama) sah.add(r as UserRole);
+    if (typeof r === 'string' && (SEMUA_ROLE as string[]).includes(r) && r !== roleUtama && r !== 'Administrator') sah.add(r as UserRole);
   }
   return SEMUA_ROLE.filter((r) => sah.has(r));
 }

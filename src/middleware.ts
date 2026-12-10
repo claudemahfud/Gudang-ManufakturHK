@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { ROUTES } from '@/router/routes';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ruteAdminDiizinkan } from '@/shared/lib/langganan';
 
 // ============================================================
 // MIDDLEWARE — Edge-compatible Auth Guard + Role Based
@@ -26,8 +27,10 @@ const SETORAN = [
 
 const ROUTE_ROLES: Record<string, string[]> = {
   // Page routes
+  [ROUTES.ADMIN]: ['Administrator'],
+  '/api/admin': ['Administrator'],
   [ROUTES.USERS]: ['Administrator', 'Direktur Utama'], // Direktur: atur multi-role (API dijaga terpisah)
-  [ROUTES.PENGATURAN_PERUSAHAAN]: ['Direktur Utama', 'Administrator'], // Administrator: hanya Zona Bahaya (Reset Total)
+  [ROUTES.PENGATURAN_PERUSAHAAN]: ['Direktur Utama'],
   [ROUTES.LOGS]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama'],
   [ROUTES.KEUANGAN]: PEMBUKUAN,
   // Biaya Operasional: semua karyawan menginput (hak per aksi dijaga di API)
@@ -66,6 +69,11 @@ export default auth((req: any) => {
   const session = req.auth;
   const isApiRoute = pathname.startsWith('/api/');
 
+  // Jalur asli diteruskan ke handler (kunci paket di requireAuthRole); nilai kiriman klien selalu ditimpa
+  const kepala = new Headers(req.headers);
+  kepala.set('x-jalur', pathname);
+  const lanjut = () => NextResponse.next({ request: { headers: kepala } });
+
   // Izinkan route publik dan api internal NextAuth
   if (PUBLIC_ROUTES.some((r) => pathname.startsWith(r)) || pathname.startsWith('/api/auth')) {
     return NextResponse.next();
@@ -91,7 +99,7 @@ export default auth((req: any) => {
   // Pengelola UMKM: ditolak secara bawaan di luar daftar izin Mode UMKM (mode.ts)
   if (userRole === ROLE_UMKM) {
     // Rute dalam daftar izin dijaga Mode di server; ROUTE_ROLES di bawah milik Mode lain
-    if (ruteUmkmDiizinkan(pathname)) return NextResponse.next();
+    if (ruteUmkmDiizinkan(pathname)) return lanjut();
     if (isApiRoute) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Akun ini hanya untuk Mode Gudang UMKM.' },
@@ -101,10 +109,16 @@ export default auth((req: any) => {
     return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
   }
 
-  // Superuser di Mode UMKM membuka Hutang Suplier. Cookie hanya meloloskan rute ini;
-  // API-nya sendiri menolak superuser untuk data Mode lain (bolehDiUsaha).
-  if (userRole === 'Administrator' && req.cookies.get('app_active_division')?.value === 'UMKM' && /^(\/api)?\/hutang(\/|$)/.test(pathname)) {
-    return NextResponse.next();
+  // Administrator: pusat kendali saja. Semua halaman & API data usaha ditolak secara bawaan.
+  if (userRole === 'Administrator') {
+    if (ruteAdminDiizinkan(pathname)) return lanjut();
+    if (isApiRoute) {
+      return NextResponse.json(
+        { success: false, message: 'Akses ditolak. Akun Administrator tidak membuka data usaha.' },
+        { status: 403 }
+      );
+    }
+    return NextResponse.redirect(new URL(ROUTES.ADMIN, req.nextUrl.origin));
   }
 
   const matchedRoute = Object.keys(ROUTE_ROLES).find(
@@ -125,7 +139,7 @@ export default auth((req: any) => {
     return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
   }
 
-  return NextResponse.next();
+  return lanjut();
 });
 
 export const config = {
