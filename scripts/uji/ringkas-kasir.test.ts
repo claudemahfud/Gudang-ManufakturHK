@@ -12,4 +12,7 @@ test('cara bayar memakai uang dibayar, kategori memakai nilai barang, transaksi 
   assert.deepEqual(r.kategori.map((k) => [k.label, k.nilai]), [['Kopi', 10000], ['Tanpa kategori', 5000]]);
   assert.deepEqual(r.jam, [{ label: '09.00', nilai: 15000, transaksi: 1 }]);
   assert.equal(r.shift[0].label, 'Tanpa shift');
+  assert.deepEqual(r.promo, []);
+  const hemat = { promo: 'Akhir Tahun', potonganPromo: 1500 };
+  assert.deepEqual(ringkasKasir([{ ...dasar, trxId: 'B', total: '8500', promoKasir: hemat }]).promo, [{ label: 'Akhir Tahun', nilai: 1500, transaksi: 1 }]);
 });

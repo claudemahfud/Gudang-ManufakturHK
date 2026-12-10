@@ -63,6 +63,8 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import PilihMenu from './PilihMenu';
 import PesananFnb from './PesananFnb';
 import BarShift from './BarShift';
+import PromoAnggota, { type Anggota } from './PromoAnggota';
+import { hariIniWib, hitungPromoPoin, type Promo } from '@/shared/lib/promo';
 import { barisBiaya, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN, type AturanKasir, type TipePesanan } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan, kelompokMenu, tambahanUntuk, tampilDiKasir } from '@/shared/lib/menu-fnb';
 
@@ -177,6 +179,12 @@ export default function PosView() {
   const [tipePesanan, setTipePesanan] = useState<TipePesanan>(TIPE_PESANAN[0]);
   const [meja, setMeja] = useState('');
   const [aturan, setAturan] = useState<AturanKasir>(TANPA_BIAYA);
+  // F&B: promo, kupon, pelanggan poin
+  const [daftarPromo, setDaftarPromo] = useState<Promo[]>([]);
+  const [aturanPoin, setAturanPoin] = useState({ belanja: 0, nilai: 0 });
+  const [kodeKupon, setKodeKupon] = useState('');
+  const [anggota, setAnggota] = useState<Anggota | null>(null);
+  const [tukarPoin, setTukarPoin] = useState(0);
 
   // UI Modals & Views
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
@@ -248,6 +256,7 @@ export default function PosView() {
       .then((r) => r.json())
       .then((j) => {
         if (!j?.success) return;
+        setAturanPoin({ belanja: Number(j.data.poinBelanja) || 0, nilai: Number(j.data.poinNilai) || 0 });
         setAturan({
           pajakPersen: Number(j.data.kasirPajakPersen) || 0,
           layananPersen: Number(j.data.kasirLayananPersen) || 0,
@@ -323,15 +332,40 @@ export default function PosView() {
   /** Menu yang bahannya dipotong saat dipesan tidak punya stok jadi: server yang memeriksa bahan. */
   const stokJual = (i: InventoryItem) => (isFnb && dibuatSaatDipesan(i) ? 99999 : i.stok);
 
+  useEffect(() => {
+    if (!isFnb) return;
+    fetch('/api/pos/promo')
+      .then((r) => r.json())
+      .then((j) => j?.success && setDaftarPromo(j.data))
+      .catch(() => {});
+  }, [isFnb, lastReceipt]);
+
   // Cart Calculations
   const totalItemCount = useMemo(() => cart.reduce((acc, c) => acc + c.qty, 0), [cart]);
   const subtotal = useMemo(() => cart.reduce((acc, c) => acc + c.hargaJual * c.qty, 0), [cart]);
   // dibulatkan sama seperti server, agar total di layar = total yang ditagih
   const nominalDiskon = useMemo(() => Math.round(subtotal * Number(diskonPct || 0)) / 100, [subtotal, diskonPct]);
-  const biaya = useMemo(
-    () => hitungTotalKasir(Math.max(0, Math.round((subtotal - nominalDiskon) * 100) / 100), isFnb ? aturan : TANPA_BIAYA),
-    [subtotal, nominalDiskon, isFnb, aturan]
+  const hemat = useMemo(
+    () =>
+      hitungPromoPoin({
+        belanja: Math.max(0, Math.round((subtotal - nominalDiskon) * 100) / 100),
+        promo: isFnb ? daftarPromo : [],
+        kode: isFnb ? kodeKupon : '',
+        hari: hariIniWib(),
+        poinBelanja: aturanPoin.belanja,
+        poinNilai: aturanPoin.nilai,
+        anggota: isFnb && !!anggota,
+        saldo: anggota?.saldo ?? 0,
+        tukar: tukarPoin,
+      }),
+    [subtotal, nominalDiskon, isFnb, daftarPromo, kodeKupon, aturanPoin, anggota, tukarPoin]
   );
+  const biaya = useMemo(() => hitungTotalKasir(hemat.netto, isFnb ? aturan : TANPA_BIAYA), [hemat.netto, isFnb, aturan]);
+  const kosongkanPromo = () => {
+    setKodeKupon('');
+    setAnggota(null);
+    setTukarPoin(0);
+  };
   const grandTotal = biaya.total;
   // Tunai: selisih uang diterima dengan tagihan. Kurang > 0 = tombol bayar dikunci.
   const kurangBayar = metodePembayaran === 'Tunai' ? Math.max(0, grandTotal - (uangDiterima || 0)) : 0;
@@ -451,6 +485,8 @@ export default function PosView() {
     } else {
       if (confirm('Kosongkan keranjang belanja?')) {
         setCart([]);
+        kosongkanPromo();
+        if (anggota) setPelanggan('Umum (Cash)');
       }
     }
   };
@@ -489,6 +525,8 @@ export default function PosView() {
       setPendingDiskon(null);
     } else if (supervisorAction === 'void_cart') {
       setCart([]);
+      kosongkanPromo();
+      if (anggota) setPelanggan('Umum (Cash)');
     }
 
     setIsSupervisorModalOpen(false);
@@ -553,7 +591,7 @@ export default function PosView() {
           divisi: division,
           cabang,
           supervisorPin: approvedPin ?? undefined,
-          ...(isFnb ? { tipePesanan, meja } : {}),
+          ...(isFnb ? { tipePesanan, meja, kodeKupon, anggotaId: anggota?.id, tukarPoin: hemat.tukar, totalDilihat: grandTotal } : {}),
         }),
       });
 
@@ -571,6 +609,8 @@ export default function PosView() {
       setCatatan('');
       setMeja('');
       setTipePesanan(TIPE_PESANAN[0]);
+      kosongkanPromo();
+      if (anggota) setPelanggan('Umum (Cash)');
 
       // Auto print if enabled
       if (posSettings.autoPrint) {
@@ -1014,7 +1054,26 @@ export default function PosView() {
                 setCatatan('');
                 setPelanggan('Umum (Cash)');
                 setMeja('');
+                kosongkanPromo();
               }}
+            />
+          )}
+          {isFnb && (
+            <PromoAnggota
+              adaKupon={daftarPromo.some((x) => x.kode !== null)}
+              adaPoin={aturanPoin.belanja > 0 || aturanPoin.nilai > 0}
+              kode={kodeKupon}
+              onKode={setKodeKupon}
+              kuponDitolak={cart.length > 0 && hemat.kuponDitolak}
+              anggota={anggota}
+              onAnggota={(a) => {
+                setAnggota(a);
+                setPelanggan(a?.nama ?? 'Umum (Cash)');
+              }}
+              tukar={tukarPoin}
+              onTukar={setTukarPoin}
+              dipakai={hemat.tukar}
+              dapat={hemat.dapat}
             />
           )}
 
@@ -1110,7 +1169,7 @@ export default function PosView() {
                   <span className="font-mono">- {formatRupiah(nominalDiskon)}</span>
                 </div>
               )}
-              {barisBiaya(biaya).map(([label, n]) => (
+              {barisBiaya({ ...biaya, namaPromo: hemat.promo, potonganPromo: hemat.potonganPromo, potonganPoin: hemat.potonganPoin }).map(([label, n]) => (
                 <div key={label} className="flex justify-between text-slate-400">
                   <span>{label}</span>
                   <span className="font-mono text-slate-200">{formatRupiah(n)}</span>

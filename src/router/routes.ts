@@ -49,6 +49,7 @@ export const ROUTES = {
   ORDER_FRANCHISE: '/order-franchise',
   MONITOR_FRANCHISE: '/monitor-franchise',
   CASH_OPNAME: '/cash-opname',
+  PROMO: '/promo',
 
   // Salesman & Agen
   PENGAJUAN_DISKON: '/pengajuan-diskon',

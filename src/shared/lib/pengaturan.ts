@@ -21,6 +21,8 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
   kasirPajakPersen: '0',
   kasirLayananPersen: '0',
   kasirPembulatan: 0,
+  poinBelanja: 0,
+  poinNilai: 0,
   updatedBy: null,
   updatedAt: null,
 };
@@ -53,6 +55,8 @@ export function publicPengaturan(p: Pengaturan) {
     kasirPajakPersen: Number(p.kasirPajakPersen),
     kasirLayananPersen: Number(p.kasirLayananPersen),
     kasirPembulatan: p.kasirPembulatan,
+    poinBelanja: p.poinBelanja,
+    poinNilai: p.poinNilai,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   };

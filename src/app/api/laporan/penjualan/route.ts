@@ -61,6 +61,7 @@ export async function GET(req: Request) {
         kategori: inventory.kategori,
         metodeBayar: barangKeluar.metodeBayar,
         biayaKasir: barangKeluar.biayaKasir,
+        promoKasir: barangKeluar.promoKasir,
         shiftId: barangKeluar.shiftId,
         shiftNama: cashOpname.shift,
         shiftKasir: cashOpname.kasir,
@@ -119,10 +120,9 @@ export async function GET(req: Request) {
       const qty = Number(row.qty || 0);
       const hj = Number(row.hargaJual || 0);
       const totalNetto = Number(row.total || (hj * qty));
-      const diskonPct = Number(row.diskon || 0);
 
       const subtotalKotor = hj * qty;
-      const nominalDiskon = (subtotalKotor * diskonPct) / 100;
+      const nominalDiskon = Math.max(0, Math.round((subtotalKotor - totalNetto) * 100) / 100);
       const hppTotal = hppBaris(row.hpp, row.hargaBeli, qty);
       const laba = totalNetto - hppTotal;
       const marginPct = totalNetto > 0 ? (laba / totalNetto) * 100 : 0;

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { inventory, barangKeluar, keuangan, logs } from '@/shared/lib/db/schema';
+import { inventory, barangKeluar, keuangan, logs, poinMutasi } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_POS, tolakMode } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
-import { decrementStock, errorResponse, normalizeSku, parsePositiveInt, wajibSkuMode } from '@/shared/lib/stock';
+import { BusinessError, decrementStock, errorResponse, normalizeSku, parsePositiveInt, wajibSkuMode } from '@/shared/lib/stock';
 import { assertSupervisorPin, getPengaturan } from '@/shared/lib/pengaturan';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -13,6 +13,8 @@ import { bagiProporsi, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN } from '@/sha
 import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 import { potongBahanSaatDipesan } from '@/shared/lib/menu-fnb-server';
 import { shiftUntukJual } from '@/shared/lib/shift-kasir';
+import { bagiBulat, hariIniWib, hitungPromoPoin, type PromoKasir } from '@/shared/lib/promo';
+import { cariAnggota, daftarPromo, pastikanSaldo } from '@/shared/lib/promo-server';
 
 // ============================================================
 // API: /api/pos/checkout
@@ -48,7 +50,15 @@ export async function POST(req: Request) {
       supervisorPin,
       tipePesanan,
       meja,
+      kodeKupon,
+      anggotaId,
+      tukarPoin,
+      totalDilihat,
     } = body as {
+      kodeKupon?: string;
+      anggotaId?: string;
+      tukarPoin?: number;
+      totalDilihat?: number;
       supervisorPin?: string;
       tipePesanan?: string;
       meja?: string;
@@ -126,16 +136,41 @@ export async function POST(req: Request) {
     }
     const subtotal = roundRp(lines.reduce((acc, l) => acc + l.hargaJual * l.qty, 0));
     const nominalDiskon = roundRp((subtotal * diskon) / 100);
-    const netto = Math.max(0, roundRp(subtotal - nominalDiskon));
-    // Pajak, layanan, pembulatan, tipe pesanan: hanya kasir F&B
+    const belanja = Math.max(0, roundRp(subtotal - nominalDiskon));
+    // Pajak, layanan, pembulatan, tipe pesanan, promo, poin: hanya kasir F&B
     const fnb = divisi === 'FNB';
+    const anggota = fnb && /^[0-9a-f-]{36}$/i.test(String(anggotaId ?? '')) ? await cariAnggota(db, { id: String(anggotaId) }) : null;
+    if (fnb && anggotaId && !anggota) throw new BusinessError('Pelanggan poin tidak ditemukan', 404);
+    const hemat = hitungPromoPoin({
+      belanja,
+      promo: fnb ? await daftarPromo(db) : [],
+      kode: fnb ? String(kodeKupon ?? '') : '',
+      hari: hariIniWib(),
+      poinBelanja: pengaturan.poinBelanja,
+      poinNilai: pengaturan.poinNilai,
+      anggota: !!anggota,
+      saldo: anggota?.saldo ?? 0,
+      tukar: Number(tukarPoin) || 0,
+    });
+    if (hemat.kuponDitolak) throw new BusinessError('Kupon tidak berlaku untuk belanja ini');
+    const netto = hemat.netto;
+    const namaPelanggan = anggota?.nama ?? pelanggan;
     const biaya = hitungTotalKasir(netto, fnb
       ? { pajakPersen: Number(pengaturan.kasirPajakPersen), layananPersen: Number(pengaturan.kasirLayananPersen), pembulatan: pengaturan.kasirPembulatan }
       : TANPA_BIAYA);
     const grandTotal = biaya.total;
+    // Promo/poin bisa berubah sejak layar dimuat: jangan menagih angka yang tidak dilihat pelanggan
+    if (fnb && totalDilihat !== undefined && (hemat.potonganPromo > 0 || hemat.potonganPoin > 0 || Number(totalDilihat) < grandTotal) && Number(totalDilihat) !== grandTotal) {
+      throw new BusinessError('Total berubah (harga, promo, atau poin). Muat ulang halaman kasir.', 409);
+    }
     const tipe = fnb ? TIPE_PESANAN.find((t) => t === tipePesanan) ?? TIPE_PESANAN[0] : null;
     const nomorMeja = fnb && typeof meja === 'string' && meja.trim() ? meja.trim().slice(0, 30) : null;
-    const nettoBaris = lines.map((l) => roundRp(l.hargaJual * l.qty - (l.hargaJual * l.qty * diskon) / 100));
+    const sesudahDiskon = lines.map((l) => roundRp(l.hargaJual * l.qty - (l.hargaJual * l.qty * diskon) / 100));
+    const porsiPromo = bagiProporsi(hemat.potonganPromo, sesudahDiskon);
+    const porsiPoin = bagiProporsi(hemat.potonganPoin, sesudahDiskon);
+    const nettoBaris = sesudahDiskon.map((n, i) => roundRp(n - porsiPromo[i] - porsiPoin[i]));
+    const dapatBaris = bagiBulat(hemat.dapat, nettoBaris);
+    const tukarBaris = bagiBulat(hemat.tukar, sesudahDiskon);
     const bagian = [biaya.layanan, biaya.pajak, biaya.pembulatan].map((n) => bagiProporsi(n, nettoBaris));
     const uangMasuk = Math.max(0, Number(uangDiterima) || 0);
     const kembalian = metodePembayaran === 'Tunai' ? Math.max(0, roundRp(uangMasuk - grandTotal)) : 0;
@@ -159,6 +194,7 @@ export async function POST(req: Request) {
     await db.transaction(async (tx) => {
       trxId = await nomorUrut(tx, 'POS');
       const shiftId = fnb ? await shiftUntukJual(tx, user.username, finalCabang) : null;
+      if (anggota && hemat.tukar > 0) await pastikanSaldo(tx, anggota.id, hemat.tukar);
       let totalHpp = 0;
       let totalOverhead = 0; // biaya lain resep dari menu 'saat_dipesan'
       for (const [i, item] of lines.entries()) {
@@ -193,7 +229,18 @@ export async function POST(req: Request) {
             metodeBayar: metodePembayaran,
             shiftId,
             biayaKasir: fnb ? { layanan: bagian[0][i], pajak: bagian[1][i], pembulatan: bagian[2][i] } : null,
-            pelanggan,
+            promoKasir:
+              hemat.promo || anggota
+                ? ({
+                    promo: hemat.promo,
+                    potonganPromo: porsiPromo[i],
+                    kontakId: anggota?.id ?? null,
+                    dapat: dapatBaris[i],
+                    tukar: tukarBaris[i],
+                    potonganPoin: porsiPoin[i],
+                  } satisfies PromoKasir)
+                : null,
+            pelanggan: namaPelanggan,
             salesman: cashierName,
             diskon: String(diskon),
             divisi,
@@ -202,6 +249,13 @@ export async function POST(req: Request) {
             keterangan: `POS Checkout (${metodePembayaran}) [${divisi} - ${finalCabang}]${catatan ? ` - ${catatan}` : ''}`,
             createdBy: user.username,
           });
+      }
+
+      if (anggota) {
+        const mutasi = ([[-hemat.tukar, 'Tukar poin'], [hemat.dapat, 'Poin belanja']] as const)
+          .filter(([n]) => n !== 0)
+          .map(([poin, keterangan]) => ({ kontakId: anggota.id, trxId, poin, keterangan, createdBy: user.username }));
+        if (mutasi.length) await tx.insert(poinMutasi).values(mutasi);
       }
 
       // Catat arus kas pemasukan ke keuangan
@@ -225,11 +279,11 @@ export async function POST(req: Request) {
         cabang: finalCabang,
         sumber: 'POS',
         referensi: trxId,
-        keterangan: `Penjualan kasir #${trxId} (${metodePembayaran}) ke ${pelanggan}`,
+        keterangan: `Penjualan kasir #${trxId} (${metodePembayaran}) ke ${namaPelanggan}`,
         user: user.username,
         baris: [
           { akun: terima.akun, debit: grandTotal, sales: terima.sales },
-          { akun: AKUN.POTONGAN_PENJUALAN, debit: nominalDiskon },
+          { akun: AKUN.POTONGAN_PENJUALAN, debit: roundRp(nominalDiskon + hemat.potonganPromo + hemat.potonganPoin) },
           { akun: AKUN.PENJUALAN_POS, kredit: subtotal },
           { akun: AKUN.PENDAPATAN_LAYANAN, kredit: biaya.layanan },
           { akun: AKUN.PAJAK_RESTORAN, kredit: biaya.pajak },
@@ -244,7 +298,7 @@ export async function POST(req: Request) {
       await tx.insert(logs).values({
         user: cashierName,
         aksi: 'POS_CHECKOUT',
-        detail: `Transaksi POS #${trxId} berhasil senilai Rp ${grandTotal.toLocaleString('id-ID')} (${items.length} item) ke ${pelanggan}${butuhPin ? ` — diskon ${diskon}% disetujui PIN supervisor` : ''}`,
+        detail: `Transaksi POS #${trxId} berhasil senilai Rp ${grandTotal.toLocaleString('id-ID')} (${items.length} item) ke ${namaPelanggan}${butuhPin ? ` — diskon ${diskon}% disetujui PIN supervisor` : ''}`,
       });
     });
 
@@ -254,7 +308,7 @@ export async function POST(req: Request) {
       tanggal: tanggalTrx.toISOString(),
       kasir: cashierName,
       role: userRole,
-      pelanggan,
+      pelanggan: namaPelanggan,
       metodePembayaran,
       items: lines.map((i) => ({
         sku: i.sku,
@@ -267,6 +321,9 @@ export async function POST(req: Request) {
       subtotal,
       diskonPct: diskon,
       nominalDiskon,
+      namaPromo: hemat.promo,
+      potonganPromo: hemat.potonganPromo,
+      potonganPoin: hemat.potonganPoin,
       layanan: biaya.layanan,
       pajak: biaya.pajak,
       pembulatan: biaya.pembulatan,

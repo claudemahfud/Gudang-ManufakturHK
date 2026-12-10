@@ -97,6 +97,13 @@ export const MENU_HIERARCHY: ParentMenuItem[] = [
         division: 'FNB', // Khusus F&B
       },
       {
+        label: 'Promo & Poin',
+        icon: HandCoins,
+        href: ROUTES.PROMO,
+        division: 'FNB',
+        roles: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama'],
+      },
+      {
         label: 'Laporan Penjualan & Laba',
         icon: TrendingUp,
         href: ROUTES.LAPORAN_PENJUALAN,

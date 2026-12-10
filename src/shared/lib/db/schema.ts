@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb, date } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 // ============================================================
@@ -127,6 +127,7 @@ export const barangKeluar = pgTable('barang_keluar', {
   biayaKasir: jsonb('biaya_kasir'), // BiayaKasir porsi baris ini
   metodeBayar: varchar('metode_bayar', { length: 15 }), // kasir (migrasi 029)
   shiftId: uuid('shift_id'), // cash_opname.id
+  promoKasir: jsonb('promo_kasir'), // promo dan poin porsi baris ini (migrasi 030)
   keterangan: text('keterangan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
@@ -306,6 +307,30 @@ export const mutasiBarang = pgTable('mutasi_barang', {
 // ============================================================
 // KONTAK (Pelanggan / Supplier)
 // ============================================================
+// Promo dan poin pelanggan kasir F&B (migrasi 030)
+export const promo = pgTable('promo', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nama: varchar('nama', { length: 80 }).notNull(),
+  kode: varchar('kode', { length: 30 }), // null = otomatis
+  tipe: varchar('tipe', { length: 10 }).notNull(), // persen | rupiah
+  nilai: decimal('nilai', { precision: 15, scale: 2 }).notNull(),
+  minBelanja: decimal('min_belanja', { precision: 15, scale: 2 }).notNull().default('0'),
+  mulai: date('mulai'),
+  selesai: date('selesai'),
+  aktif: boolean('aktif').notNull().default(true),
+  dibuatPada: timestamp('dibuat_pada').notNull().defaultNow(),
+});
+
+export const poinMutasi = pgTable('poin_mutasi', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kontakId: uuid('kontak_id').notNull(),
+  trxId: varchar('trx_id', { length: 50 }),
+  poin: integer('poin').notNull(),
+  keterangan: varchar('keterangan', { length: 150 }),
+  createdBy: varchar('created_by', { length: 50 }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
 export const kontak = pgTable('kontak', {
   id: uuid('id').primaryKey().defaultRandom(),
   nama: varchar('nama', { length: 150 }).notNull(),
@@ -570,6 +595,9 @@ export const pengaturanPerusahaan = pgTable('pengaturan_perusahaan', {
   kasirPajakPersen: decimal('kasir_pajak_persen', { precision: 5, scale: 2 }).notNull().default('0'),
   kasirLayananPersen: decimal('kasir_layanan_persen', { precision: 5, scale: 2 }).notNull().default('0'),
   kasirPembulatan: integer('kasir_pembulatan').notNull().default(0),
+  // Poin pelanggan (migrasi 030); 0 = mati
+  poinBelanja: integer('poin_belanja').notNull().default(0),
+  poinNilai: integer('poin_nilai').notNull().default(0),
   updatedBy: varchar('updated_by', { length: 50 }),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
