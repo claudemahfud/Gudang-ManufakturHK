@@ -22,7 +22,6 @@ type Baris = {
   qty: number;
   harga_jual: string | null;
   total: string | null;
-  diskon: string | null;
   pelanggan: string | null;
   salesman: string | null;
   channel: string;
@@ -68,7 +67,7 @@ export async function GET(req: Request) {
     const hasil = await db.execute(sql`
       SELECT bk.trx_id,
              to_char(bk.tanggal AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tgl,
-             bk.sku, bk.nama_barang, bk.qty, bk.harga_jual, bk.total, bk.diskon,
+             bk.sku, bk.nama_barang, bk.qty, bk.harga_jual, bk.total,
              bk.pelanggan, bk.salesman, bk.channel, bk.keterangan,
              inv.harga_beli AS hb, bk.hpp, fp.metode_bayar AS metode_faktur
       FROM barang_keluar bk
@@ -111,7 +110,7 @@ export async function GET(req: Request) {
       omzet += netto;
       hpp += h;
       qtyTotal += qty;
-      diskon += (hj * qty * (Number(r.diskon) || 0)) / 100;
+      diskon += Math.max(0, hj * qty - netto);
       semuaTrx.add(r.trx_id);
 
       const metodeKunci =

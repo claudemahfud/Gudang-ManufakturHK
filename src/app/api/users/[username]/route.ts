@@ -21,6 +21,7 @@ const KOLOM_USERNAME: Array<[string, string]> = [
   ['faktur_penjualan', 'salesman'], ['faktur_penjualan', 'created_by'], ['keuangan', 'created_by'],
   ['mutasi_barang', 'created_by'], ['order_franchise', 'diterima_by'], ['order_franchise', 'dikirim_by'],
   ['order_franchise', 'created_by'], ['pengaturan_perusahaan', 'updated_by'], ['piutang_mutasi', 'created_by'],
+  ['poin_mutasi', 'created_by'],
   ['po_loading', 'created_by'], ['produksi', 'created_by'], ['resep_header', 'updated_by'],
   ['retur_barang', 'created_by'], ['stok_fisik_sesi', 'created_by'], ['surat_jalan', 'created_by'],
   ['target_komisi', 'salesman'],

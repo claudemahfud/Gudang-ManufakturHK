@@ -40,6 +40,7 @@ export default function RingkasanKasir({ baris }: { baris: BarisKasir[] }) {
       <Tabel judul="Per cara bayar" isi={r.caraBayar} />
       <Tabel judul="Per jam" isi={r.jam} />
       <Tabel judul="Per shift" isi={r.shift} />
+      {r.promo.length > 0 && <Tabel judul="Potongan per promo" isi={r.promo} />}
     </section>
   );
 }

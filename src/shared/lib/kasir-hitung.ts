@@ -43,8 +43,16 @@ export function bagiProporsi(jumlah: number, bobot: number[]): number[] {
 }
 
 /** Baris layanan/pajak/pembulatan untuk struk dan keranjang (yang nol tidak ditampilkan). */
-export function barisBiaya(b: Partial<BiayaKasir>): [string, number][] {
-  return ([['Layanan', b.layanan], ['Pajak (PB1)', b.pajak], ['Pembulatan', b.pembulatan]] as [string, number | undefined][])
+export function barisBiaya(
+  b: Partial<BiayaKasir> & { namaPromo?: string | null; potonganPromo?: number; potonganPoin?: number }
+): [string, number][] {
+  return ([
+    [`Promo ${b.namaPromo ?? ''}`.trim(), -(b.potonganPromo ?? 0)],
+    ['Tukar poin', -(b.potonganPoin ?? 0)],
+    ['Layanan', b.layanan],
+    ['Pajak (PB1)', b.pajak],
+    ['Pembulatan', b.pembulatan],
+  ] as [string, number | undefined][])
     .filter(([, n]) => !!n) as [string, number][];
 }
 /** Bayar terpisah: `pilih` = jumlah per SKU yang dibayar sekarang; sisanya jadi pesanan tersimpan. */

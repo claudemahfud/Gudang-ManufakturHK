@@ -7,6 +7,7 @@ export interface BarisKasir {
   kategori?: string | null;
   metodeBayar?: string | null;
   biayaKasir?: { layanan?: number; pajak?: number; pembulatan?: number } | null;
+  promoKasir?: { promo?: string | null; potonganPromo?: number } | null;
   shiftId?: string | null;
   shiftNama?: string | null;
   shiftKasir?: string | null;
@@ -44,6 +45,8 @@ export function ringkasKasir(baris: BarisKasir[]) {
     kategori: terbesar(kelompokkan(baris, (b) => b.kategori?.trim() || 'Tanpa kategori', barang)),
     caraBayar: terbesar(kelompokkan(baris, (b) => b.metodeBayar || 'Non-kasir', dibayar)),
     jam: kelompokkan(baris, (b) => `${String(new Date(b.tanggal).getHours()).padStart(2, '0')}.00`, barang).sort((a, b) => a.label.localeCompare(b.label)),
+    // nilai = besar potongan yang diberikan
+    promo: terbesar(kelompokkan(baris.filter((b) => b.promoKasir?.promo), (b) => b.promoKasir!.promo!, (b) => b.promoKasir!.potonganPromo ?? 0)),
     shift: terbesar(
       kelompokkan(baris, (b) => (b.shiftId ? `${b.shiftNama} · ${b.shiftKasir} · ${waktu(b.shiftBuka!)}` : 'Tanpa shift'), dibayar)
     ),

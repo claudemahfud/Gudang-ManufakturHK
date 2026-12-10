@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { barangKeluar, keuangan, logs } from '@/shared/lib/db/schema';
+import { barangKeluar, keuangan, logs, poinMutasi } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
 import { BusinessError, errorResponse, incrementStock } from '@/shared/lib/stock';
@@ -11,6 +11,7 @@ import { tanggungKantor } from '@/shared/lib/setoran';
 import { modeDiizinkan } from '@/shared/lib/mode';
 import type { PakaiBahan } from '@/shared/lib/menu-fnb';
 import type { BiayaKasir } from '@/shared/lib/kasir-hitung';
+import type { PromoKasir } from '@/shared/lib/promo';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -66,6 +67,18 @@ export async function DELETE(
       const pakai = item.pakaiBahan as PakaiBahan | null;
       for (const b of pakai?.bahan ?? [{ sku: item.sku, qty: item.qty }]) {
         await incrementStock(tx, b.sku, b.qty, item.cabang);
+      }
+
+      // Poin baris ini: yang ditukar kembali, yang didapat ditarik
+      const hemat = item.promoKasir as PromoKasir | null;
+      if (hemat?.kontakId && hemat.tukar !== hemat.dapat) {
+        await tx.insert(poinMutasi).values({
+          kontakId: hemat.kontakId,
+          trxId: item.trxId,
+          poin: hemat.tukar - hemat.dapat,
+          keterangan: `Batal item ${item.sku}`,
+          createdBy: authResult.user?.username ?? null,
+        });
       }
 
       // Penjualan POS sudah tercatat sebagai kas masuk: buat jurnal pembalik

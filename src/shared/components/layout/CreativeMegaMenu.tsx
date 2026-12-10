@@ -174,6 +174,14 @@ export default function CreativeMegaMenu({ userRoles = [], isOpen, onClose }: Me
             icon: Coins,
             fnbOnly: true,
           },
+          {
+            title: 'Promo & Poin',
+            desc: 'Diskon, kupon, dan poin pelanggan',
+            href: ROUTES.PROMO,
+            icon: HandCoins,
+            fnbOnly: true,
+            restricted: !ada(['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama']),
+          },
         ]
       : []),
     {

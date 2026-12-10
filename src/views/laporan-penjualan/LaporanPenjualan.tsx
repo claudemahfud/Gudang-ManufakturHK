@@ -430,7 +430,7 @@ export default function LaporanPenjualanView() {
                     </td>
                     <td className="py-3 px-4 text-right font-mono text-amber-600">
                       {row.nominalDiskon > 0
-                        ? `- ${formatRupiah(row.nominalDiskon)} (${row.diskon}%)`
+                        ? `- ${formatRupiah(row.nominalDiskon)}${Number(row.diskon) > 0 ? ` (${row.diskon}%)` : ''}`
                         : '-'}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-gray-900">
