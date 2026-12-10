@@ -140,7 +140,7 @@ export async function POST(req: Request) {
     // Pajak, layanan, pembulatan, tipe pesanan, promo, poin: hanya kasir F&B
     const fnb = divisi === 'FNB';
     // Fitur promo terkunci di paket: tidak ada promo, kupon, maupun poin
-    const pakaiPromo = fnb && !(user as { kunci?: string[] }).kunci?.includes('FITUR:promo');
+    const pakaiPromo = fnb && !(user as { kunci?: string[] }).kunci?.includes('FITUR:FNB:promo');
     const anggota = pakaiPromo && /^[0-9a-f-]{36}$/i.test(String(anggotaId ?? '')) ? await cariAnggota(db, { id: String(anggotaId) }) : null;
     if (pakaiPromo && anggotaId && !anggota) throw new BusinessError('Pelanggan poin tidak ditemukan', 404);
     const hemat = hitungPromoPoin({

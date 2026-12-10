@@ -72,6 +72,7 @@ export default auth((req: any) => {
   // Jalur asli diteruskan ke handler (kunci paket di requireAuthRole); nilai kiriman klien selalu ditimpa
   const kepala = new Headers(req.headers);
   kepala.set('x-jalur', pathname);
+  kepala.set('x-metode', req.method);
   const lanjut = () => NextResponse.next({ request: { headers: kepala } });
 
   // Izinkan route publik dan api internal NextAuth

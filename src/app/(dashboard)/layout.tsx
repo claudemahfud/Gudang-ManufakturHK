@@ -81,7 +81,14 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isUmkm, siap, division } = useDivision();
-  const terkunciPaket = ditolakPaket(useKunci(), pathname, null, division);
+  const kunci = useKunci();
+  const terkunciPaket = ditolakPaket(kunci, pathname, null, division);
+  const segera = kunci.find((k) => k.startsWith(`SEGERA:${division}:`))?.split(':')[2];
+  const peringatan = kunci.includes(`BACA:${division}`)
+    ? 'Masa langganan habis: data hanya bisa dilihat. Hubungi Administrator.'
+    : segera !== undefined
+      ? segera === '0' ? 'Masa langganan berakhir hari ini.' : `Masa langganan berakhir ${segera} hari lagi.`
+      : null;
   // Halaman di luar menu UMKM tidak dibuka dalam Mode UMKM (server tetap penjaga utamanya)
   const diLuarMenu = siap && isUmkm && !ruteUmkmDiizinkan(pathname);
   useEffect(() => {
@@ -136,6 +143,11 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
         <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-between">
           {/* key = pathname: konten halaman baru muncul dengan fade halus */}
           <div key={pathname} className="p-3.5 sm:p-4 md:p-6 flex-1 animate-in fade-in slide-in-from-bottom-1 duration-200">
+            {peringatan && (
+              <p role="status" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                {peringatan}
+              </p>
+            )}
             {/* layar baru dimuat sesudah Mode diketahui, agar tidak meminta data Mode yang salah */}
             {!siap || diLuarMenu ? (
               <MemuatProgres />

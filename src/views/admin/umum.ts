@@ -1,6 +1,10 @@
 // Bagian bersama tab-tab Administrator Center.
 
+import type { DaftarPaket, PaketAktif } from '@/shared/lib/langganan';
+
 export interface Pusat {
+  paket: DaftarPaket;
+  aktif: PaketAktif;
   kunci: string[];
   batasAkun: number | null;
   akunAktif: number;

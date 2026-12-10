@@ -7,8 +7,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { AlertTriangle, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CalendarClock, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
+import TabMember from './TabMember';
+import TabLangganan from './TabLangganan';
 import TabAkun from './TabAkun';
 import TabPaket from './TabPaket';
 import TabBackup from './TabBackup';
@@ -17,15 +19,17 @@ import ZonaBahaya from './ZonaBahaya';
 import { kartu, kirim, type Pusat } from './umum';
 
 const TAB = [
+  { id: 'member', judul: 'Daftar Membership', ikon: BadgeCheck },
+  { id: 'langganan', judul: 'Langganan', ikon: CalendarClock },
+  { id: 'paket', judul: 'Pengaturan Paket', ikon: Package },
   { id: 'akun', judul: 'Akun', ikon: Users },
-  { id: 'paket', judul: 'Paket & Fitur', ikon: Package },
   { id: 'backup', judul: 'Backup', ikon: DatabaseBackup },
   { id: 'keamanan', judul: 'Keamanan', ikon: KeyRound },
   { id: 'bahaya', judul: 'Zona Bahaya', ikon: AlertTriangle },
 ] as const;
 
 export default function AdminCenter() {
-  const [tab, setTab] = useState<(typeof TAB)[number]['id']>('akun');
+  const [tab, setTab] = useState<(typeof TAB)[number]['id']>('member');
   const [data, setData] = useState<Pusat | null>(null);
   const [pesan, setPesan] = useState<{ teks: string; ok: boolean } | null>(null);
 
@@ -52,7 +56,7 @@ export default function AdminCenter() {
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold leading-tight">Administrator Center</h1>
               <p className="truncate text-xs text-slate-300">
-                {data ? `${data.akunAktif} akun aktif${data.batasAkun ? ` dari ${data.batasAkun}` : ''} · ${data.kunci.length} terkunci` : 'Memuat...'}
+                {data ? `${data.akunAktif} akun aktif${data.batasAkun ? ` dari ${data.batasAkun}` : ''}` : 'Memuat...'}
               </p>
             </div>
           </div>
@@ -92,6 +96,10 @@ export default function AdminCenter() {
         )}
         {!data ? (
           <p className={`${kartu} text-sm text-slate-600`}>Memuat...</p>
+        ) : tab === 'member' ? (
+          <TabMember pusat={data} beri={beri} muatUlang={muat} />
+        ) : tab === 'langganan' ? (
+          <TabLangganan pusat={data} beri={beri} muatUlang={muat} />
         ) : tab === 'akun' ? (
           <TabAkun pusat={data} beri={beri} muatUlang={muat} />
         ) : tab === 'paket' ? (

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KUNCI_SAH, ditolakPaket, rolePerMode, ruteAdminDiizinkan } from '@/shared/lib/langganan';
+import { ditolakPaket, kunciEfektif, rapikanAktif, rapikanMember, rapikanPaket, rolePerMode, ruteAdminDiizinkan } from '@/shared/lib/langganan';
 import { rapikanRoleTambahan, rolesOf } from '@/shared/lib/auth/roles';
 
 test('Administrator hanya membuka pusat kendali', () => {
@@ -12,15 +12,41 @@ test('Administrator hanya membuka pusat kendali', () => {
   }
 });
 
-test('kunci paket menolak fitur dan mode', () => {
-  assert.equal(ditolakPaket([], '/api/fnb/promo', 'FNB'), null);
-  assert.match(ditolakPaket(['FITUR:promo'], '/api/pos/promo', 'FNB')!, /Promo/);
-  assert.equal(ditolakPaket(['FITUR:promo'], '/api/pos/checkout', 'FNB'), null);
-  assert.match(ditolakPaket(['MODE:FNB'], '/api/inventory', 'FNB')!, /Food/);
-  assert.match(ditolakPaket(['MODE:FNB'], '/api/inventory', 'ALL', 'FNB')!, /Food/);
-  assert.equal(ditolakPaket(['MODE:FNB'], '/api/inventory', 'ALL', 'MANUFAKTUR'), null);
-  assert.equal(ditolakPaket(['MODE:FNB'], '/api/profile', 'FNB'), null);
-  assert.ok(KUNCI_SAH.includes('MODE:UMKM') && KUNCI_SAH.includes('FITUR:akuntansi'));
+test('kunci paket dihitung per mode dan masa aktif', () => {
+  const paket = { FNB: [{ id: 'basic', nama: 'Basic', fitur: ['laporan'] }] };
+  assert.deepEqual(kunciEfektif(paket, {}), []);
+  const k = kunciEfektif(paket, { FNB: { paket: 'basic', sampai: '2026-01-10' }, UMKM: { paket: 'TUTUP', sampai: null } }, '2026-01-08');
+  for (const ada of ['FITUR:FNB:promo', 'FITUR:FNB:akuntansi', 'SEGERA:FNB:2', 'MODE:UMKM']) assert.ok(k.includes(ada), ada);
+  assert.equal(k.includes('FITUR:FNB:laporan'), false);
+  assert.equal(k.includes('FITUR:MANUFAKTUR:akuntansi'), false);
+  assert.ok(kunciEfektif(paket, { FNB: { paket: '', sampai: '2026-01-10' } }, '2026-01-10').includes('SEGERA:FNB:0'));
+  assert.deepEqual(kunciEfektif(paket, { FNB: { paket: '', sampai: '2026-01-10' } }, '2026-01-11'), ['BACA:FNB']);
+});
+
+test('kunci paket menolak fitur, mode, dan tulis saat masa habis', () => {
+  const k = ['FITUR:FNB:akuntansi', 'BACA:FNB', 'MODE:UMKM'];
+  assert.match(ditolakPaket(k, '/api/akuntansi/neraca', 'FNB')!, /Akuntansi/);
+  assert.equal(ditolakPaket(k, '/api/akuntansi/neraca', 'MANUFAKTUR'), null);
+  assert.equal(ditolakPaket(k, '/api/akuntansi/neraca', 'ALL', 'MANUFAKTUR'), null);
+  assert.equal(ditolakPaket(k, '/api/akuntansi/neraca', 'ALL'), null);
+  assert.equal(ditolakPaket(k, '/api/inventory', 'FNB'), null);
+  assert.match(ditolakPaket(k, '/api/inventory', 'FNB', null, 'POST')!, /habis/);
+  assert.equal(ditolakPaket(k, '/api/inventory', 'MANUFAKTUR', null, 'POST'), null);
+  assert.equal(ditolakPaket(k, '/api/profile', 'FNB', null, 'PUT'), null);
+  assert.match(ditolakPaket(k, '/api/inventory', 'ALL', 'UMKM')!, /UMKM/);
+});
+
+test('isian paket dan member divalidasi', () => {
+  const p = rapikanPaket({ FNB: [{ id: 'a', nama: 'A', fitur: ['promo', 'balancing', 'x'] }] })!;
+  assert.deepEqual(p.FNB![0].fitur, ['promo']);
+  assert.equal(rapikanPaket({ FNB: [{ id: 'a', nama: 'A' }, { id: 'b', nama: 'a' }] }), null);
+  assert.equal(rapikanAktif({ FNB: { paket: 'hilang', sampai: null } }, p), null);
+  assert.equal(rapikanAktif({ FNB: { paket: 'a', sampai: '2026-02-31' } }, p), null);
+  const dasar = { namaUsaha: 'Warung', mode: 'FNB', paket: 'a' };
+  assert.ok('data' in rapikanMember(dasar, p));
+  assert.ok('galat' in rapikanMember({ ...dasar, alamat: 'javascript:alert(1)' }, p));
+  assert.ok('galat' in rapikanMember({ ...dasar, mode: 'UMKM' }, p));
+  assert.ok('galat' in rapikanMember({ ...dasar, mulai: '2026-02-02', sampai: '2026-02-01' }, p));
 });
 
 test('Administrator bukan pilihan role dan tidak sah sebagai role tambahan', () => {

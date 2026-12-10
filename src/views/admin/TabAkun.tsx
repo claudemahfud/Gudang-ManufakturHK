@@ -26,6 +26,7 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
   const [sibuk, setSibuk] = useState(false);
   const [gantiSandi, setGantiSandi] = useState<string | null>(null);
   const [sandiBaru, setSandiBaru] = useState('');
+  const [batas, setBatas] = useState(pusat.batasAkun ? String(pusat.batasAkun) : '');
 
   const muat = useCallback(async () => {
     const j = await kirim('/api/users', 'GET');
@@ -76,6 +77,20 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
 
   return (
     <>
+      <form
+        className={`${kartu} flex flex-wrap items-end gap-2`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          jalankan('/api/admin/pusat', 'PUT', { batasAkun: batas ? Number(batas) : null }, 'Batas akun disimpan');
+        }}
+      >
+        <label className={label}>
+          Batas akun aktif (kosong = tanpa batas, terpakai {pusat.akunAktif})
+          <input type="number" min={1} max={10000} value={batas} onChange={(e) => setBatas(e.target.value)} className={isian} />
+        </label>
+        <button type="submit" disabled={sibuk} className={tombol}>Simpan batas</button>
+      </form>
+
       <form onSubmit={tambah} className={`${kartu} space-y-3`}>
         <h2 className="text-sm font-extrabold">Tambah akun</h2>
         <fieldset>

@@ -19,7 +19,7 @@ import { ambilJatah, kembalikanJatah } from '@/shared/lib/auth/percobaan';
 const GAGAL = 'RESET_TOTAL_GAGAL';
 const KONFIRMASI = 'RESET TOTAL';
 // Tabel yang tidak dikosongkan seluruhnya (ditangani khusus di bawah)
-const DIKECUALIKAN = new Set(['users', 'akun', 'master_cabang', 'langganan']);
+const DIKECUALIKAN = new Set(['users', 'akun', 'master_cabang', 'langganan', 'membership']);
 
 export async function POST(req: Request) {
   const { galat, user } = await superuserSaja();

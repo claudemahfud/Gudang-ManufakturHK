@@ -159,7 +159,7 @@ function playBeep(type: 'add' | 'success' | 'error') {
 export default function PosView() {
   const { data: session } = useSession();
   const { division, isManufaktur, isFnb, cabang, setCabang, availableCabang } = useDivision();
-  const promoTerkunci = useKunci().includes('FITUR:promo');
+  const promoTerkunci = useKunci().includes('FITUR:FNB:promo');
   const user = session?.user as any;
   const [showPosCabang, setShowPosCabang] = useState(false);
 
