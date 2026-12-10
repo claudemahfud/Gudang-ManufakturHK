@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { barangKeluar, cashOpname, logs } from '@/shared/lib/db/schema';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
@@ -19,6 +19,11 @@ const milikTerbuka = (username: string) => and(eq(cashOpname.createdBy, username
 export async function shiftTerbuka(ex: Executor, username: string) {
   const [row] = await ex.select().from(cashOpname).where(milikTerbuka(username)).limit(1);
   return row ?? null;
+}
+
+/** Semua shift terbuka (sebatas `milik`), tanpa batas jumlah riwayat: tidak boleh ada yang hilang. */
+export async function daftarTerbuka(ex: Executor, milik?: SQL) {
+  return ex.select().from(cashOpname).where(and(eq(cashOpname.status, 'buka'), milik)).orderBy(desc(cashOpname.tanggal));
 }
 
 /** Dipakai checkout: kunci bersama agar shift tidak ditutup saat penjualannya belum selesai disimpan. */

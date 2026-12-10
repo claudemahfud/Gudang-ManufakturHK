@@ -5,6 +5,7 @@ import { requireAuthRole, ROLES_PROFIT_MARGIN, tolakMode } from '@/shared/lib/au
 import { desc, and, gte, lte, eq, sql, inArray } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { modeSaringan } from '@/shared/lib/mode';
+import { hppBaris } from '@/shared/lib/hpp-baris';
 
 // ============================================================
 // API: /api/laporan/penjualan
@@ -117,14 +118,12 @@ export async function GET(req: Request) {
     const data = filtered.map((row) => {
       const qty = Number(row.qty || 0);
       const hj = Number(row.hargaJual || 0);
-      const hb = Number(row.hargaBeli || 0);
       const totalNetto = Number(row.total || (hj * qty));
       const diskonPct = Number(row.diskon || 0);
 
       const subtotalKotor = hj * qty;
       const nominalDiskon = (subtotalKotor * diskonPct) / 100;
-      // HPP aktual baris (menu saat dipesan tidak punya harga beli); data lama: taksir dari harga beli
-      const hppTotal = Number(row.hpp) > 0 ? Number(row.hpp) : hb * qty;
+      const hppTotal = hppBaris(row.hpp, row.hargaBeli, qty);
       const laba = totalNetto - hppTotal;
       const marginPct = totalNetto > 0 ? (laba / totalNetto) * 100 : 0;
 

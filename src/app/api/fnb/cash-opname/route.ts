@@ -5,7 +5,7 @@ import { cashOpname } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_POS } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { BusinessError, errorResponse, resolveCabang } from '@/shared/lib/stock';
-import { bukaShift, omsetShift, tutupShift } from '@/shared/lib/shift-kasir';
+import { bukaShift, daftarTerbuka, omsetShift, tutupShift } from '@/shared/lib/shift-kasir';
 
 // ============================================================
 // API: /api/fnb/cash-opname — shift kasir (buka, tutup) dan riwayatnya.
@@ -27,9 +27,7 @@ export async function GET() {
       : or(eq(cashOpname.createdBy, user.username), eq(cashOpname.createdBy, nama), eq(cashOpname.kasir, nama));
     const list = await db.select().from(cashOpname).where(milik).orderBy(desc(cashOpname.tanggal)).limit(100);
     const terbuka = await Promise.all(
-      list
-        .filter((s) => s.status === 'buka')
-        .map(async (s) => ({ ...s, milikSaya: s.createdBy === user.username, omset: await omsetShift(db, s.id) }))
+      (await daftarTerbuka(db, milik)).map(async (s) => ({ ...s, milikSaya: s.createdBy === user.username, omset: await omsetShift(db, s.id) }))
     );
 
     const awalHari = new Date();
