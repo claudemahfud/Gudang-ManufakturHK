@@ -159,6 +159,24 @@ export function rapikanAktif(input: unknown, paket: DaftarPaket): PaketAktif | n
 
 // ---------- Membership (pembeli langganan) ----------
 
+// Alamat tiap member: hikimori.com/<slug>. Slug dari nama usaha: huruf kecil, spasi dibuang, hanya
+// huruf, angka, titik, minus, garis bawah (karakter lain tidak aman di URL).
+const SLUG_TERLARANG = new Set([
+  'api', 'admin', 'login', 'pos', 'select-mode', 'forgot-password', 'dashboard', 'profile', 'inventory', 'users', 'logs',
+  'barang-keluar', 'barang-masuk', 'barang-rusak', 'biaya-operasional', 'cabang', 'cash-opname', 'expedisi', 'hutang', 'jurnal',
+  'kalkulator-hpp', 'keuangan', 'kontak', 'laporan-keuangan', 'laporan-operasional', 'laporan-penjualan', 'laporan-rusak-retur',
+  'monitor-franchise', 'monitor-salesman', 'mutasi-barang', 'neraca', 'order-franchise', 'pengajuan-diskon', 'pengaturan-perusahaan',
+  'pengeluaran', 'penjualan', 'piutang', 'po-loading', 'produk-terjual', 'produksi-dapur', 'profil-usaha', 'promo', 'retur-barang',
+  'saldo-awal', 'setoran', 'stock-balancing', 'stok-kritis', 'suplier', 'supplier', 'surat-jalan', 'target-komisi', 'uang',
+  '_next', 'static', 'public', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest',
+]);
+
+export function buatSlug(namaUsaha: string): string {
+  return String(namaUsaha).toLowerCase().replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+/, '').slice(0, 60);
+}
+
+export const slugTerlarang = (slug: string) => !slug || SLUG_TERLARANG.has(slug) || /^\.+$/.test(slug);
+
 export interface Member {
   namaUsaha: string;
   pemilik: string;

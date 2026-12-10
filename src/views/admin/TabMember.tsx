@@ -2,21 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
+import { buatSlug, HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
+import { PanelBackup } from './TabBackup';
 import { isian, kartu, kirim, label, tombol, tombolGaris, type Pesan, type Pusat } from './umum';
 
-type Baris = Member & { id: number };
-type Isian = Member & { id?: number };
-
-/** Halaman backup di aplikasi milik member; null bila alamatnya belum sah. */
-function alamatBackup(alamat: string, format: 'json' | 'csv') {
-  if (!/^https?:\/\//i.test(alamat)) return null;
-  try {
-    return new URL(`/admin#backup-${format}`, alamat).href;
-  } catch {
-    return null;
-  }
-}
+type Baris = Member & { id: number; slug: string; dbInfo: string; dbTersambung: boolean };
+type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean };
 
 const KOSONG: Isian = { namaUsaha: '', pemilik: '', hp: '', mode: 'MANUFAKTUR', paket: '', mulai: null, sampai: null, alamat: '', catatan: '' };
 
@@ -128,28 +119,40 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
                 <input type="date" value={form.sampai ?? ''} min={form.mulai ?? undefined} onChange={(e) => ubah({ sampai: e.target.value || null })} className={isian} />
               </label>
             </div>
-            {teks('alamat', 'Alamat aplikasinya', { type: 'url', placeholder: 'https://', maxLength: 200 })}
+            {teks('alamat', 'Domain member (opsional)', { type: 'url', placeholder: 'https://', maxLength: 200 })}
             {teks('catatan', 'Catatan', { maxLength: 300 })}
           </div>
-          {form.id && (
+          <p className="text-xs text-slate-600">
+            Alamat di domain utama: <strong>/{buatSlug(form.namaUsaha) || '...'}</strong>. Nama usaha juga menjadi Nama Perusahaan di profil member.
+          </p>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <h3 className="text-xs font-extrabold">Database Supabase {form.namaUsaha}</h3>
+            <p className="mt-1 text-xs text-slate-600">
+              {form.dbTersambung && !form.dbHapus ? `Tersambung: ${form.dbInfo}. Isi kolom di bawah hanya untuk menggantinya.` : 'Belum tersambung.'}
+            </p>
+            <label className={`${label} mt-2`}>
+              Connection string Supabase
+              <input
+                type="password"
+                value={form.dbUrl ?? ''}
+                onChange={(e) => ubah({ dbUrl: e.target.value, dbHapus: false })}
+                placeholder="postgresql://postgres.xxxx:sandi@aws-0-....pooler.supabase.com:6543/postgres"
+                autoComplete="off"
+                spellCheck={false}
+                className={isian}
+              />
+            </label>
+            {form.dbTersambung && (
+              <label className="mt-2 flex items-center gap-2 text-xs font-semibold">
+                <input type="checkbox" checked={!!form.dbHapus} onChange={(e) => ubah({ dbHapus: e.target.checked, dbUrl: '' })} />
+                Putuskan sambungan Supabase
+              </label>
+            )}
+            <p className="mt-2 text-xs text-slate-600">Disimpan terenkripsi dan tidak pernah ditampilkan lagi. Database harus sudah berisi tabel aplikasi.</p>
+          </div>
+          {form.id && form.dbTersambung && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <h3 className="text-xs font-extrabold">Backup data {form.namaUsaha}</h3>
-              {alamatBackup(form.alamat, 'json') ? (
-                <>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {(['json', 'csv'] as const).map((f) => (
-                      <a key={f} href={alamatBackup(form.alamat, f)!} target="_blank" rel="noreferrer" className={`${tombolGaris} bg-white`}>
-                        Backup {f.toUpperCase()}
-                      </a>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-xs text-slate-600">
-                    Membuka aplikasi milik member. Masuk sebagai Administrator di sana, buka tab Backup, lalu isi PIN.
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 text-xs text-slate-600">Isi kolom Alamat aplikasinya (https://) untuk membuka backup member ini.</p>
-              )}
+              <PanelBackup beri={beri} muatUlang={muatUlang} memberId={form.id} judul={`Backup data ${form.namaUsaha}`} nama={`milik ${form.namaUsaha}`} />
             </div>
           )}
           <div className="flex gap-2">
