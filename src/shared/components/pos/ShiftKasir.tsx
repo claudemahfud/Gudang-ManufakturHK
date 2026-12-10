@@ -23,20 +23,21 @@ async function kirim(badan: Record<string, unknown>) {
     body: JSON.stringify(badan),
   });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok || !j.success) throw new Error(j.message || 'Gagal menyimpan shift');
+  return { ok: res.ok && Boolean(j.success), status: res.status, pesan: String(j.message || 'Gagal menyimpan shift') };
 }
 
 function useKirim(onSelesai: () => void) {
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState('');
-  const jalankan = async (badan: Record<string, unknown>) => {
+  const jalankan = async (badan: Record<string, unknown>, segarkanSaat?: number) => {
     setSibuk(true);
     setGalat('');
     try {
-      await kirim(badan);
-      onSelesai();
-    } catch (err) {
-      setGalat(err instanceof Error ? err.message : 'Gangguan jaringan');
+      const h = await kirim(badan);
+      if (!h.ok) setGalat(h.pesan);
+      if (h.ok || h.status === segarkanSaat) onSelesai();
+    } catch {
+      setGalat('Gangguan jaringan');
     } finally {
       setSibuk(false);
     }
@@ -101,7 +102,11 @@ export function FormTutupShift({ shift, onSelesai }: { shift: ShiftBerjalan; onS
       aria-label={`Tutup ${shift.shift} ${shift.kasir}`}
       onSubmit={(e) => {
         e.preventDefault();
-        jalankan({ aksi: 'tutup', id: shift.id, kasFisik, kasKeluar, catatan });
+        const yakin = window.confirm(
+          `Tutup ${shift.shift} (${shift.kasir})?\n\nKas seharusnya: ${formatRupiah(seharusnya)}\nUang fisik: ${formatRupiah(Number(kasFisik))}\nSelisih: ${formatRupiah(selisih)}\n\nShift yang sudah ditutup tidak bisa dibuka lagi.`
+        );
+        // 409 = angka di layar sudah basi: muat ulang, isian tetap ada
+        if (yakin) jalankan({ aksi: 'tutup', id: shift.id, kasFisik, kasKeluar, catatan, tunaiDilihat: shift.omset.tunai }, 409);
       }}
       className="bg-white rounded-2xl border border-blue-200 p-4 space-y-3 text-xs"
     >
