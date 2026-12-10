@@ -4,13 +4,14 @@ import { db } from '@/shared/lib/db';
 import { requireAuthRole, ROLES_PROFIT_MARGIN, tolakMode } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { modeSaringan } from '@/shared/lib/mode';
+import { hppBaris } from '@/shared/lib/hpp-baris';
 
 // ============================================================
 // API: /api/laporan/rekap?dari=YYYY-MM-DD&sampai=YYYY-MM-DD&divisi=&cabang=
 // Rekap penjualan global untuk Dashboard: total + rincian per hari, produk,
 // salesman/kasir, jalur, metode bayar, pelanggan. Tanggal = kalender WIB.
-// Sumber & rumus sama dengan Laporan Penjualan (barang_keluar, HPP = harga beli
-// master x qty), tetapi dihitung atas seluruh periode, tanpa batas jumlah baris.
+// Sumber & rumus sama dengan Laporan Penjualan (barang_keluar, HPP lewat hppBaris),
+// tetapi dihitung atas seluruh periode, tanpa batas jumlah baris.
 // ============================================================
 
 type Baris = {
@@ -27,6 +28,7 @@ type Baris = {
   channel: string;
   keterangan: string | null;
   hb: string | null;
+  hpp: string | null;
   metode_faktur: string | null;
 };
 
@@ -68,7 +70,7 @@ export async function GET(req: Request) {
              to_char(bk.tanggal AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS tgl,
              bk.sku, bk.nama_barang, bk.qty, bk.harga_jual, bk.total, bk.diskon,
              bk.pelanggan, bk.salesman, bk.channel, bk.keterangan,
-             inv.harga_beli AS hb, fp.metode_bayar AS metode_faktur
+             inv.harga_beli AS hb, bk.hpp, fp.metode_bayar AS metode_faktur
       FROM barang_keluar bk
       LEFT JOIN inventory inv ON inv.sku = bk.sku
       LEFT JOIN faktur_penjualan fp ON fp.no_faktur = bk.trx_id
@@ -105,7 +107,7 @@ export async function GET(req: Request) {
       const qty = Number(r.qty) || 0;
       const hj = Number(r.harga_jual) || 0;
       const netto = r.total != null ? Number(r.total) : hj * qty;
-      const h = (Number(r.hb) || 0) * qty;
+      const h = hppBaris(r.hpp, r.hb, qty);
       omzet += netto;
       hpp += h;
       qtyTotal += qty;
