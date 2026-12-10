@@ -1,0 +1,183 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
+import { isian, kartu, kirim, label, tombol, tombolGaris, type Pesan, type Pusat } from './umum';
+
+type Baris = Member & { id: number };
+type Isian = Member & { id?: number };
+
+const KOSONG: Isian = { namaUsaha: '', pemilik: '', hp: '', mode: 'MANUFAKTUR', paket: '', mulai: null, sampai: null, alamat: '', catatan: '' };
+
+function statusMasa(sampai: string | null) {
+  if (!sampai) return { teks: 'Tanpa batas', warna: 'bg-slate-100 text-slate-800' };
+  const sisa = sisaHari(sampai);
+  if (sisa < 0) return { teks: 'Habis', warna: 'bg-red-100 text-red-900' };
+  if (sisa <= HARI_PERINGATAN) return { teks: sisa === 0 ? 'Habis hari ini' : `Sisa ${sisa} hari`, warna: 'bg-amber-100 text-amber-900' };
+  return { teks: 'Aktif', warna: 'bg-emerald-100 text-emerald-900' };
+}
+
+export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; beri: Pesan; muatUlang: () => void }) {
+  const [daftar, setDaftar] = useState<Baris[] | null>(null);
+  const [form, setForm] = useState<Isian | null>(null);
+  const [cari, setCari] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+
+  const muat = async () => {
+    const j = await kirim('/api/admin/membership', 'GET');
+    if (j.success) setDaftar(j.data as Baris[]);
+    else beri(j.message || 'Gagal memuat member', false);
+  };
+
+  useEffect(() => {
+    // pengambilan data awal; setState terjadi sesudah await
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    muat();
+    // sekali saat tab dibuka
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const jalankan = async (url: string, method: string, body?: unknown) => {
+    setSibuk(true);
+    const j = await kirim(url, method, body);
+    setSibuk(false);
+    beri(j.message || (j.success ? 'Disimpan' : 'Gagal'), j.success);
+    if (j.success) {
+      setForm(null);
+      await muat();
+      muatUlang();
+    }
+  };
+
+  const paketMode = (m: Member['mode']) => pusat.paket[m] ?? [];
+  const namaPaket = (m: Baris) => (m.paket ? paketMode(m.mode).find((p) => p.id === m.paket)?.nama ?? 'Paket dihapus' : 'Tanpa paket');
+  const ubah = (isi: Partial<Isian>) => setForm((f) => (f ? { ...f, ...isi } : f));
+  const teks = (kunci: 'namaUsaha' | 'pemilik' | 'hp' | 'alamat' | 'catatan', judul: string, lain?: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <label className={label}>
+      {judul}
+      <input value={form![kunci]} onChange={(e) => ubah({ [kunci]: e.target.value })} autoComplete="off" className={isian} {...lain} />
+    </label>
+  );
+  const q = cari.trim().toLowerCase();
+  const tampil = daftar?.filter((m) => !q || `${m.namaUsaha} ${m.pemilik} ${m.hp}`.toLowerCase().includes(q));
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <input
+          type="search"
+          value={cari}
+          onChange={(e) => setCari(e.target.value)}
+          placeholder="Cari usaha, pemilik, atau HP"
+          aria-label="Cari member"
+          className={`${isian} mt-0 sm:w-72`}
+        />
+        <button type="button" className={`${tombol} flex items-center gap-1.5`} onClick={() => setForm({ ...KOSONG })}>
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Member
+        </button>
+      </div>
+
+      {form && (
+        <form
+          className={`${kartu} space-y-3`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            jalankan('/api/admin/membership', form.id ? 'PUT' : 'POST', form);
+          }}
+        >
+          <h2 className="text-sm font-extrabold">{form.id ? 'Edit member' : 'Tambah member'}</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {teks('namaUsaha', 'Nama usaha', { required: true, maxLength: 80 })}
+            {teks('pemilik', 'Nama pemilik', { maxLength: 80 })}
+            {teks('hp', 'No. HP', { type: 'tel', maxLength: 30 })}
+            <label className={label}>
+              Mode
+              <select value={form.mode} onChange={(e) => ubah({ mode: e.target.value as Member['mode'], paket: '' })} className={isian}>
+                {MODES.map((m) => (
+                  <option key={m} value={m}>{MODE_LABEL[m]}</option>
+                ))}
+              </select>
+            </label>
+            <label className={label}>
+              Paket
+              <select value={form.paket} onChange={(e) => ubah({ paket: e.target.value })} className={isian}>
+                <option value="">Tanpa paket</option>
+                {paketMode(form.mode).map((p) => (
+                  <option key={p.id} value={p.id}>{p.nama}</option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className={label}>
+                Mulai
+                <input type="date" value={form.mulai ?? ''} onChange={(e) => ubah({ mulai: e.target.value || null })} className={isian} />
+              </label>
+              <label className={label}>
+                Berlaku sampai
+                <input type="date" value={form.sampai ?? ''} min={form.mulai ?? undefined} onChange={(e) => ubah({ sampai: e.target.value || null })} className={isian} />
+              </label>
+            </div>
+            {teks('alamat', 'Alamat aplikasinya', { type: 'url', placeholder: 'https://', maxLength: 200 })}
+            {teks('catatan', 'Catatan', { maxLength: 300 })}
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" disabled={sibuk} className={tombol}>{sibuk ? 'Menyimpan...' : 'Simpan'}</button>
+            <button type="button" className={tombolGaris} onClick={() => setForm(null)}>Batal</button>
+          </div>
+        </form>
+      )}
+
+      <section aria-label="Daftar membership" className={kartu}>
+        {!tampil ? (
+          <p className="text-sm text-slate-600">Memuat...</p>
+        ) : !tampil.length ? (
+          <p className="text-sm text-slate-600">{q ? 'Tidak ada member yang cocok.' : 'Belum ada member.'}</p>
+        ) : (
+          <ul className="divide-y divide-slate-200">
+            {tampil.map((m) => {
+              const s = statusMasa(m.sampai);
+              return (
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+                      {m.namaUsaha}
+                      <span className={`rounded-md px-1.5 py-0.5 text-[11px] ${s.warna}`}>{s.teks}</span>
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      {[m.pemilik, m.hp, MODE_LABEL[m.mode], namaPaket(m), m.sampai && `s.d. ${m.sampai}`].filter(Boolean).join(' · ')}
+                    </p>
+                    {(m.alamat || m.catatan) && (
+                      <p className="break-all text-xs text-slate-600">
+                        {m.alamat && <a href={m.alamat} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-violet-800 underline">{m.alamat}</a>}
+                        {m.catatan}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button type="button" disabled={sibuk} className={`${tombolGaris} flex items-center gap-1`} aria-label={`Edit ${m.namaUsaha}`} onClick={() => setForm({ ...m })}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={sibuk}
+                      className={`${tombolGaris} flex items-center gap-1 border-red-300 text-red-800 hover:bg-red-50`}
+                      aria-label={`Hapus ${m.namaUsaha}`}
+                      onClick={() => {
+                        if (window.confirm(`Hapus member "${m.namaUsaha}" dari daftar? Tidak bisa dibatalkan.`)) {
+                          jalankan(`/api/admin/membership?id=${m.id}`, 'DELETE');
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Hapus
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

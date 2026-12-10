@@ -499,6 +499,9 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
           if (!bolehLihat(parent.roles)) {
             return null;
           }
+          if (parent.href && ditolakPaket(kunci, parent.href, null, division)) {
+            return null;
+          }
 
           // Filter divisi parent
           if (parent.division && parent.division !== division) {
@@ -532,7 +535,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
           // Filter sub-items berdasarkan role & divisi
           const visibleSubItems = parent.items.filter((sub) => {
-            if (ditolakPaket(kunci, sub.href)) return false;
+            if (ditolakPaket(kunci, sub.href!, null, division)) return false;
             if (!bolehLihat(sub.roles)) return false;
             if (sub.division && sub.division !== division) return false;
             return true;

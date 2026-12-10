@@ -3,7 +3,7 @@ import { auth } from './config';
 import { NextResponse } from 'next/server';
 import { eq, sql } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
-import { ditolakPaket } from '@/shared/lib/langganan';
+import { ditolakPaket, kunciEfektif, type DaftarPaket, type PaketAktif } from '@/shared/lib/langganan';
 import { db } from '@/shared/lib/db';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
@@ -211,7 +211,7 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
       .select({
         role: users.role, rolesTambahan: users.rolesTambahan, aktif: users.aktif, namaLengkap: users.namaLengkap,
         divisi: users.divisiAssigned,
-        kunci: sql<string[] | null>`(SELECT kunci FROM langganan WHERE id = 1)`,
+        langganan: sql<{ paket: DaftarPaket; aktif: PaketAktif } | null>`(SELECT json_build_object('paket', paket, 'aktif', aktif) FROM langganan WHERE id = 1)`,
       })
       .from(users)
       .where(eq(users.username, user.username))
@@ -239,9 +239,13 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
     // Nama segar: log aktivitas tidak memakai nama lama yang tersimpan di token
     user.name = segar.namaLengkap;
     user.roles = rolesOf({ role: segar.role, roles: segar.rolesTambahan });
-    user.kunci = segar.kunci ?? [];
+    user.kunci = segar.langganan ? kunciEfektif(segar.langganan.paket, segar.langganan.aktif) : [];
     if (segar.role !== 'Administrator' && user.kunci.length) {
-      const alasan = ditolakPaket(user.kunci, (await headers()).get('x-jalur') ?? '', segar.divisi, (await cookies()).get('app_active_division')?.value);
+      const kepala = await headers();
+      const alasan = ditolakPaket(
+        user.kunci, kepala.get('x-jalur') ?? '', segar.divisi, (await cookies()).get('app_active_division')?.value,
+        kepala.get('x-metode') ?? 'GET'
+      );
       if (alasan) {
         return { authorized: false as const, user, userRole: segar.role as UserRole, response: NextResponse.json({ success: false, message: alasan }, { status: 403 }) };
       }
