@@ -1,136 +1,94 @@
 import { NextResponse } from 'next/server';
+import { desc, eq, or } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { cashOpname, logs } from '@/shared/lib/db/schema';
+import { cashOpname } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_POS } from '@/shared/lib/auth/rbac';
-import { desc } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
-import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
+import { BusinessError, errorResponse, resolveCabang } from '@/shared/lib/stock';
+import { bukaShift, omsetShift, tutupShift } from '@/shared/lib/shift-kasir';
 
 // ============================================================
-// API: /api/fnb/cash-opname
-// Rekonsiliasi Kas Laci Kasir Harian (Kas Seharusnya vs Fisik)
-// Hak Akses: Multi-Role POS (Kasir, Supervisor, Admin, Manager)
+// API: /api/fnb/cash-opname — shift kasir (buka, tutup) dan riwayatnya.
+// Kasir hanya melihat miliknya; pimpinan melihat semua dan boleh menutup shift akun lain.
 // ============================================================
+
+const PIMPINAN = ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum'];
 
 export async function GET() {
   try {
-    const authResult = await requireAuthRole(ROLES_POS);
-    if (!authResult.authorized) return authResult.response;
+    const auth = await requireAuthRole(ROLES_POS);
+    if (!auth.authorized) return auth.response;
+    const { user } = auth;
 
-    const { user } = authResult;
-    const isExecutive = roleUtamaDi(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum']);
+    // data lama menyimpan nama di created_by, shift menyimpan username
+    const nama = user.name || user.username;
+    const milik = roleUtamaDi(user, PIMPINAN)
+      ? undefined
+      : or(eq(cashOpname.createdBy, user.username), eq(cashOpname.createdBy, nama), eq(cashOpname.kasir, nama));
+    const list = await db.select().from(cashOpname).where(milik).orderBy(desc(cashOpname.tanggal)).limit(100);
+    const terbuka = await Promise.all(
+      list
+        .filter((s) => s.status === 'buka')
+        .map(async (s) => ({ ...s, milikSaya: s.createdBy === user.username, omset: await omsetShift(db, s.id) }))
+    );
 
-    let list = await db.select().from(cashOpname).orderBy(desc(cashOpname.tanggal)).limit(100);
-
-    // Privasi: Kasir bawahan hanya boleh melihat riwayat cash opname miliknya sendiri
-    if (!isExecutive) {
-      list = list.filter(
-        (i) => i.kasir === user.name || i.kasir === user.username || i.createdBy === user.username
-      );
-    }
-
-    // Hitung ringkasan hari ini
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const todayItems = list.filter((i) => new Date(i.tanggal) >= today);
-    const totalSelisih = todayItems.reduce((acc, c) => acc + Number(c.selisih || 0), 0);
+    const awalHari = new Date();
+    awalHari.setHours(0, 0, 0, 0);
+    const hariIni = list.filter((i) => new Date(i.tanggal) >= awalHari);
 
     return NextResponse.json({
       success: true,
       data: list,
+      terbuka,
       summary: {
-        totalSesiHariIni: todayItems.length,
-        totalSelisihHariIni: totalSelisih,
+        totalSesiHariIni: hariIni.length,
+        totalSelisihHariIni: hariIni.reduce((s, c) => s + Number(c.selisih || 0), 0),
       },
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err, 'SHIFT_GET');
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const authResult = await requireAuthRole(ROLES_POS);
-    if (!authResult.authorized) return authResult.response;
-
+    const auth = await requireAuthRole(ROLES_POS);
+    if (!auth.authorized) return auth.response;
+    const { user } = auth;
     const body = await req.json();
-    const {
-      shift = 'Shift 1',
-      kasir,
-      kasAwal = 0,
-      omsetTunai = 0,
-      kasKeluar = 0,
-      kasFisik = 0,
-      catatan = '',
-    } = body;
 
-    const parsedKasFisik = Number(kasFisik);
-    if (isNaN(parsedKasFisik) || parsedKasFisik < 0) {
-      return NextResponse.json(
-        { success: false, message: 'Nominal uang fisik kasir tidak boleh kosong atau negatif' },
-        { status: 400 }
+    if (body?.aksi === 'buka') {
+      const row = await db.transaction((tx) =>
+        bukaShift(tx, {
+          username: user.username,
+          nama: user.name || user.username,
+          cabang: resolveCabang(user, body.cabang),
+          shift: String(body.shift ?? ''),
+          kasAwal: Number(body.kasAwal),
+        })
       );
+      return NextResponse.json({ success: true, data: row, message: 'Shift dibuka' }, { status: 201 });
     }
 
-    const kasSeharusnya = Number(kasAwal) + Number(omsetTunai) - Number(kasKeluar);
-    const selisih = parsedKasFisik - kasSeharusnya;
+    if (body?.aksi === 'tutup') {
+      const id = String(body.id ?? '');
+      if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BusinessError('Shift tidak ditemukan', 404);
+      if (body.kasFisik === '' || body.kasFisik === null || body.kasFisik === undefined) throw new BusinessError('Uang fisik di laci wajib diisi');
+      const row = await db.transaction((tx) =>
+        tutupShift(tx, {
+          id,
+          username: user.username,
+          pimpinan: roleUtamaDi(user, PIMPINAN),
+          kasFisik: Number(body.kasFisik),
+          kasKeluar: Number(body.kasKeluar || 0),
+          catatan: String(body.catatan ?? ''),
+        })
+      );
+      return NextResponse.json({ success: true, data: row, message: 'Shift ditutup' });
+    }
 
-    let status = 'pas';
-    if (selisih > 0) status = 'lebih';
-    if (selisih < 0) status = 'kurang';
-
-    const user = authResult.user?.name || authResult.user?.username || 'Kasir';
-
-    const cabangKasir = (authResult.user as { cabang?: string })?.cabang;
-    const cabang = cabangKasir && cabangKasir !== 'ALL' ? cabangKasir : 'Pusat';
-    const selisihRp = Math.round(selisih * 100) / 100;
-
-    const row = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(cashOpname)
-      .values({
-        tanggal: new Date(),
-        shift,
-        kasir: kasir || user,
-        kasAwal: String(kasAwal),
-        omsetTunai: String(omsetTunai),
-        kasKeluar: String(kasKeluar),
-        kasSeharusnya: String(kasSeharusnya),
-        kasFisik: String(parsedKasFisik),
-        selisih: String(selisih),
-        status,
-        catatan,
-        createdBy: user,
-      })
-      .returning();
-
-    // Selisih laci (lebih/kurang) dibukukan ke Selisih Kas, pada akun kas yang dipegang kasir
-    const laci = await penerimaKas(tx, authResult.user?.username, 'tunai', 'FNB');
-    await posting(tx, {
-      tanggal: row.tanggal,
-      divisi: 'FNB',
-      cabang,
-      sumber: 'KAS_OPNAME',
-      referensi: row.id,
-      keterangan: `Selisih kas opname ${shift} (${kasir || user}): ${status}`,
-      user,
-      baris:
-        selisihRp > 0
-          ? [{ akun: laci.akun, debit: selisihRp, sales: laci.sales }, { akun: AKUN.SELISIH_KAS, kredit: selisihRp }]
-          : [{ akun: AKUN.SELISIH_KAS, debit: -selisihRp }, { akun: laci.akun, kredit: -selisihRp, sales: laci.sales }],
-    });
-
-    await tx.insert(logs).values({
-      user,
-      aksi: 'CASH_OPNAME',
-      detail: `Cash Opname ${shift} oleh ${kasir || user}: Fisik Rp ${parsedKasFisik.toLocaleString('id-ID')} vs Sistem Rp ${kasSeharusnya.toLocaleString('id-ID')} (Selisih: Rp ${selisih.toLocaleString('id-ID')})`,
-    });
-    return row;
-    });
-
-    return NextResponse.json({ success: true, data: row });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    throw new BusinessError('Aksi tidak dikenal');
+  } catch (err) {
+    return errorResponse(err, 'SHIFT_POST');
   }
 }

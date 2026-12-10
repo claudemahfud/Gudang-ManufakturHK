@@ -62,6 +62,7 @@ import CameraBarcodeScanner from '@/shared/components/ui/CameraBarcodeScanner';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import PilihMenu from './PilihMenu';
 import PesananFnb from './PesananFnb';
+import BarShift from './BarShift';
 import { barisBiaya, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN, type AturanKasir, type TipePesanan } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan, kelompokMenu, tambahanUntuk, tampilDiKasir } from '@/shared/lib/menu-fnb';
 
@@ -992,6 +993,7 @@ export default function PosView() {
             </div>
           </div>
 
+          {isFnb && <BarShift cabang={cabang} />}
           {isFnb && (
             <PesananFnb
               cabang={cabang}

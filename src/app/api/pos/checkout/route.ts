@@ -12,6 +12,7 @@ import { modeNonUmkm } from '@/shared/lib/mode';
 import { bagiProporsi, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN } from '@/shared/lib/kasir-hitung';
 import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 import { potongBahanSaatDipesan } from '@/shared/lib/menu-fnb-server';
+import { shiftUntukJual } from '@/shared/lib/shift-kasir';
 
 // ============================================================
 // API: /api/pos/checkout
@@ -157,6 +158,7 @@ export async function POST(req: Request) {
     // 4. Proses Transaksi Database (Atomic Transaction)
     await db.transaction(async (tx) => {
       trxId = await nomorUrut(tx, 'POS');
+      const shiftId = fnb ? await shiftUntukJual(tx, user.username, finalCabang) : null;
       let totalHpp = 0;
       let totalOverhead = 0; // biaya lain resep dari menu 'saat_dipesan'
       for (const [i, item] of lines.entries()) {
@@ -188,6 +190,8 @@ export async function POST(req: Request) {
             pakaiBahan,
             tipePesanan: tipe,
             meja: nomorMeja,
+            metodeBayar: metodePembayaran,
+            shiftId,
             biayaKasir: fnb ? { layanan: bagian[0][i], pajak: bagian[1][i], pembulatan: bagian[2][i] } : null,
             pelanggan,
             salesman: cashierName,
