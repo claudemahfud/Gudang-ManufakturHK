@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ROUTES } from '@/router/routes';
+import { jalurLogin, slugDariUrl } from '@/shared/lib/tenant-klien';
 import { KeyRound, CheckCircle2, ArrowLeft } from 'lucide-react';
 
 // ============================================================
@@ -29,7 +29,7 @@ export default function ForgotPassword() {
       const res = await fetch('/api/auth/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, slug: slugDariUrl() }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message || 'Gagal mengirim OTP');
@@ -49,7 +49,7 @@ export default function ForgotPassword() {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp, newPassword }),
+        body: JSON.stringify({ email, otp, newPassword, slug: slugDariUrl() }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message || 'OTP tidak valid atau sudah kadaluarsa');
@@ -128,14 +128,14 @@ export default function ForgotPassword() {
             <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
             <p className="text-gray-900 font-semibold mb-1 text-sm">Password Berhasil Diperbarui</p>
             <p className="text-xs text-gray-500 mb-6">Silakan kembali masuk menggunakan kredensial baru Anda.</p>
-            <button onClick={() => router.push(ROUTES.LOGIN)}
+            <button onClick={() => router.push(jalurLogin())}
               className="w-full py-2.5 bg-gray-900 hover:bg-black text-white font-semibold rounded-xl transition text-sm">
               Ke Halaman Login
             </button>
           </div>
         )}
 
-        <a href={ROUTES.LOGIN} className="flex items-center justify-center text-xs text-gray-500 hover:text-gray-900 mt-6 transition">
+        <a href="/login" onClick={(e) => { e.preventDefault(); router.push(jalurLogin()); }} className="flex items-center justify-center text-xs text-gray-500 hover:text-gray-900 mt-6 transition">
           <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Kembali ke Login
         </a>
       </div>

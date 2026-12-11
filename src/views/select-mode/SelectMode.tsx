@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import { jalurLogin } from '@/shared/lib/tenant-klien';
 import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
 import { ROUTES } from '@/router/routes';
 import {
@@ -76,7 +77,7 @@ export default function SelectMode() {
         </div>
 
         <button
-          onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })}
+          onClick={() => signOut({ callbackUrl: jalurLogin() })}
           className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-300 hover:text-white hover:border-slate-700 transition-all text-xs font-semibold shrink-0 touch-manipulation active:scale-95"
           title="Keluar dari Akun"
         >

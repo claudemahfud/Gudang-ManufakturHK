@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
+import { denganSlugBadan } from '@/shared/lib/tenant';
 import { users, otpCodes, logs } from '@/shared/lib/db/schema';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { hashPassword, tokenHashEquals } from '@/shared/lib/auth/password';
@@ -12,7 +13,7 @@ const invalidOtp = () =>
     { status: 400 }
   );
 
-export async function POST(req: Request) {
+async function proses(req: Request) {
   try {
     const body = await req.json();
     const email = normalizeEmail(body?.email);
@@ -109,3 +110,5 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export const POST = (req: Request) => denganSlugBadan(req, () => proses(req), invalidOtp);

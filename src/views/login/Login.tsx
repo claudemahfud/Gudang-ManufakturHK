@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ROUTES } from '@/router/routes';
+import { slugDariUrl } from '@/shared/lib/tenant-klien';
 import {
   Boxes,
   Eye,
@@ -41,6 +42,7 @@ export default function Login() {
       const result = await signIn('credentials', {
         username: form.username,
         password: form.password,
+        slug: slugDariUrl(),
         redirect: false,
       });
 

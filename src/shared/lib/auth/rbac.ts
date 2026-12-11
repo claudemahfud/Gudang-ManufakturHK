@@ -5,6 +5,8 @@ import { eq, sql } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
 import { ditolakPaket, kunciEfektif, type DaftarPaket, type PaketAktif } from '@/shared/lib/langganan';
 import { db } from '@/shared/lib/db';
+import { dbPusat } from '@/shared/lib/db/pusat';
+import { kunciTenant, slugAktif } from '@/shared/lib/tenant';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
 import { modeDiizinkan, peranUmkmBerubah } from '@/shared/lib/mode';
@@ -207,7 +209,20 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
   const user = session.user as any;
   // Role dibaca ulang dari DB: role yang dicabut / akun yang dinonaktifkan langsung berlaku di API
   if (user.username) {
-    const [segar] = await db
+    // Akun member hanya sah di databasenya sendiri; Administrator (tanpa slug) selalu dibaca dari database utama,
+    // juga saat ia bekerja di dalam member lewat denganTenant (Edit member).
+    const tenant = await slugAktif();
+    const slugToken: string | null = user.slug || null;
+    if (slugToken !== tenant && !(user.role === 'Administrator' && !slugToken)) {
+      return {
+        authorized: false as const,
+        user: null,
+        userRole: null,
+        response: NextResponse.json({ success: false, message: 'Sesi tidak cocok dengan alamat usaha ini. Silakan login ulang.' }, { status: 401 }),
+      };
+    }
+    const dbIdentitas = slugToken ? db : dbPusat;
+    const [segar] = await dbIdentitas
       .select({
         role: users.role, rolesTambahan: users.rolesTambahan, aktif: users.aktif, namaLengkap: users.namaLengkap,
         divisi: users.divisiAssigned,
@@ -239,7 +254,7 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
     // Nama segar: log aktivitas tidak memakai nama lama yang tersimpan di token
     user.name = segar.namaLengkap;
     user.roles = rolesOf({ role: segar.role, roles: segar.rolesTambahan });
-    user.kunci = segar.langganan ? kunciEfektif(segar.langganan.paket, segar.langganan.aktif) : [];
+    user.kunci = slugToken ? await kunciTenant(slugToken) : segar.langganan ? kunciEfektif(segar.langganan.paket, segar.langganan.aktif) : [];
     if (segar.role !== 'Administrator' && user.kunci.length) {
       const kepala = await headers();
       const alasan = ditolakPaket(

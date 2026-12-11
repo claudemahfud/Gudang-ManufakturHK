@@ -2,8 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useSession, signOut } from 'next-auth/react';
+import { jalurLogin } from '@/shared/lib/tenant-klien';
 import type { UserRole } from '@/shared/types';
-import { ROUTES } from '@/router/routes';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, modeDiizinkan, type ModeUsaha } from '@/shared/lib/mode';
 
@@ -197,7 +197,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('app_active_cabang');
     document.cookie = `${COOKIE_NAME}=; path=/; max-age=0`;
     document.cookie = `${CABANG_COOKIE_NAME}=; path=/; max-age=0`;
-    signOut({ callbackUrl: ROUTES.LOGIN });
+    signOut({ callbackUrl: jalurLogin() });
   };
 
   const isManufaktur = division === 'MANUFAKTUR';

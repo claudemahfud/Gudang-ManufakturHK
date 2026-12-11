@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { MODE_LABEL, PILIHAN_MODE, rolePerMode, type PilihanMode } from '@/shared/lib/langganan';
+import type { ModeUsaha } from '@/shared/lib/mode';
 import { isian, kartu, kirim, label, tombol, tombolGaris, type Pesan, type Pusat } from './umum';
 
 interface Akun {
@@ -15,7 +16,9 @@ interface Akun {
 
 const namaMode = (m: string | null) => (m && m in MODE_LABEL ? MODE_LABEL[m as keyof typeof MODE_LABEL] : 'Semua Mode');
 
-export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri: Pesan; muatUlang: () => void }) {
+/** `member`: kelola akun SATU member (database miliknya) dari Edit member; tanpa itu = akun database utama. */
+export default function TabAkun({ pusat, beri, muatUlang, member }: { pusat: Pusat; beri: Pesan; muatUlang: () => void; member?: { id: number; mode: ModeUsaha } }) {
+  const dasar = member ? `/api/admin/membership/${member.id}/akun` : '/api/users';
   const [akun, setAkun] = useState<Akun[] | null>(null);
   const [mode, setMode] = useState<PilihanMode | ''>('');
   const [role, setRole] = useState('');
@@ -29,10 +32,10 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
   const [batas, setBatas] = useState(pusat.batasAkun ? String(pusat.batasAkun) : '');
 
   const muat = useCallback(async () => {
-    const j = await kirim('/api/users', 'GET');
+    const j = await kirim(dasar, 'GET');
     if (j.success) setAkun(j.data as Akun[]);
     else beri(j.message || 'Gagal memuat akun', false);
-  }, [beri]);
+  }, [beri, dasar]);
 
   useEffect(() => {
     // pengambilan data awal; setState terjadi sesudah await
@@ -57,7 +60,7 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
   const tambah = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await jalankan(
-      '/api/users', 'POST',
+      dasar, 'POST',
       { username, namaLengkap: nama.trim(), role, password, divisiAssigned: mode, cabang },
       `Akun @${username.trim().toLowerCase()} dibuat`
     );
@@ -72,24 +75,27 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
   };
 
   const daftarRole = mode ? rolePerMode(mode) : [];
-  const alamat = (a: Akun) => `/api/users/${encodeURIComponent(a.username)}`;
-  const modeTerbuka = PILIHAN_MODE.filter((m) => !pusat.kunci.includes(`MODE:${m}`));
+  const alamat = (a: Akun) => `${dasar}/${encodeURIComponent(a.username)}`;
+  // Member hanya punya satu mode: pimpinan (Semua Mode) dan operasional mode itu; kunci paket pusat tidak berlaku
+  const modeTerbuka = PILIHAN_MODE.filter((m) => (member ? m === 'ALL' || m === member.mode : !pusat.kunci.includes(`MODE:${m}`)));
 
   return (
     <>
-      <form
-        className={`${kartu} flex flex-wrap items-end gap-2`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          jalankan('/api/admin/pusat', 'PUT', { batasAkun: batas ? Number(batas) : null }, 'Batas akun disimpan');
-        }}
-      >
-        <label className={label}>
-          Batas akun aktif (kosong = tanpa batas, terpakai {pusat.akunAktif})
-          <input type="number" min={1} max={10000} value={batas} onChange={(e) => setBatas(e.target.value)} className={isian} />
-        </label>
-        <button type="submit" disabled={sibuk} className={tombol}>Simpan batas</button>
-      </form>
+      {!member && (
+        <form
+          className={`${kartu} flex flex-wrap items-end gap-2`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            jalankan('/api/admin/pusat', 'PUT', { batasAkun: batas ? Number(batas) : null }, 'Batas akun disimpan');
+          }}
+        >
+          <label className={label}>
+            Batas akun aktif (kosong = tanpa batas, terpakai {pusat.akunAktif})
+            <input type="number" min={1} max={10000} value={batas} onChange={(e) => setBatas(e.target.value)} className={isian} />
+          </label>
+          <button type="submit" disabled={sibuk} className={tombol}>Simpan batas</button>
+        </form>
+      )}
 
       <form onSubmit={tambah} className={`${kartu} space-y-3`}>
         <h2 className="text-sm font-extrabold">Tambah akun</h2>
@@ -142,11 +148,15 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
               {mode !== 'UMKM' && (
                 <label className={label}>
                   Cabang
-                  <select value={cabang} onChange={(e) => setCabang(e.target.value)} className={isian}>
-                    {[...new Set(['Pusat', ...pusat.cabang])].map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
+                  {member ? (
+                    <input value={cabang} onChange={(e) => setCabang(e.target.value)} list={`cabang-${member.id}`} className={isian} />
+                  ) : (
+                    <select value={cabang} onChange={(e) => setCabang(e.target.value)} className={isian}>
+                      {[...new Set(['Pusat', ...pusat.cabang])].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  )}
                 </label>
               )}
             </div>
@@ -159,6 +169,11 @@ export default function TabAkun({ pusat, beri, muatUlang }: { pusat: Pusat; beri
 
       <section aria-labelledby="daftar-akun" className={kartu}>
         <h2 id="daftar-akun" className="text-sm font-extrabold">Daftar akun</h2>
+        {member && akun && (
+          <datalist id={`cabang-${member.id}`}>
+            {[...new Set(['Pusat', ...akun.map((a) => a.cabang || 'Pusat')])].map((c) => <option key={c} value={c} />)}
+          </datalist>
+        )}
         {!akun ? (
           <p className="mt-2 text-sm text-slate-600">Memuat...</p>
         ) : (

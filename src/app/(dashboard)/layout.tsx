@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useJalur } from '@/shared/lib/tenant-klien';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { ruteUmkmDiizinkan } from '@/shared/lib/mode';
@@ -78,7 +79,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       .catch(() => {});
     // sekali per pemuatan halaman (dijaga ref)
   }, [adaSesi, namaSesi, update]);
-  const pathname = usePathname();
+  const pathname = useJalur();
   const router = useRouter();
   const { isUmkm, siap, division } = useDivision();
   const kunci = useKunci();

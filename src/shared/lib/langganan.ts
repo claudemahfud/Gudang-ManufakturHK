@@ -175,7 +175,29 @@ export function buatSlug(namaUsaha: string): string {
   return String(namaUsaha).toLowerCase().replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+/, '').slice(0, 60);
 }
 
-export const slugTerlarang = (slug: string) => !slug || SLUG_TERLARANG.has(slug) || /^\.+$/.test(slug);
+const BERKAS_STATIS = /\.(png|jpe?g|svg|webp|ico|gif|json|webmanifest|js|css|map|txt|xml|woff2?)$/i;
+
+export const slugTerlarang = (slug: string) => !slug || SLUG_TERLARANG.has(slug) || /^\.+$/.test(slug) || BERKAS_STATIS.test(slug);
+
+/**
+ * Pisahkan awalan slug member dari jalur: "/tokomaju/sales" -> { slug: "tokomaju", rest: "/sales" }.
+ * Jalur API, nama halaman bawaan, dan berkas statis tidak pernah dianggap slug.
+ */
+export function uraiJalur(pathname: string): { slug: string | null; rest: string } {
+  const m = /^\/([^/]+)(\/.*)?$/.exec(pathname);
+  if (!m || slugTerlarang(m[1])) return { slug: null, rest: pathname };
+  return { slug: m[1], rest: m[2] || '/' };
+}
+
+/**
+ * Kunci paket SATU member (dari barisnya di membership): mode lain tertutup, paket + masa aktif
+ * mengikuti kunciEfektif. Paket kosong = semua fitur mode itu terbuka.
+ */
+export function kunciMember(m: { mode: ModeUsaha; paket: string; sampai: string | null }, katalog: DaftarPaket, kini = hariIni()): string[] {
+  const aktif: PaketAktif = { [m.mode]: { paket: m.paket, sampai: m.sampai } };
+  const lain = MODES.filter((x) => x !== m.mode).map((x) => `MODE:${x}`);
+  return [...lain, ...kunciEfektif(katalog, aktif, kini)];
+}
 
 export interface Member {
   namaUsaha: string;
