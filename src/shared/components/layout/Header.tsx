@@ -1,6 +1,7 @@
 'use client';
 
 import { signOut, useSession } from 'next-auth/react';
+import { jalurLogin } from '@/shared/lib/tenant-klien';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -290,7 +291,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
             <div className="pt-1 border-t border-gray-100">
               <button
                 type="button"
-                onClick={() => signOut({ callbackUrl: '/login' })}
+                onClick={() => signOut({ callbackUrl: jalurLogin() })}
                 className="w-full flex items-center gap-2.5 text-left px-4 py-2 text-xs font-bold text-red-600 hover:bg-red-50 transition"
               >
                 <LogOut className="w-3.5 h-3.5" />

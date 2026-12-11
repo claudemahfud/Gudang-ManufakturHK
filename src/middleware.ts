@@ -4,7 +4,8 @@ import { NextResponse } from 'next/server';
 import { ROUTES } from '@/router/routes';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, ruteUmkmDiizinkan } from '@/shared/lib/mode';
-import { ruteAdminDiizinkan } from '@/shared/lib/langganan';
+import { ruteAdminDiizinkan, uraiJalur } from '@/shared/lib/langganan';
+import { HEADER_TENANT, tandaiSlug } from '@/shared/lib/tenant-tanda';
 
 // ============================================================
 // MIDDLEWARE — Edge-compatible Auth Guard + Role Based
@@ -64,20 +65,35 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/api/laporan/penjualan': ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Kepala Gudang', 'Admin Salesman', 'Finance & Accounting'],
 };
 
-export default auth((req: any) => {
-  const { pathname } = req.nextUrl;
+export default auth(async (req: any) => {
+  const { pathname: jalurAsli, search } = req.nextUrl;
   const session = req.auth;
-  const isApiRoute = pathname.startsWith('/api/');
+  const isApiRoute = jalurAsli.startsWith('/api/');
+  const slugSesi: string = (session?.user as { slug?: string } | undefined)?.slug || '';
 
-  // Jalur asli diteruskan ke handler (kunci paket di requireAuthRole); nilai kiriman klien selalu ditimpa
+  // Alamat member: hikimori.com/<slug>/halaman. Halaman diproses sebagai /halaman (tanpa slug) lalu
+  // dirutekan ulang (rewrite) ke berkas halaman aslinya; browser tetap menampilkan /<slug>/halaman.
+  const { slug: slugUrl, rest } = uraiJalur(jalurAsli);
+  const pathname = slugUrl ? rest : jalurAsli;
+  const awalan = slugUrl ? `/${slugUrl}` : '';
+  const ke = (jalur: string) => NextResponse.redirect(new URL(jalur, req.nextUrl.origin));
+
+  // Jalur asli (tanpa slug) diteruskan ke handler (kunci paket di requireAuthRole). Nilai kiriman klien selalu
+  // ditimpa; x-tenant hanya dipasang di sini, bertanda tangan, dan berasal dari token sesi.
   const kepala = new Headers(req.headers);
   kepala.set('x-jalur', pathname);
   kepala.set('x-metode', req.method);
-  const lanjut = () => NextResponse.next({ request: { headers: kepala } });
+  kepala.delete(HEADER_TENANT);
+  const lanjut = async (tenant?: string) => {
+    if (tenant) kepala.set(HEADER_TENANT, await tandaiSlug(tenant));
+    return slugUrl
+      ? NextResponse.rewrite(new URL(pathname + search, req.nextUrl.origin), { request: { headers: kepala } })
+      : NextResponse.next({ request: { headers: kepala } });
+  };
 
-  // Izinkan route publik dan api internal NextAuth
+  // Izinkan route publik dan api internal NextAuth (halaman login member membawa slug dari alamatnya)
   if (PUBLIC_ROUTES.some((r) => pathname.startsWith(r)) || pathname.startsWith('/api/auth')) {
-    return NextResponse.next();
+    return lanjut(slugUrl ?? undefined);
   }
 
   // Redirect atau response 401 bila belum authenticated
@@ -88,38 +104,43 @@ export default auth((req: any) => {
         { status: 401 }
       );
     }
-    const loginUrl = new URL(ROUTES.LOGIN, req.nextUrl.origin);
+    const loginUrl = new URL(`${awalan}${ROUTES.LOGIN}`, req.nextUrl.origin);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
+  // Alamat harus milik sesi: akun member hanya boleh di /<slugnya>, akun database utama hanya di jalur tanpa slug
+  if (slugUrl !== null && slugUrl !== slugSesi) return ke(`${slugSesi ? `/${slugSesi}` : ''}${pathname}${search}`);
+  if (slugUrl === null && slugSesi && !isApiRoute) return ke(`/${slugSesi}${pathname}${search}`);
+
   // Cek otorisasi role (prefix matching untuk nested route)
   const userRole = (session.user as any)?.role;
   const sesiUser = session.user as { role?: string; roles?: string[] };
+  const tenant = slugSesi || undefined;
 
   // Pengelola UMKM: ditolak secara bawaan di luar daftar izin Mode UMKM (mode.ts)
   if (userRole === ROLE_UMKM) {
     // Rute dalam daftar izin dijaga Mode di server; ROUTE_ROLES di bawah milik Mode lain
-    if (ruteUmkmDiizinkan(pathname)) return lanjut();
+    if (ruteUmkmDiizinkan(pathname)) return lanjut(tenant);
     if (isApiRoute) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Akun ini hanya untuk Mode Gudang UMKM.' },
         { status: 403 }
       );
     }
-    return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
+    return ke(`${awalan}${ROUTES.DASHBOARD}`);
   }
 
   // Administrator: pusat kendali saja. Semua halaman & API data usaha ditolak secara bawaan.
   if (userRole === 'Administrator') {
-    if (ruteAdminDiizinkan(pathname)) return lanjut();
+    if (ruteAdminDiizinkan(pathname)) return lanjut(tenant);
     if (isApiRoute) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak. Akun Administrator tidak membuka data usaha.' },
         { status: 403 }
       );
     }
-    return NextResponse.redirect(new URL(ROUTES.ADMIN, req.nextUrl.origin));
+    return ke(`${awalan}${ROUTES.ADMIN}`);
   }
 
   const matchedRoute = Object.keys(ROUTE_ROLES).find(
@@ -137,12 +158,11 @@ export default auth((req: any) => {
         { status: 403 }
       );
     }
-    return NextResponse.redirect(new URL(ROUTES.DASHBOARD, req.nextUrl.origin));
+    return ke(`${awalan}${ROUTES.DASHBOARD}`);
   }
 
-  return lanjut();
+  return lanjut(tenant);
 });
-
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico|api/public|api/auth).*)'],
 };

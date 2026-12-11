@@ -1,0 +1,2 @@
+-- Batas akun aktif per member (kosong = tanpa batas). Dipakai bila paket member membatasi jumlah akun.
+ALTER TABLE membership ADD COLUMN IF NOT EXISTS batas_akun integer CHECK (batas_akun IS NULL OR batas_akun > 0);

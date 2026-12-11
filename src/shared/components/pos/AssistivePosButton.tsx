@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useJalur } from '@/shared/lib/tenant-klien';
 import { ROUTES } from '@/router/routes';
 import { ShoppingBag, Sparkles } from 'lucide-react';
 import { useDivision } from '@/shared/context/DivisionContext';
@@ -44,7 +44,7 @@ function tinggiLayar() {
 }
 
 export default function AssistivePosButton() {
-  const pathname = usePathname();
+  const pathname = useJalur();
   const { isUmkm } = useDivision();
   const [isHovered, setIsHovered] = useState(false);
   // Server & hidrasi awal: mode desktop; setelah itu mengikuti media query

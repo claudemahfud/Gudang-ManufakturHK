@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
+import { denganSlugBadan } from '@/shared/lib/tenant';
 import { users, otpCodes } from '@/shared/lib/db/schema';
 import { and, eq, sql } from 'drizzle-orm';
 import { sha256Hex } from '@/shared/lib/auth/password';
@@ -18,7 +19,7 @@ const GENERIC_RESPONSE = {
   message: 'Jika email terdaftar, kode OTP telah dikirimkan ke email tersebut.',
 };
 
-export async function POST(req: Request) {
+async function proses(req: Request) {
   try {
     const { email: rawEmail } = await req.json();
     const email = normalizeEmail(rawEmail);
@@ -69,3 +70,5 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export const POST = (req: Request) => denganSlugBadan(req, () => proses(req), () => NextResponse.json(GENERIC_RESPONSE));

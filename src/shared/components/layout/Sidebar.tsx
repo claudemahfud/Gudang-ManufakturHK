@@ -8,7 +8,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useJalur } from '@/shared/lib/tenant-klien';
 import { ROUTES } from '@/router/routes';
 import type { UserRole } from '@/shared/types';
 import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
@@ -369,7 +370,7 @@ interface SidebarProps {
 
 export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
   const bolehLihat = (roles?: string[]) => !roles || userRoles.length === 0 || roles.some((r) => userRoles.includes(r));
-  const pathname = usePathname();
+  const pathname = useJalur();
   const router = useRouter();
   const kunci = useKunci();
   const {

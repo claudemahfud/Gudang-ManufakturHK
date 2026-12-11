@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { jalurLogin } from '@/shared/lib/tenant-klien';
 import Bingkai from '@/shared/components/ui/Bingkai';
 
 /**
@@ -45,7 +46,7 @@ export default function SesiHabis() {
             onClick={() => {
               // muat penuh disengaja: status sesi lama di memori ikut terbuang
               // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-              window.location.href = `/login?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
+              window.location.href = `${jalurLogin()}?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
             }}
             className="h-11 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
           >

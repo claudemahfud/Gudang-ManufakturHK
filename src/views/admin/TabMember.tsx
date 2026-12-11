@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { buatSlug, HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
 import { PanelBackup } from './TabBackup';
+import PanelMember from './PanelMember';
 import { isian, kartu, kirim, label, tombol, tombolGaris, type Pesan, type Pusat } from './umum';
 
-type Baris = Member & { id: number; slug: string; dbInfo: string; dbTersambung: boolean };
-type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean };
+type Baris = Member & { id: number; slug: string; dbInfo: string; dbTersambung: boolean; batasAkun: number | null };
+type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean; batasAkun?: number | null };
 
 const KOSONG: Isian = { namaUsaha: '', pemilik: '', hp: '', mode: 'MANUFAKTUR', paket: '', mulai: null, sampai: null, alamat: '', catatan: '' };
 
@@ -119,11 +120,15 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
                 <input type="date" value={form.sampai ?? ''} min={form.mulai ?? undefined} onChange={(e) => ubah({ sampai: e.target.value || null })} className={isian} />
               </label>
             </div>
+            <label className={label}>
+              Batas akun aktif (kosong = tanpa batas)
+              <input type="number" min={1} max={100000} value={form.batasAkun ?? ''} onChange={(e) => ubah({ batasAkun: e.target.value ? Number(e.target.value) : null })} className={isian} />
+            </label>
             {teks('alamat', 'Domain member (opsional)', { type: 'url', placeholder: 'https://', maxLength: 200 })}
             {teks('catatan', 'Catatan', { maxLength: 300 })}
           </div>
           <p className="text-xs text-slate-600">
-            Alamat di domain utama: <strong>/{buatSlug(form.namaUsaha) || '...'}</strong>. Nama usaha juga menjadi Nama Perusahaan di profil member.
+            Alamat di domain utama: <strong>/{buatSlug(form.namaUsaha) || '...'}</strong> (halaman: /{buatSlug(form.namaUsaha) || '...'}/dashboard, /sales, dan seterusnya). Nama usaha juga menjadi Nama Perusahaan di profil member. Mengubah nama usaha mengubah alamat: pengguna member perlu login ulang.
           </p>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <h3 className="text-xs font-extrabold">Database Supabase {form.namaUsaha}</h3>
@@ -162,6 +167,10 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
         </form>
       )}
 
+      {form?.id && form.dbTersambung && (
+        <PanelMember key={form.id} beri={beri} muatUlang={muatUlang} pusat={pusat} member={{ id: form.id, nama: form.namaUsaha, mode: form.mode }} />
+      )}
+
       <section aria-label="Daftar membership" className={kartu}>
         {!tampil ? (
           <p className="text-sm text-slate-600">Memuat...</p>
@@ -180,6 +189,10 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
                     </p>
                     <p className="text-xs text-slate-600">
                       {[m.pemilik, m.hp, MODE_LABEL[m.mode], namaPaket(m), m.sampai && `s.d. ${m.sampai}`].filter(Boolean).join(' · ')}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Alamat: <a href={`/${m.slug}/login`} target="_blank" rel="noreferrer" className="font-semibold text-violet-800 underline">/{m.slug}</a>
+                      {m.dbTersambung ? '' : ' · database belum tersambung'}
                     </p>
                     {(m.alamat || m.catatan) && (
                       <p className="break-all text-xs text-slate-600">

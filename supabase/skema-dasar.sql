@@ -1,0 +1,1076 @@
+-- Skema dasar aplikasi (dibuat otomatis oleh scripts/skema-dasar.mjs; jangan diubah tangan).
+-- BASELINE-SAMPAI: 035
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE SEQUENCE IF NOT EXISTS "master_cabang_id_seq" AS integer INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1;
+CREATE SEQUENCE IF NOT EXISTS "membership_id_seq" AS integer INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1;
+
+CREATE TABLE IF NOT EXISTS "akun" (
+  "kode" character varying(10) NOT NULL,
+  "nama" character varying(120) NOT NULL,
+  "tipe" character varying(12) NOT NULL,
+  "saldo_normal" character(1) NOT NULL,
+  "induk" character varying(10),
+  "kelompok" character varying(40) NOT NULL,
+  "arus_kas" character varying(10),
+  "posting" boolean DEFAULT true NOT NULL,
+  "urutan" integer DEFAULT 0 NOT NULL,
+  "aktif" boolean DEFAULT true NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "armada" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "nopol" character varying(20) NOT NULL,
+  "jenis" character varying(50),
+  "kapasitas" character varying(50),
+  "status" character varying(20) DEFAULT 'aktif'::character varying NOT NULL,
+  "keterangan" text,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "barang_keluar" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "trx_id" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "satuan" character varying(20) DEFAULT 'pcs'::character varying NOT NULL,
+  "harga_jual" numeric(15,2) DEFAULT 0,
+  "total" numeric(15,2) DEFAULT 0,
+  "pelanggan" character varying(150),
+  "salesman" character varying(100),
+  "diskon" numeric(5,2) DEFAULT 0,
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "channel" character varying(30) DEFAULT 'GROSIR'::character varying NOT NULL,
+  "hpp" numeric(15,2) DEFAULT 0 NOT NULL,
+  "pakai_bahan" jsonb,
+  "tipe_pesanan" character varying(20),
+  "meja" character varying(30),
+  "biaya_kasir" jsonb,
+  "metode_bayar" character varying(15),
+  "shift_id" uuid,
+  "promo_kasir" jsonb
+);
+
+CREATE TABLE IF NOT EXISTS "barang_masuk" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "satuan" character varying(20) DEFAULT 'pcs'::character varying NOT NULL,
+  "harga_beli" numeric(15,2) DEFAULT 0,
+  "supplier" character varying(150),
+  "no_faktur" character varying(100),
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "skema_bayar" character varying(30) DEFAULT 'lunas'::character varying,
+  "jatuh_tempo" timestamp without time zone,
+  "total_beli" numeric(15,2) DEFAULT 0,
+  "jenis" character varying(30) DEFAULT 'PEMBELIAN'::character varying NOT NULL,
+  "diterima_oleh" character varying(100),
+  "foto_penerimaan" text,
+  "nama_pasar" character varying(150),
+  "sumber_beli" character varying(10) DEFAULT 'suplier'::character varying NOT NULL,
+  "metode_bayar" character varying(10) DEFAULT 'tunai'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "barang_rusak" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "diterima_oleh" character varying(100),
+  "foto_penerimaan" text
+);
+
+CREATE TABLE IF NOT EXISTS "biaya_lampiran" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "biaya_id" uuid NOT NULL,
+  "jenis" character varying(10) DEFAULT 'nota'::character varying NOT NULL,
+  "data" text NOT NULL,
+  "oleh" character varying(50) NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "biaya_operasional" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "kategori" character varying(100) NOT NULL,
+  "jumlah" numeric(15,2) NOT NULL,
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "akun_kode" character varying(10),
+  "metode" character varying(20) DEFAULT 'tunai'::character varying NOT NULL,
+  "keuangan_id" uuid,
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "setoran_id" uuid,
+  "no_biaya" character varying(30),
+  "username" character varying(50),
+  "sumber" character varying(20) DEFAULT 'kantor'::character varying NOT NULL,
+  "status" character varying(20) DEFAULT 'disetujui'::character varying NOT NULL,
+  "nota_fisik" boolean DEFAULT false NOT NULL,
+  "diproses_oleh" character varying(50),
+  "diproses_at" timestamp without time zone,
+  "alasan_tolak" text,
+  "reimburse_oleh" character varying(50),
+  "reimburse_at" timestamp without time zone,
+  "reimburse_metode" character varying(20)
+);
+
+CREATE TABLE IF NOT EXISTS "cash_opname" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "shift" character varying(50) DEFAULT 'Shift 1'::character varying NOT NULL,
+  "kasir" character varying(100) NOT NULL,
+  "kas_awal" numeric(15,2) DEFAULT 0 NOT NULL,
+  "omset_tunai" numeric(15,2) DEFAULT 0 NOT NULL,
+  "kas_keluar" numeric(15,2) DEFAULT 0 NOT NULL,
+  "kas_seharusnya" numeric(15,2) DEFAULT 0 NOT NULL,
+  "kas_fisik" numeric(15,2) DEFAULT 0 NOT NULL,
+  "selisih" numeric(15,2) DEFAULT 0 NOT NULL,
+  "status" character varying(30) DEFAULT 'pas'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "ditutup_pada" timestamp without time zone
+);
+
+CREATE TABLE IF NOT EXISTS "diskon_request" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "salesman" character varying(100) NOT NULL,
+  "pelanggan" character varying(150) NOT NULL,
+  "sku" character varying(50),
+  "nama_barang" character varying(150),
+  "qty" integer,
+  "diskon_pct" numeric(5,2),
+  "alasan" text,
+  "status" character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+  "approved_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "faktur_penjualan" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_faktur" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone NOT NULL,
+  "jatuh_tempo" timestamp without time zone,
+  "pelanggan" character varying(150) NOT NULL,
+  "pelanggan_id" uuid,
+  "telepon" character varying(30),
+  "alamat" text,
+  "salesman" character varying(100),
+  "subtotal" numeric(15,2) DEFAULT 0 NOT NULL,
+  "diskon_faktur" numeric(15,2) DEFAULT 0 NOT NULL,
+  "ppn_persen" numeric(5,2) DEFAULT 0 NOT NULL,
+  "ppn" numeric(15,2) DEFAULT 0 NOT NULL,
+  "ongkir" numeric(15,2) DEFAULT 0 NOT NULL,
+  "grand_total" numeric(15,2) DEFAULT 0 NOT NULL,
+  "metode_bayar" character varying(20) DEFAULT 'tunai'::character varying NOT NULL,
+  "dibayar" numeric(15,2) DEFAULT 0 NOT NULL,
+  "sisa_piutang" numeric(15,2) DEFAULT 0 NOT NULL,
+  "status" character varying(20) DEFAULT 'lunas'::character varying NOT NULL,
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "hutang_bayar" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "hutang_id" uuid NOT NULL,
+  "tanggal" timestamp without time zone NOT NULL,
+  "jumlah" numeric(15,2) NOT NULL,
+  "metode" character varying(20) DEFAULT 'tunai'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now() NOT NULL,
+  "jurnal_id" uuid,
+  "dibatalkan_pada" timestamp without time zone,
+  "dibatalkan_oleh" character varying(50)
+);
+
+CREATE TABLE IF NOT EXISTS "hutang_supplier" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "supplier" character varying(150) NOT NULL,
+  "no_faktur" character varying(100),
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "jatuh_tempo" timestamp without time zone,
+  "total_hutang" numeric(15,2) DEFAULT 0 NOT NULL,
+  "sisa_hutang" numeric(15,2) DEFAULT 0 NOT NULL,
+  "status" character varying(30) DEFAULT 'belum_lunas'::character varying NOT NULL,
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "catatan" text,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "identitas_perusahaan" (
+  "divisi" character varying(30) NOT NULL,
+  "nama_perusahaan" character varying(150) NOT NULL,
+  "badan_hukum" character varying(200) NOT NULL,
+  "tagline" character varying(250) NOT NULL,
+  "alamat" text NOT NULL,
+  "telepon" character varying(60) NOT NULL,
+  "email" character varying(120) NOT NULL,
+  "website" character varying(120) NOT NULL,
+  "nib" character varying(60) NOT NULL,
+  "npwp" character varying(60) NOT NULL,
+  "izin_kemenkumham" character varying(100) NOT NULL,
+  "logo" text,
+  "updated_by" character varying(50),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "inventory" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "brand" character varying(100),
+  "gramasi" character varying(50),
+  "varian" character varying(100),
+  "stok" integer DEFAULT 0 NOT NULL,
+  "harga_beli" numeric(15,2) DEFAULT 0,
+  "harga_jual" numeric(15,2) DEFAULT 0,
+  "setting_pcs" integer DEFAULT 1 NOT NULL,
+  "pakai_karton" boolean DEFAULT true NOT NULL,
+  "stok_minimum" integer DEFAULT 10,
+  "keterangan" text,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "tipe_item" character varying(30) DEFAULT 'barang_jadi'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "supplier" character varying(150),
+  "harga_franchise" numeric(15,2) DEFAULT 0 NOT NULL,
+  "harga_beli_karton" numeric(15,2) DEFAULT 0 NOT NULL,
+  "kategori" character varying(50),
+  "grup_menu" character varying(100),
+  "metode_stok" character varying(15) DEFAULT 'stok_jadi'::character varying NOT NULL,
+  "tambahan" boolean DEFAULT false NOT NULL,
+  "tampil_kasir" boolean,
+  "foto_versi" integer DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "jurnal" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_jurnal" character varying(30) NOT NULL,
+  "tanggal" timestamp without time zone NOT NULL,
+  "entitas" character varying(20) NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "sumber" character varying(30) NOT NULL,
+  "referensi" character varying(100),
+  "keterangan" text NOT NULL,
+  "pembalik_dari" uuid,
+  "dibuat_oleh" character varying(100),
+  "created_at" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "jurnal_baris" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "jurnal_id" uuid NOT NULL,
+  "akun_kode" character varying(10) NOT NULL,
+  "debit" numeric(15,2) DEFAULT 0 NOT NULL,
+  "kredit" numeric(15,2) DEFAULT 0 NOT NULL,
+  "keterangan" text,
+  "sales" character varying(50)
+);
+
+CREATE TABLE IF NOT EXISTS "keuangan" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "jenis" character varying(20) NOT NULL,
+  "kategori" character varying(100) NOT NULL,
+  "jumlah" numeric(15,2) NOT NULL,
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "referensi" character varying(100),
+  "akun_kode" character varying(10)
+);
+
+CREATE TABLE IF NOT EXISTS "kontak" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "nama" character varying(150) NOT NULL,
+  "tipe" character varying(20) DEFAULT 'pelanggan'::character varying NOT NULL,
+  "telepon" character varying(30),
+  "alamat" text,
+  "email" character varying(100),
+  "keterangan" text,
+  "aktif" boolean DEFAULT true NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'SEMUA'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "langganan" (
+  "id" integer DEFAULT 1 NOT NULL,
+  "batas_akun" integer,
+  "kunci" text[] DEFAULT '{}'::text[] NOT NULL,
+  "updated_at" timestamp without time zone DEFAULT now() NOT NULL,
+  "paket" jsonb DEFAULT '{}'::jsonb NOT NULL,
+  "aktif" jsonb DEFAULT '{}'::jsonb NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "logs" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now(),
+  "user" character varying(50),
+  "aksi" character varying(100) NOT NULL,
+  "detail" text,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "master_cabang" (
+  "id" integer DEFAULT nextval('master_cabang_id_seq'::regclass) NOT NULL,
+  "kode_cabang" character varying(20) NOT NULL,
+  "nama_cabang" character varying(100) NOT NULL,
+  "divisi" character varying(30) DEFAULT 'ALL'::character varying NOT NULL,
+  "alamat" text,
+  "telepon" character varying(50),
+  "is_pusat" boolean DEFAULT false NOT NULL,
+  "status" character varying(20) DEFAULT 'ACTIVE'::character varying NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now(),
+  "tipe" character varying(20) DEFAULT 'CABANG'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "menu_foto" (
+  "sku" character varying(50) NOT NULL,
+  "foto" text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "mutasi_barang" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "dari" character varying(100) NOT NULL,
+  "ke" character varying(100) NOT NULL,
+  "keterangan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "no_mutasi" character varying(30),
+  "diterima_oleh" character varying(100),
+  "foto_penerimaan" text
+);
+
+CREATE TABLE IF NOT EXISTS "nomor_urut" (
+  "prefix" character varying(10) NOT NULL,
+  "tanggal" date NOT NULL,
+  "terakhir" integer DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "notif_sistem" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "judul" character varying(200) NOT NULL,
+  "pesan" text NOT NULL,
+  "tipe" character varying(30) DEFAULT 'info'::character varying NOT NULL,
+  "is_read" boolean DEFAULT false NOT NULL,
+  "user_id" uuid,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "order_franchise" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_order" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "franchise" character varying(50) NOT NULL,
+  "status" character varying(20) DEFAULT 'diajukan'::character varying NOT NULL,
+  "total" numeric(15,2) DEFAULT 0 NOT NULL,
+  "no_faktur" character varying(100),
+  "catatan" text,
+  "alasan" text,
+  "created_by" character varying(50),
+  "dikirim_by" character varying(50),
+  "dikirim_at" timestamp without time zone,
+  "diterima_by" character varying(50),
+  "diterima_at" timestamp without time zone,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "order_franchise_items" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "order_id" uuid NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "harga" numeric(15,2) DEFAULT 0 NOT NULL,
+  "subtotal" numeric(15,2) DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "otp_codes" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "email" character varying(100) NOT NULL,
+  "otp_hash" text NOT NULL,
+  "expires_at" timestamp without time zone NOT NULL,
+  "used" boolean DEFAULT false NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "pengaturan_perusahaan" (
+  "id" integer DEFAULT 1 NOT NULL,
+  "wajib_pin" boolean DEFAULT false NOT NULL,
+  "max_diskon_tanpa_pin" integer DEFAULT 15 NOT NULL,
+  "pin_void_cart" boolean DEFAULT true NOT NULL,
+  "pin_hapus_transaksi" boolean DEFAULT true NOT NULL,
+  "pin_hash" text,
+  "updated_by" character varying(50),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  "kasir_pajak_persen" numeric(5,2) DEFAULT 0 NOT NULL,
+  "kasir_layanan_persen" numeric(5,2) DEFAULT 0 NOT NULL,
+  "kasir_pembulatan" integer DEFAULT 0 NOT NULL,
+  "poin_belanja" integer DEFAULT 0 NOT NULL,
+  "poin_nilai" integer DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "pesanan_tahan" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "cabang" character varying(50) NOT NULL,
+  "tipe" character varying(20) NOT NULL,
+  "meja" character varying(30),
+  "pelanggan" character varying(150),
+  "catatan" character varying(250),
+  "isi" jsonb NOT NULL,
+  "dibuat_oleh" character varying(50),
+  "dibuat_pada" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "piutang_mutasi" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_faktur" character varying(100) NOT NULL,
+  "jenis" character varying(20) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "jumlah" numeric(15,2) DEFAULT 0 NOT NULL,
+  "metode" character varying(20),
+  "jatuh_tempo_lama" timestamp without time zone,
+  "jatuh_tempo_baru" timestamp without time zone,
+  "sisa_setelah" numeric(15,2) DEFAULT 0 NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "jurnal_id" uuid,
+  "pembalik_dari" uuid
+);
+
+CREATE TABLE IF NOT EXISTS "po_loading" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_po" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "supplier" character varying(150),
+  "armada" character varying(50),
+  "status" character varying(30) DEFAULT 'draft'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "po_loading_items" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "po_loading_id" uuid NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty_order" integer DEFAULT 0 NOT NULL,
+  "qty_terima" integer DEFAULT 0 NOT NULL,
+  "satuan" character varying(20) DEFAULT 'pcs'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "poin_mutasi" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "kontak_id" uuid NOT NULL,
+  "trx_id" character varying(50),
+  "poin" integer NOT NULL,
+  "keterangan" character varying(150),
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "produksi" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_produksi" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "menu_sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "jumlah_batch" integer NOT NULL,
+  "hasil_qty" integer NOT NULL,
+  "biaya_bahan" numeric(15,2) DEFAULT 0 NOT NULL,
+  "biaya_lain" numeric(15,2) DEFAULT 0 NOT NULL,
+  "hpp_total" numeric(15,2) DEFAULT 0 NOT NULL,
+  "hpp_per_unit" numeric(15,2) DEFAULT 0 NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "produksi_bahan" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "produksi_id" uuid NOT NULL,
+  "bahan_sku" character varying(50) NOT NULL,
+  "nama_bahan" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "harga" numeric(15,2) DEFAULT 0 NOT NULL,
+  "subtotal" numeric(15,2) DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "promo" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "nama" character varying(80) NOT NULL,
+  "kode" character varying(30),
+  "tipe" character varying(10) NOT NULL,
+  "nilai" numeric(15,2) NOT NULL,
+  "min_belanja" numeric(15,2) DEFAULT 0 NOT NULL,
+  "mulai" date,
+  "selesai" date,
+  "aktif" boolean DEFAULT true NOT NULL,
+  "dibuat_pada" timestamp without time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "resep_biaya" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "menu_sku" character varying(50) NOT NULL,
+  "nama" character varying(100) NOT NULL,
+  "jumlah" numeric(15,2) DEFAULT 0 NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "resep_header" (
+  "menu_sku" character varying(50) NOT NULL,
+  "hasil_qty" integer DEFAULT 1 NOT NULL,
+  "catatan" text,
+  "updated_by" character varying(50),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "resep_items" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "menu_sku" character varying(50) NOT NULL,
+  "bahan_sku" character varying(50) NOT NULL,
+  "nama_bahan" character varying(150) NOT NULL,
+  "takaran" numeric(10,2) DEFAULT 1 NOT NULL,
+  "satuan" character varying(20) DEFAULT 'gram'::character varying NOT NULL,
+  "jenis" character varying(20) DEFAULT 'bahan'::character varying NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "retur_barang" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "alasan" text,
+  "pelanggan" character varying(150),
+  "status" character varying(30) DEFAULT 'pending'::character varying NOT NULL,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "divisi" character varying(30) DEFAULT 'MANUFAKTUR'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "no_faktur" character varying(100),
+  "kondisi" character varying(20) DEFAULT 'layak'::character varying NOT NULL,
+  "nilai" numeric(15,2) DEFAULT 0 NOT NULL,
+  "potong_piutang" numeric(15,2) DEFAULT 0 NOT NULL,
+  "refund" numeric(15,2) DEFAULT 0 NOT NULL,
+  "metode_refund" character varying(20),
+  "barang_masuk_id" uuid,
+  "barang_rusak_id" uuid,
+  "no_retur" character varying(30)
+);
+
+CREATE TABLE IF NOT EXISTS "saldo_awal" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "jenis" character varying(10) NOT NULL,
+  "uraian" character varying(250) NOT NULL,
+  "sku" character varying(50),
+  "qty" integer,
+  "jumlah" numeric(15,2) DEFAULT 0 NOT NULL,
+  "rujukan" character varying(100),
+  "jurnal_id" uuid,
+  "dibuat_oleh" character varying(50),
+  "dibuat_pada" timestamp without time zone DEFAULT now() NOT NULL,
+  "dibatalkan_pada" timestamp without time zone,
+  "dibatalkan_oleh" character varying(50)
+);
+
+CREATE TABLE IF NOT EXISTS "setoran_sales" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_setoran" character varying(30) NOT NULL,
+  "tanggal" timestamp without time zone NOT NULL,
+  "sales" character varying(50) NOT NULL,
+  "nama_sales" character varying(100) NOT NULL,
+  "divisi" character varying(30) NOT NULL,
+  "jumlah" numeric(15,2) NOT NULL,
+  "metode" character varying(20) DEFAULT 'tunai'::character varying NOT NULL,
+  "catatan" text,
+  "status" character varying(20) DEFAULT 'menunggu'::character varying NOT NULL,
+  "jumlah_diterima" numeric(15,2),
+  "diproses_oleh" character varying(50),
+  "diproses_at" timestamp without time zone,
+  "alasan_tolak" text,
+  "jurnal_id" uuid,
+  "created_at" timestamp without time zone DEFAULT now() NOT NULL,
+  "biaya" jsonb DEFAULT '[]'::jsonb NOT NULL,
+  "total_biaya" numeric(15,2) DEFAULT 0 NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "stok_cabang" (
+  "sku" character varying(50) NOT NULL,
+  "cabang" character varying(50) NOT NULL,
+  "stok" integer DEFAULT 0 NOT NULL,
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "stok_fisik" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "sesi_id" uuid NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "stok_sistem" integer DEFAULT 0 NOT NULL,
+  "stok_fisik_aktual" integer DEFAULT 0 NOT NULL,
+  "selisih" integer DEFAULT 0 NOT NULL,
+  "keterangan" text,
+  "nilai" numeric(15,2) DEFAULT 0 NOT NULL,
+  "alasan" character varying(20) DEFAULT 'belum_tahu'::character varying NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "stok_fisik_sesi" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "status" character varying(20) DEFAULT 'open'::character varying NOT NULL,
+  "created_by" character varying(50),
+  "closed_at" timestamp without time zone,
+  "divisi" character varying(30) DEFAULT 'UMKM'::character varying NOT NULL,
+  "pembalik_dari" uuid
+);
+
+CREATE TABLE IF NOT EXISTS "surat_jalan" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "no_sj" character varying(100) NOT NULL,
+  "tanggal" timestamp without time zone DEFAULT now() NOT NULL,
+  "pelanggan" character varying(150) NOT NULL,
+  "alamat" text,
+  "ekspedisi" character varying(100),
+  "armada" character varying(50),
+  "status" character varying(30) DEFAULT 'draft'::character varying NOT NULL,
+  "catatan" text,
+  "created_by" character varying(50),
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "surat_jalan_items" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "surat_jalan_id" uuid NOT NULL,
+  "sku" character varying(50) NOT NULL,
+  "nama_barang" character varying(150) NOT NULL,
+  "qty" integer NOT NULL,
+  "satuan" character varying(20) DEFAULT 'pcs'::character varying NOT NULL,
+  "keterangan" text
+);
+
+CREATE TABLE IF NOT EXISTS "target_komisi" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "salesman" character varying(100) NOT NULL,
+  "periode" character varying(10) NOT NULL,
+  "target" numeric(15,2) DEFAULT 0 NOT NULL,
+  "realisasi" numeric(15,2) DEFAULT 0 NOT NULL,
+  "pct_komisi" numeric(5,2) DEFAULT 0 NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS "users" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "username" character varying(50) NOT NULL,
+  "nama_lengkap" character varying(100) NOT NULL,
+  "role" character varying(50) NOT NULL,
+  "email" character varying(100),
+  "password_hash" text NOT NULL,
+  "aktif" boolean DEFAULT true NOT NULL,
+  "created_at" timestamp without time zone DEFAULT now(),
+  "updated_at" timestamp without time zone DEFAULT now(),
+  "divisi_assigned" character varying(30) DEFAULT 'ALL'::character varying NOT NULL,
+  "cabang" character varying(50) DEFAULT 'Pusat'::character varying NOT NULL,
+  "roles_tambahan" text[] DEFAULT '{}'::text[] NOT NULL,
+  "foto" text,
+  "pin_reset_hash" text
+);
+
+CREATE TABLE IF NOT EXISTS "verifikasi_transfer" (
+  "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+  "referensi" character varying(100) NOT NULL,
+  "akun_kode" character varying(10) NOT NULL,
+  "sales" character varying(50) NOT NULL,
+  "divisi" character varying(30) NOT NULL,
+  "jumlah" numeric(15,2) NOT NULL,
+  "status" character varying(20) NOT NULL,
+  "catatan" text,
+  "diverifikasi_oleh" character varying(50) NOT NULL,
+  "diverifikasi_at" timestamp without time zone DEFAULT now() NOT NULL,
+  "jurnal_id" uuid
+);
+ALTER SEQUENCE "master_cabang_id_seq" OWNED BY "master_cabang"."id";
+
+ALTER TABLE "users" ADD CONSTRAINT "users_pkey" PRIMARY KEY (id);
+ALTER TABLE "users" ADD CONSTRAINT "users_username_key" UNIQUE (username);
+ALTER TABLE "inventory" ADD CONSTRAINT "inventory_metode_stok_check" CHECK (((metode_stok)::text = ANY ((ARRAY['stok_jadi'::character varying, 'saat_dipesan'::character varying])::text[])));
+ALTER TABLE "inventory" ADD CONSTRAINT "inventory_pkey" PRIMARY KEY (id);
+ALTER TABLE "inventory" ADD CONSTRAINT "inventory_sku_key" UNIQUE (sku);
+ALTER TABLE "barang_masuk" ADD CONSTRAINT "barang_masuk_metode_bayar_check" CHECK (((metode_bayar)::text = ANY ((ARRAY['tunai'::character varying, 'transfer'::character varying])::text[])));
+ALTER TABLE "barang_masuk" ADD CONSTRAINT "barang_masuk_pkey" PRIMARY KEY (id);
+ALTER TABLE "barang_masuk" ADD CONSTRAINT "barang_masuk_sumber_beli_check" CHECK (((sumber_beli)::text = ANY ((ARRAY['suplier'::character varying, 'pasar'::character varying])::text[])));
+ALTER TABLE "barang_keluar" ADD CONSTRAINT "barang_keluar_pkey" PRIMARY KEY (id);
+ALTER TABLE "surat_jalan" ADD CONSTRAINT "surat_jalan_no_sj_key" UNIQUE (no_sj);
+ALTER TABLE "surat_jalan" ADD CONSTRAINT "surat_jalan_pkey" PRIMARY KEY (id);
+ALTER TABLE "surat_jalan_items" ADD CONSTRAINT "surat_jalan_items_pkey" PRIMARY KEY (id);
+ALTER TABLE "po_loading" ADD CONSTRAINT "po_loading_no_po_key" UNIQUE (no_po);
+ALTER TABLE "po_loading" ADD CONSTRAINT "po_loading_pkey" PRIMARY KEY (id);
+ALTER TABLE "po_loading_items" ADD CONSTRAINT "po_loading_items_pkey" PRIMARY KEY (id);
+ALTER TABLE "retur_barang" ADD CONSTRAINT "retur_barang_pkey" PRIMARY KEY (id);
+ALTER TABLE "barang_rusak" ADD CONSTRAINT "barang_rusak_pkey" PRIMARY KEY (id);
+ALTER TABLE "mutasi_barang" ADD CONSTRAINT "mutasi_barang_pkey" PRIMARY KEY (id);
+ALTER TABLE "kontak" ADD CONSTRAINT "kontak_pkey" PRIMARY KEY (id);
+ALTER TABLE "armada" ADD CONSTRAINT "armada_nopol_key" UNIQUE (nopol);
+ALTER TABLE "armada" ADD CONSTRAINT "armada_pkey" PRIMARY KEY (id);
+ALTER TABLE "keuangan" ADD CONSTRAINT "keuangan_pkey" PRIMARY KEY (id);
+ALTER TABLE "biaya_operasional" ADD CONSTRAINT "biaya_operasional_pkey" PRIMARY KEY (id);
+ALTER TABLE "biaya_operasional" ADD CONSTRAINT "biaya_operasional_status_check" CHECK (((status)::text = ANY ((ARRAY['menunggu'::character varying, 'disetujui'::character varying, 'ditolak'::character varying, 'dibatalkan'::character varying, 'dibayar'::character varying])::text[])));
+ALTER TABLE "biaya_operasional" ADD CONSTRAINT "biaya_operasional_sumber_check" CHECK (((sumber)::text = ANY ((ARRAY['penjualan'::character varying, 'kantor'::character varying, 'pribadi'::character varying])::text[])));
+ALTER TABLE "diskon_request" ADD CONSTRAINT "diskon_request_pkey" PRIMARY KEY (id);
+ALTER TABLE "target_komisi" ADD CONSTRAINT "target_komisi_pkey" PRIMARY KEY (id);
+ALTER TABLE "logs" ADD CONSTRAINT "logs_pkey" PRIMARY KEY (id);
+ALTER TABLE "otp_codes" ADD CONSTRAINT "otp_codes_pkey" PRIMARY KEY (id);
+ALTER TABLE "notif_sistem" ADD CONSTRAINT "notif_sistem_pkey" PRIMARY KEY (id);
+ALTER TABLE "stok_fisik_sesi" ADD CONSTRAINT "stok_fisik_sesi_pkey" PRIMARY KEY (id);
+ALTER TABLE "stok_fisik" ADD CONSTRAINT "stok_fisik_pkey" PRIMARY KEY (id);
+ALTER TABLE "resep_items" ADD CONSTRAINT "resep_items_pkey" PRIMARY KEY (id);
+ALTER TABLE "cash_opname" ADD CONSTRAINT "cash_opname_pkey" PRIMARY KEY (id);
+ALTER TABLE "hutang_supplier" ADD CONSTRAINT "hutang_supplier_pkey" PRIMARY KEY (id);
+ALTER TABLE "master_cabang" ADD CONSTRAINT "master_cabang_kode_cabang_key" UNIQUE (kode_cabang);
+ALTER TABLE "master_cabang" ADD CONSTRAINT "master_cabang_nama_cabang_key" UNIQUE (nama_cabang);
+ALTER TABLE "master_cabang" ADD CONSTRAINT "master_cabang_pkey" PRIMARY KEY (id);
+ALTER TABLE "master_cabang" ADD CONSTRAINT "master_cabang_tipe_chk" CHECK (((tipe)::text = ANY ((ARRAY['PUSAT'::character varying, 'CABANG'::character varying, 'FRANCHISE'::character varying])::text[])));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_id_check" CHECK ((id = 1));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_kasir_layanan_persen_check" CHECK (((kasir_layanan_persen >= (0)::numeric) AND (kasir_layanan_persen <= (100)::numeric)));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_kasir_pajak_persen_check" CHECK (((kasir_pajak_persen >= (0)::numeric) AND (kasir_pajak_persen <= (100)::numeric)));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_kasir_pembulatan_check" CHECK ((kasir_pembulatan = ANY (ARRAY[0, 100, 500, 1000])));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_max_diskon_tanpa_pin_check" CHECK (((max_diskon_tanpa_pin >= 0) AND (max_diskon_tanpa_pin <= 100)));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_pkey" PRIMARY KEY (id);
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_poin_belanja_check" CHECK ((poin_belanja >= 0));
+ALTER TABLE "pengaturan_perusahaan" ADD CONSTRAINT "pengaturan_perusahaan_poin_nilai_check" CHECK ((poin_nilai >= 0));
+ALTER TABLE "stok_cabang" ADD CONSTRAINT "stok_cabang_pkey" PRIMARY KEY (sku, cabang);
+ALTER TABLE "stok_cabang" ADD CONSTRAINT "stok_cabang_stok_check" CHECK ((stok >= 0));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_dibayar_check" CHECK ((dibayar >= (0)::numeric));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_diskon_faktur_check" CHECK ((diskon_faktur >= (0)::numeric));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_metode_bayar_check" CHECK (((metode_bayar)::text = ANY ((ARRAY['tunai'::character varying, 'transfer'::character varying, 'qris'::character varying, 'tempo'::character varying])::text[])));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_no_faktur_key" UNIQUE (no_faktur);
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_ongkir_check" CHECK ((ongkir >= (0)::numeric));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_pkey" PRIMARY KEY (id);
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_ppn_persen_check" CHECK (((ppn_persen >= (0)::numeric) AND (ppn_persen <= (100)::numeric)));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_sisa_piutang_check" CHECK ((sisa_piutang >= (0)::numeric));
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_status_check" CHECK (((status)::text = ANY ((ARRAY['lunas'::character varying, 'sebagian'::character varying, 'belum_lunas'::character varying])::text[])));
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_check" CHECK (((((jenis)::text = 'bayar'::text) AND (jumlah > (0)::numeric) AND (metode IS NOT NULL)) OR (((jenis)::text = 'ubah_tempo'::text) AND (jumlah = (0)::numeric) AND (jatuh_tempo_baru IS NOT NULL)) OR (((jenis)::text = ANY ((ARRAY['retur'::character varying, 'batal_retur'::character varying])::text[])) AND (jumlah > (0)::numeric)) OR (((jenis)::text = ANY ((ARRAY['refund'::character varying, 'batal_refund'::character varying])::text[])) AND (jumlah > (0)::numeric) AND (metode IS NOT NULL)) OR (((jenis)::text = 'batal_bayar'::text) AND (jumlah > (0)::numeric) AND (metode IS NOT NULL) AND (pembalik_dari IS NOT NULL))));
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_jenis_check" CHECK (((jenis)::text = ANY ((ARRAY['bayar'::character varying, 'ubah_tempo'::character varying, 'retur'::character varying, 'refund'::character varying, 'batal_retur'::character varying, 'batal_refund'::character varying, 'batal_bayar'::character varying])::text[])));
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_jumlah_check" CHECK ((jumlah >= (0)::numeric));
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_metode_check" CHECK (((metode)::text = ANY ((ARRAY['tunai'::character varying, 'transfer'::character varying, 'qris'::character varying])::text[])));
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_pkey" PRIMARY KEY (id);
+ALTER TABLE "piutang_mutasi" ADD CONSTRAINT "piutang_mutasi_sisa_setelah_check" CHECK ((sisa_setelah >= (0)::numeric));
+ALTER TABLE "resep_header" ADD CONSTRAINT "resep_header_hasil_qty_check" CHECK ((hasil_qty > 0));
+ALTER TABLE "resep_header" ADD CONSTRAINT "resep_header_pkey" PRIMARY KEY (menu_sku);
+ALTER TABLE "resep_biaya" ADD CONSTRAINT "resep_biaya_jumlah_check" CHECK ((jumlah >= (0)::numeric));
+ALTER TABLE "resep_biaya" ADD CONSTRAINT "resep_biaya_pkey" PRIMARY KEY (id);
+ALTER TABLE "produksi" ADD CONSTRAINT "produksi_hasil_qty_check" CHECK ((hasil_qty > 0));
+ALTER TABLE "produksi" ADD CONSTRAINT "produksi_jumlah_batch_check" CHECK ((jumlah_batch > 0));
+ALTER TABLE "produksi" ADD CONSTRAINT "produksi_no_produksi_key" UNIQUE (no_produksi);
+ALTER TABLE "produksi" ADD CONSTRAINT "produksi_pkey" PRIMARY KEY (id);
+ALTER TABLE "produksi_bahan" ADD CONSTRAINT "produksi_bahan_pkey" PRIMARY KEY (id);
+ALTER TABLE "produksi_bahan" ADD CONSTRAINT "produksi_bahan_qty_check" CHECK ((qty > 0));
+ALTER TABLE "order_franchise" ADD CONSTRAINT "order_franchise_no_order_key" UNIQUE (no_order);
+ALTER TABLE "order_franchise" ADD CONSTRAINT "order_franchise_pkey" PRIMARY KEY (id);
+ALTER TABLE "order_franchise" ADD CONSTRAINT "order_franchise_status_check" CHECK (((status)::text = ANY ((ARRAY['diajukan'::character varying, 'dikirim'::character varying, 'diterima'::character varying, 'ditolak'::character varying, 'dibatalkan'::character varying])::text[])));
+ALTER TABLE "order_franchise_items" ADD CONSTRAINT "order_franchise_items_pkey" PRIMARY KEY (id);
+ALTER TABLE "order_franchise_items" ADD CONSTRAINT "order_franchise_items_qty_check" CHECK ((qty > 0));
+ALTER TABLE "nomor_urut" ADD CONSTRAINT "nomor_urut_pkey" PRIMARY KEY (prefix, tanggal);
+ALTER TABLE "akun" ADD CONSTRAINT "akun_arus_kas_check" CHECK (((arus_kas)::text = ANY ((ARRAY['KAS'::character varying, 'OPERASI'::character varying, 'INVESTASI'::character varying, 'PENDANAAN'::character varying])::text[])));
+ALTER TABLE "akun" ADD CONSTRAINT "akun_pkey" PRIMARY KEY (kode);
+ALTER TABLE "akun" ADD CONSTRAINT "akun_saldo_normal_check" CHECK ((saldo_normal = ANY (ARRAY['D'::bpchar, 'K'::bpchar])));
+ALTER TABLE "akun" ADD CONSTRAINT "akun_tipe_check" CHECK (((tipe)::text = ANY ((ARRAY['ASET'::character varying, 'KEWAJIBAN'::character varying, 'EKUITAS'::character varying, 'PENDAPATAN'::character varying, 'BEBAN'::character varying])::text[])));
+ALTER TABLE "jurnal" ADD CONSTRAINT "jurnal_entitas_check" CHECK (((entitas)::text = ANY ((ARRAY['MANUFAKTUR'::character varying, 'FNB'::character varying, 'UMKM'::character varying])::text[])));
+ALTER TABLE "jurnal" ADD CONSTRAINT "jurnal_no_jurnal_key" UNIQUE (no_jurnal);
+ALTER TABLE "jurnal" ADD CONSTRAINT "jurnal_pembalik_dari_key" UNIQUE (pembalik_dari);
+ALTER TABLE "jurnal" ADD CONSTRAINT "jurnal_pkey" PRIMARY KEY (id);
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_check" CHECK (((debit = (0)::numeric) OR (kredit = (0)::numeric)));
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_check1" CHECK (((debit > (0)::numeric) OR (kredit > (0)::numeric)));
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_debit_check" CHECK ((debit >= (0)::numeric));
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_kredit_check" CHECK ((kredit >= (0)::numeric));
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_pkey" PRIMARY KEY (id);
+ALTER TABLE "hutang_bayar" ADD CONSTRAINT "hutang_bayar_jumlah_check" CHECK ((jumlah > (0)::numeric));
+ALTER TABLE "hutang_bayar" ADD CONSTRAINT "hutang_bayar_pkey" PRIMARY KEY (id);
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_jumlah_check" CHECK (((jumlah >= (0)::numeric) AND (total_biaya >= (0)::numeric) AND ((jumlah + total_biaya) > (0)::numeric)));
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_metode_check" CHECK (((metode)::text = ANY ((ARRAY['tunai'::character varying, 'transfer'::character varying])::text[])));
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_no_setoran_key" UNIQUE (no_setoran);
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_pkey" PRIMARY KEY (id);
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_status_check" CHECK (((status)::text = ANY ((ARRAY['menunggu'::character varying, 'dikonfirmasi'::character varying, 'ditolak'::character varying, 'dibatalkan'::character varying])::text[])));
+ALTER TABLE "verifikasi_transfer" ADD CONSTRAINT "verifikasi_transfer_pkey" PRIMARY KEY (id);
+ALTER TABLE "verifikasi_transfer" ADD CONSTRAINT "verifikasi_transfer_referensi_akun_kode_sales_divisi_key" UNIQUE (referensi, akun_kode, sales, divisi);
+ALTER TABLE "verifikasi_transfer" ADD CONSTRAINT "verifikasi_transfer_status_check" CHECK (((status)::text = ANY ((ARRAY['cocok'::character varying, 'dipindahkan'::character varying])::text[])));
+ALTER TABLE "biaya_lampiran" ADD CONSTRAINT "biaya_lampiran_jenis_check" CHECK (((jenis)::text = ANY ((ARRAY['nota'::character varying, 'bayar'::character varying])::text[])));
+ALTER TABLE "biaya_lampiran" ADD CONSTRAINT "biaya_lampiran_pkey" PRIMARY KEY (id);
+ALTER TABLE "identitas_perusahaan" ADD CONSTRAINT "identitas_perusahaan_pkey" PRIMARY KEY (divisi);
+ALTER TABLE "saldo_awal" ADD CONSTRAINT "saldo_awal_jenis_check" CHECK (((jenis)::text = ANY ((ARRAY['stok'::character varying, 'uang'::character varying, 'hutang'::character varying, 'bon'::character varying, 'selesai'::character varying])::text[])));
+ALTER TABLE "saldo_awal" ADD CONSTRAINT "saldo_awal_jumlah_check" CHECK ((jumlah >= (0)::numeric));
+ALTER TABLE "saldo_awal" ADD CONSTRAINT "saldo_awal_pkey" PRIMARY KEY (id);
+ALTER TABLE "menu_foto" ADD CONSTRAINT "menu_foto_pkey" PRIMARY KEY (sku);
+ALTER TABLE "pesanan_tahan" ADD CONSTRAINT "pesanan_tahan_pkey" PRIMARY KEY (id);
+ALTER TABLE "promo" ADD CONSTRAINT "promo_check" CHECK (((nilai > (0)::numeric) AND (((tipe)::text <> 'persen'::text) OR (nilai <= (100)::numeric))));
+ALTER TABLE "promo" ADD CONSTRAINT "promo_min_belanja_check" CHECK ((min_belanja >= (0)::numeric));
+ALTER TABLE "promo" ADD CONSTRAINT "promo_pkey" PRIMARY KEY (id);
+ALTER TABLE "promo" ADD CONSTRAINT "promo_tipe_check" CHECK (((tipe)::text = ANY ((ARRAY['persen'::character varying, 'rupiah'::character varying])::text[])));
+ALTER TABLE "poin_mutasi" ADD CONSTRAINT "poin_mutasi_pkey" PRIMARY KEY (id);
+ALTER TABLE "langganan" ADD CONSTRAINT "langganan_batas_akun_check" CHECK (((batas_akun IS NULL) OR (batas_akun > 0)));
+ALTER TABLE "langganan" ADD CONSTRAINT "langganan_id_check" CHECK ((id = 1));
+ALTER TABLE "langganan" ADD CONSTRAINT "langganan_pkey" PRIMARY KEY (id);
+ALTER TABLE "barang_keluar" ADD CONSTRAINT "barang_keluar_shift_id_fkey" FOREIGN KEY (shift_id) REFERENCES cash_opname(id) ON DELETE SET NULL;
+ALTER TABLE "surat_jalan_items" ADD CONSTRAINT "surat_jalan_items_surat_jalan_id_fkey" FOREIGN KEY (surat_jalan_id) REFERENCES surat_jalan(id) ON DELETE CASCADE;
+ALTER TABLE "po_loading_items" ADD CONSTRAINT "po_loading_items_po_loading_id_fkey" FOREIGN KEY (po_loading_id) REFERENCES po_loading(id) ON DELETE CASCADE;
+ALTER TABLE "keuangan" ADD CONSTRAINT "keuangan_akun_kode_fkey" FOREIGN KEY (akun_kode) REFERENCES akun(kode);
+ALTER TABLE "biaya_operasional" ADD CONSTRAINT "biaya_operasional_akun_kode_fkey" FOREIGN KEY (akun_kode) REFERENCES akun(kode);
+ALTER TABLE "biaya_operasional" ADD CONSTRAINT "biaya_operasional_setoran_id_fkey" FOREIGN KEY (setoran_id) REFERENCES setoran_sales(id);
+ALTER TABLE "stok_fisik" ADD CONSTRAINT "stok_fisik_sesi_id_fkey" FOREIGN KEY (sesi_id) REFERENCES stok_fisik_sesi(id) ON DELETE CASCADE;
+ALTER TABLE "stok_cabang" ADD CONSTRAINT "stok_cabang_sku_fkey" FOREIGN KEY (sku) REFERENCES inventory(sku) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE "faktur_penjualan" ADD CONSTRAINT "faktur_penjualan_pelanggan_id_fkey" FOREIGN KEY (pelanggan_id) REFERENCES kontak(id) ON DELETE SET NULL;
+ALTER TABLE "produksi_bahan" ADD CONSTRAINT "produksi_bahan_produksi_id_fkey" FOREIGN KEY (produksi_id) REFERENCES produksi(id) ON DELETE CASCADE;
+ALTER TABLE "order_franchise_items" ADD CONSTRAINT "order_franchise_items_order_id_fkey" FOREIGN KEY (order_id) REFERENCES order_franchise(id) ON DELETE CASCADE;
+ALTER TABLE "akun" ADD CONSTRAINT "akun_induk_fkey" FOREIGN KEY (induk) REFERENCES akun(kode);
+ALTER TABLE "jurnal" ADD CONSTRAINT "jurnal_pembalik_dari_fkey" FOREIGN KEY (pembalik_dari) REFERENCES jurnal(id);
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_akun_kode_fkey" FOREIGN KEY (akun_kode) REFERENCES akun(kode);
+ALTER TABLE "jurnal_baris" ADD CONSTRAINT "jurnal_baris_jurnal_id_fkey" FOREIGN KEY (jurnal_id) REFERENCES jurnal(id);
+ALTER TABLE "hutang_bayar" ADD CONSTRAINT "hutang_bayar_hutang_id_fkey" FOREIGN KEY (hutang_id) REFERENCES hutang_supplier(id);
+ALTER TABLE "setoran_sales" ADD CONSTRAINT "setoran_sales_jurnal_id_fkey" FOREIGN KEY (jurnal_id) REFERENCES jurnal(id);
+ALTER TABLE "verifikasi_transfer" ADD CONSTRAINT "verifikasi_transfer_akun_kode_fkey" FOREIGN KEY (akun_kode) REFERENCES akun(kode);
+ALTER TABLE "verifikasi_transfer" ADD CONSTRAINT "verifikasi_transfer_jurnal_id_fkey" FOREIGN KEY (jurnal_id) REFERENCES jurnal(id);
+ALTER TABLE "biaya_lampiran" ADD CONSTRAINT "biaya_lampiran_biaya_id_fkey" FOREIGN KEY (biaya_id) REFERENCES biaya_operasional(id) ON DELETE CASCADE;
+ALTER TABLE "menu_foto" ADD CONSTRAINT "menu_foto_sku_fkey" FOREIGN KEY (sku) REFERENCES inventory(sku) ON UPDATE CASCADE ON DELETE CASCADE;
+ALTER TABLE "poin_mutasi" ADD CONSTRAINT "poin_mutasi_kontak_id_fkey" FOREIGN KEY (kontak_id) REFERENCES kontak(id) ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS barang_keluar_shift_idx ON barang_keluar USING btree (shift_id) WHERE (shift_id IS NOT NULL);
+CREATE INDEX IF NOT EXISTS barang_keluar_trx_id_idx ON barang_keluar USING btree (trx_id);
+CREATE INDEX IF NOT EXISTS biaya_lampiran_biaya_idx ON biaya_lampiran USING btree (biaya_id);
+CREATE UNIQUE INDEX IF NOT EXISTS biaya_operasional_no_biaya_key ON biaya_operasional USING btree (no_biaya) WHERE (no_biaya IS NOT NULL);
+CREATE INDEX IF NOT EXISTS biaya_operasional_username_idx ON biaya_operasional USING btree (username, status);
+CREATE UNIQUE INDEX IF NOT EXISTS cash_opname_satu_shift_buka ON cash_opname USING btree (created_by) WHERE ((status)::text = 'buka'::text);
+CREATE INDEX IF NOT EXISTS faktur_penjualan_status_idx ON faktur_penjualan USING btree (status) WHERE ((status)::text <> 'lunas'::text);
+CREATE INDEX IF NOT EXISTS faktur_penjualan_tanggal_idx ON faktur_penjualan USING btree (tanggal DESC);
+CREATE INDEX IF NOT EXISTS hutang_bayar_hutang_idx ON hutang_bayar USING btree (hutang_id);
+CREATE INDEX IF NOT EXISTS jurnal_entitas_tanggal_idx ON jurnal USING btree (entitas, tanggal);
+CREATE INDEX IF NOT EXISTS jurnal_referensi_idx ON jurnal USING btree (referensi);
+CREATE INDEX IF NOT EXISTS jurnal_baris_akun_idx ON jurnal_baris USING btree (akun_kode);
+CREATE INDEX IF NOT EXISTS jurnal_baris_jurnal_idx ON jurnal_baris USING btree (jurnal_id);
+CREATE INDEX IF NOT EXISTS jurnal_baris_sales_idx ON jurnal_baris USING btree (sales) WHERE (sales IS NOT NULL);
+CREATE INDEX IF NOT EXISTS keuangan_referensi_idx ON keuangan USING btree (referensi) WHERE (referensi IS NOT NULL);
+CREATE INDEX IF NOT EXISTS order_franchise_franchise_idx ON order_franchise USING btree (franchise, tanggal DESC);
+CREATE INDEX IF NOT EXISTS order_franchise_status_idx ON order_franchise USING btree (status);
+CREATE INDEX IF NOT EXISTS order_franchise_items_order_idx ON order_franchise_items USING btree (order_id);
+CREATE INDEX IF NOT EXISTS pesanan_tahan_cabang_idx ON pesanan_tahan USING btree (cabang, dibuat_pada);
+CREATE INDEX IF NOT EXISTS piutang_mutasi_faktur_idx ON piutang_mutasi USING btree (no_faktur, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS piutang_mutasi_pembalik_dari_key ON piutang_mutasi USING btree (pembalik_dari) WHERE (pembalik_dari IS NOT NULL);
+CREATE INDEX IF NOT EXISTS poin_mutasi_kontak_idx ON poin_mutasi USING btree (kontak_id);
+CREATE INDEX IF NOT EXISTS produksi_tanggal_idx ON produksi USING btree (tanggal DESC);
+CREATE INDEX IF NOT EXISTS produksi_bahan_produksi_idx ON produksi_bahan USING btree (produksi_id);
+CREATE UNIQUE INDEX IF NOT EXISTS promo_kode_unik ON promo USING btree (upper((kode)::text)) WHERE (kode IS NOT NULL);
+CREATE INDEX IF NOT EXISTS resep_biaya_menu_idx ON resep_biaya USING btree (menu_sku);
+CREATE INDEX IF NOT EXISTS resep_items_menu_idx ON resep_items USING btree (menu_sku);
+CREATE INDEX IF NOT EXISTS retur_barang_no_faktur_idx ON retur_barang USING btree (no_faktur);
+CREATE INDEX IF NOT EXISTS saldo_awal_jenis_idx ON saldo_awal USING btree (jenis, dibuat_pada DESC);
+CREATE INDEX IF NOT EXISTS setoran_sales_sales_idx ON setoran_sales USING btree (sales);
+CREATE INDEX IF NOT EXISTS setoran_sales_status_idx ON setoran_sales USING btree (divisi, status);
+CREATE UNIQUE INDEX IF NOT EXISTS stok_fisik_sesi_pembalik_dari_key ON stok_fisik_sesi USING btree (pembalik_dari) WHERE (pembalik_dari IS NOT NULL);
+
+CREATE OR REPLACE FUNCTION cek_akun_posting()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM akun WHERE kode = NEW.akun_kode AND posting AND aktif) THEN
+    RAISE EXCEPTION 'Akun % bukan akun posting aktif', NEW.akun_kode;
+  END IF;
+  RETURN NEW;
+END $function$
+;
+CREATE OR REPLACE FUNCTION cek_jurnal_seimbang()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+DECLARE
+  d numeric; k numeric; n int;
+BEGIN
+  SELECT COALESCE(SUM(debit),0), COALESCE(SUM(kredit),0), COUNT(*) INTO d, k, n
+  FROM jurnal_baris WHERE jurnal_id = NEW.id;
+  IF n < 2 THEN
+    RAISE EXCEPTION 'Jurnal % harus punya minimal 2 baris', NEW.no_jurnal;
+  END IF;
+  IF d <> k THEN
+    RAISE EXCEPTION 'Jurnal % tidak seimbang: debit % <> kredit %', NEW.no_jurnal, d, k;
+  END IF;
+  RETURN NULL;
+END $function$
+;
+CREATE OR REPLACE FUNCTION stok_fisik_tak_boleh_diubah()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'Riwayat Stock Balancing tidak bisa diubah atau dihapus. Batalkan dengan catatan pembalik.';
+END
+$function$
+;
+CREATE OR REPLACE FUNCTION tolak_ubah_jurnal()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'Jurnal tidak boleh diubah atau dihapus. Gunakan jurnal pembalik.';
+END $function$
+;
+CREATE CONSTRAINT TRIGGER jurnal_seimbang AFTER INSERT ON jurnal DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION cek_jurnal_seimbang();
+CREATE OR REPLACE TRIGGER jurnal_tetap BEFORE DELETE OR UPDATE ON jurnal FOR EACH ROW EXECUTE FUNCTION tolak_ubah_jurnal();
+CREATE OR REPLACE TRIGGER jurnal_baris_akun_posting BEFORE INSERT ON jurnal_baris FOR EACH ROW EXECUTE FUNCTION cek_akun_posting();
+CREATE OR REPLACE TRIGGER jurnal_baris_tetap BEFORE DELETE OR UPDATE ON jurnal_baris FOR EACH ROW EXECUTE FUNCTION tolak_ubah_jurnal();
+CREATE OR REPLACE TRIGGER stok_fisik_jaga BEFORE DELETE OR UPDATE ON stok_fisik FOR EACH ROW EXECUTE FUNCTION stok_fisik_tak_boleh_diubah();
+
+ALTER TABLE "akun" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "armada" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "barang_keluar" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "barang_masuk" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "barang_rusak" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "biaya_lampiran" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "biaya_operasional" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "cash_opname" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "diskon_request" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "faktur_penjualan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "hutang_bayar" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "hutang_supplier" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "identitas_perusahaan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "inventory" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "jurnal" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "jurnal_baris" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "keuangan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "kontak" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "langganan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "master_cabang" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "menu_foto" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "mutasi_barang" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "nomor_urut" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "notif_sistem" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "order_franchise" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "order_franchise_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "otp_codes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "pengaturan_perusahaan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "pesanan_tahan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "piutang_mutasi" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "po_loading" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "po_loading_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "poin_mutasi" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "produksi" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "produksi_bahan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "promo" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "resep_biaya" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "resep_header" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "resep_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "retur_barang" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "saldo_awal" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "setoran_sales" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "stok_cabang" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "stok_fisik" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "stok_fisik_sesi" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "surat_jalan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "surat_jalan_items" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "target_komisi" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "verifikasi_transfer" ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow read master_cabang" ON "master_cabang" AS PERMISSIVE FOR SELECT TO public USING (true);
+
+-- Data acuan
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-0000', 'ASET', 'ASET', 'D', NULL, 'Aset', NULL, false, 100, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1000', 'Kas & Setara Kas', 'ASET', 'D', '1-0000', 'Aset Lancar', 'KAS', false, 110, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1100', 'Kas Tunai', 'ASET', 'D', '1-1000', 'Aset Lancar', 'KAS', true, 111, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1200', 'Bank', 'ASET', 'D', '1-1000', 'Aset Lancar', 'KAS', true, 112, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1300', 'Kas QRIS / E-Wallet', 'ASET', 'D', '1-1000', 'Aset Lancar', 'KAS', true, 113, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1350', 'Kas Belum Disetor (Penjual)', 'ASET', 'D', '1-0000', 'Aset Lancar', 'KAS', true, 114, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1400', 'Piutang Usaha', 'ASET', 'D', '1-0000', 'Aset Lancar', 'OPERASI', true, 120, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1500', 'Persediaan Barang', 'ASET', 'D', '1-0000', 'Aset Lancar', 'OPERASI', true, 130, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1510', 'Persediaan Bahan Baku', 'ASET', 'D', '1-0000', 'Aset Lancar', 'OPERASI', true, 131, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1600', 'PPN Masukan', 'ASET', 'D', '1-0000', 'Aset Lancar', 'OPERASI', true, 140, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-1700', 'Uang Muka & Biaya Dibayar Dimuka', 'ASET', 'D', '1-0000', 'Aset Lancar', 'OPERASI', true, 150, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-2100', 'Peralatan & Mesin', 'ASET', 'D', '1-0000', 'Aset Tetap', 'INVESTASI', true, 210, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-2200', 'Kendaraan', 'ASET', 'D', '1-0000', 'Aset Tetap', 'INVESTASI', true, 220, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('1-2900', 'Akumulasi Penyusutan', 'ASET', 'K', '1-0000', 'Aset Tetap', 'INVESTASI', true, 290, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-0000', 'KEWAJIBAN', 'KEWAJIBAN', 'K', NULL, 'Kewajiban', NULL, false, 300, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1100', 'Hutang Usaha', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 310, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1200', 'PPN Keluaran', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 320, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1250', 'Pajak Restoran (PB1)', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 325, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1300', 'Hutang Refund Pelanggan', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 330, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1400', 'Hutang Gaji & Beban', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 340, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-1500', 'Hutang Reimburse Karyawan', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Lancar', 'OPERASI', true, 341, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('2-2100', 'Pinjaman Bank', 'KEWAJIBAN', 'K', '2-0000', 'Kewajiban Jangka Panjang', 'PENDANAAN', true, 410, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('3-0000', 'EKUITAS', 'EKUITAS', 'K', NULL, 'Ekuitas', NULL, false, 500, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('3-1000', 'Modal Pemilik', 'EKUITAS', 'K', '3-0000', 'Ekuitas', 'PENDANAAN', true, 510, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('3-2000', 'Prive Pemilik', 'EKUITAS', 'D', '3-0000', 'Ekuitas', 'PENDANAAN', true, 520, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('3-3000', 'Laba Ditahan', 'EKUITAS', 'K', '3-0000', 'Ekuitas', 'PENDANAAN', true, 530, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-0000', 'PENDAPATAN', 'PENDAPATAN', 'K', NULL, 'Pendapatan', NULL, false, 600, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-1100', 'Penjualan Kasir (POS)', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Usaha', 'OPERASI', true, 610, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-1200', 'Penjualan Faktur (Grosir)', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Usaha', 'OPERASI', true, 620, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-1300', 'Penjualan Franchise', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Usaha', 'OPERASI', true, 630, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-1400', 'Pendapatan Ongkos Kirim', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Usaha', 'OPERASI', true, 640, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-1500', 'Pendapatan Biaya Layanan', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Usaha', 'OPERASI', true, 645, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-2100', 'Retur Penjualan', 'PENDAPATAN', 'D', '4-0000', 'Pengurang Pendapatan', 'OPERASI', true, 650, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-2200', 'Potongan Penjualan', 'PENDAPATAN', 'D', '4-0000', 'Pengurang Pendapatan', 'OPERASI', true, 660, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('4-9000', 'Pendapatan Lain-lain', 'PENDAPATAN', 'K', '4-0000', 'Pendapatan Lain', 'OPERASI', true, 690, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-0000', 'BEBAN', 'BEBAN', 'D', NULL, 'Beban', NULL, false, 700, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-1100', 'Harga Pokok Penjualan', 'BEBAN', 'D', '5-0000', 'Harga Pokok Penjualan', 'OPERASI', true, 710, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-1200', 'Selisih Persediaan', 'BEBAN', 'D', '5-0000', 'Harga Pokok Penjualan', 'OPERASI', true, 720, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-1300', 'Kerugian Barang Rusak', 'BEBAN', 'D', '5-0000', 'Harga Pokok Penjualan', 'OPERASI', true, 730, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-1500', 'Barang Dipakai Sendiri & Bonus', 'BEBAN', 'D', '5-0000', 'Harga Pokok Penjualan', 'OPERASI', true, 735, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('5-1400', 'Overhead Produksi Dibebankan', 'BEBAN', 'K', '5-0000', 'Harga Pokok Penjualan', 'OPERASI', true, 740, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1100', 'Beban Gaji & Upah', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 810, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1200', 'Beban Sewa', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 820, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1300', 'Beban Listrik, Air & Internet', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 830, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1400', 'Beban Transportasi & Pengiriman', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 840, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1500', 'Beban Pemasaran', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 850, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1600', 'Beban Perlengkapan & ATK', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 860, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1700', 'Beban Pemeliharaan', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 870, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1800', 'Beban Penyusutan', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 880, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-1900', 'Beban Operasional Lain', 'BEBAN', 'D', '5-0000', 'Beban Operasional', 'OPERASI', true, 890, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-2100', 'Selisih Kas', 'BEBAN', 'D', '5-0000', 'Beban Lain', 'OPERASI', true, 910, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO akun (kode, nama, tipe, saldo_normal, induk, kelompok, arus_kas, posting, urutan, aktif) VALUES ('6-2200', 'Beban Administrasi Bank', 'BEBAN', 'D', '5-0000', 'Beban Lain', 'OPERASI', true, 920, true) ON CONFLICT (kode) DO NOTHING;
+INSERT INTO pengaturan_perusahaan (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO langganan (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useJalur } from '@/shared/lib/tenant-klien';
 import { Hand, RefreshCw, Sparkles, X, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import {
   SKALA_STEPS,
@@ -29,7 +30,7 @@ interface TouchGestureLayerProps {
 
 export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGestureLayerProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useJalur();
 
   const [hud, setHud] = useState<GestureEventInfo | null>(null);
   const [pullY, setPullY] = useState(0);

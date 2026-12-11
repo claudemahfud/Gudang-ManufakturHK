@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useJalur } from '@/shared/lib/tenant-klien';
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, LayoutDashboard, Menu } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
 import { useDivision } from '@/shared/context/DivisionContext';
@@ -29,7 +29,7 @@ const ITEMS_UMKM = [
  * mudah dijangkau ibu jari pada perangkat touchscreen.
  */
 export default function BottomNavMobile({ onOpenMenu }: BottomNavMobileProps) {
-  const pathname = usePathname();
+  const pathname = useJalur();
   const { isUmkm } = useDivision();
 
   return (
