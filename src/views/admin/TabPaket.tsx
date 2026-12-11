@@ -83,7 +83,7 @@ export default function TabPaket({ pusat, beri, muatUlang }: { pusat: Pusat; ber
             </tbody>
           </table>
         )}
-        <p className="mt-2 text-xs text-slate-600">Dicentang = aktif, kosong = terkunci. Menu dasar (kasir, barang, stok) selalu aktif.</p>
+        <p className="mt-2 text-xs text-slate-600">Dicentang = aktif, kosong = terkunci. Menu dasar (kasir, barang, stok) selalu aktif. Paket ini berlaku untuk member; aplikasi utama Anda tidak dibatasi.</p>
       </section>
 
       <div className="flex flex-wrap gap-2">

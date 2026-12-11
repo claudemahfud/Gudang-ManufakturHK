@@ -49,29 +49,29 @@ export default function AdminCenter() {
 
   return (
     <div className="min-h-[100dvh] bg-slate-100 text-slate-900">
-      <header className="palet-asli bg-slate-950 text-white">
+      <header className="border-b border-slate-200 bg-white text-slate-900">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <ShieldCheck className="h-6 w-6 shrink-0 text-violet-300" aria-hidden="true" />
+            <ShieldCheck className="h-6 w-6 shrink-0 text-violet-700" aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold leading-tight">Administrator Center</h1>
-              <p className="truncate text-xs text-slate-300">
+              <p className="truncate text-xs text-slate-600">
                 {data ? `${data.akunAktif} akun aktif` : 'Memuat...'}
               </p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-          <TombolTema className="border border-slate-700 hover:bg-slate-800" />
+          <TombolTema className="border border-slate-200 hover:bg-slate-100" />
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs font-semibold outline-none hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-violet-300"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-violet-500"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Keluar
           </button>
           </div>
         </div>
-        <nav aria-label="Bagian Administrator" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3">
+        <nav aria-label="Bagian Administrator" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 pb-2">
           {TAB.map((t) => (
             <button
               key={t.id}
@@ -81,8 +81,8 @@ export default function AdminCenter() {
                 setTab(t.id);
                 setPesan(null);
               }}
-              className={`flex shrink-0 items-center gap-1.5 rounded-t-lg px-3 py-2 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 ${
-                tab === t.id ? 'bg-slate-100 text-slate-900' : 'text-slate-300 hover:text-white'
+              className={`tab-diam flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 ${
+                tab === t.id ? 'bg-violet-700 text-white' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               <t.ikon className="h-3.5 w-3.5" aria-hidden="true" /> {t.judul}
