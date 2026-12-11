@@ -5,6 +5,7 @@ import { gambarNotaPng, simpanPng } from '@/shared/lib/unduh-png';
 import { getIdentitasPerusahaan } from '@/shared/lib/identitas-perusahaan';
 import { LABEL_METODE, type MetodeBayar } from '@/shared/lib/faktur-hitung';
 import { formatRupiah } from '@/shared/lib/utils';
+import { nomorWa } from '@/shared/lib/tagih';
 
 interface Nota {
   trxId: string;
@@ -61,12 +62,6 @@ export async function unduhStruk(trxId: string) {
   );
   await simpanPng(png, `struk-${nota.trxId}.png`);
 }
-
-/** Nomor Indonesia untuk wa.me: 08xx menjadi 628xx; kosong = pilih kontak di WhatsApp. */
-const nomorWa = (telepon: string | null | undefined) => {
-  const angka = String(telepon ?? '').replace(/\D/g, '');
-  return angka.startsWith('0') ? `62${angka.slice(1)}` : angka;
-};
 
 export async function kirimWhatsApp(trxId: string) {
   // jendela dibuka sebelum menunggu data agar tidak diblokir sebagai popup
