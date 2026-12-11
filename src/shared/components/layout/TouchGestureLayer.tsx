@@ -96,7 +96,7 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
             if (!gestureHandled && maxFingers === 1) {
               getarRingan(20);
               const holdLabel = target.closest('[data-hold-info]')?.getAttribute('data-hold-info');
-              if (holdLabel) showHud('👆', holdLabel);
+              if (holdLabel) showHud('', holdLabel);
             }
           }, 580);
         }
@@ -114,7 +114,7 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
       // 5-Jari langsung buka Panel Gestur
       if (count >= 5 && !gestureHandled) {
         gestureHandled = true;
-        showHud('🖐', '5 Jari: Panel Gestur Sentuh');
+        showHud('', '5 Jari: Panel Gestur Sentuh');
         setGuideOpen(true);
       }
     };
@@ -148,7 +148,7 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
             const nextIdx = delta > 0 ? Math.min(SKALA_STEPS.length - 1, curIdx + 1) : Math.max(0, curIdx - 1);
             const next = SKALA_STEPS[nextIdx];
             terapkanSkalaSentuh(next);
-            showHud(delta > 0 ? '🤏' : '🤏', `Cubit 2 Jari: Skala ${Math.round(next * 100)}%`);
+            showHud('', `Cubit 2 Jari: Skala ${Math.round(next * 100)}%`);
             return next;
           });
         }
@@ -159,7 +159,7 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
         const spread = sebaranJari(e.touches);
         if (startSpread - spread > 45) {
           gestureHandled = true;
-          showHud('🖖', 'Cubit 4 Jari: Ke Dashboard');
+          showHud('', 'Cubit 4 Jari: Ke Dashboard');
           router.push(ROUTES.DASHBOARD);
         }
       }
@@ -173,7 +173,7 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
         setPullY(0);
         pulling = false;
         pullDist = 0;
-        showHud('👇', 'Tarik 1 Jari: Memuat Ulang Data');
+        showHud('', 'Tarik 1 Jari: Memuat Ulang Data');
         window.dispatchEvent(new Event('app:pintasan-sinkron'));
         router.refresh();
       } else if (pullY > 0) {
@@ -190,28 +190,28 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
       if (!gestureHandled && elapsed < 700) {
         if (maxFingers === 2 && Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           if (dx > 0) {
-            showHud('✌', 'Geser 2 Jari: Halaman Sebelumnya');
+            showHud('', 'Geser 2 Jari: Halaman Sebelumnya');
             window.history.back();
           } else {
-            showHud('✌', 'Geser 2 Jari: Halaman Berikutnya');
+            showHud('', 'Geser 2 Jari: Halaman Berikutnya');
             window.history.forward();
           }
         } else if (maxFingers === 3) {
           if (dy < -75 && Math.abs(dy) > Math.abs(dx) * 1.3) {
-            showHud('🤟', 'Geser 3 Jari Atas: Kembali ke Puncak');
+            showHud('', 'Geser 3 Jari Atas: Kembali ke Puncak');
             el.scrollTo({ top: 0, behavior: 'smooth' });
           } else if (dy > 75 && Math.abs(dy) > Math.abs(dx) * 1.3) {
-            showHud('🤟', 'Geser 3 Jari Bawah: Jelajah Modul');
+            showHud('', 'Geser 3 Jari Bawah: Jelajah Modul');
             window.dispatchEvent(new Event('app:buka-mega-menu'));
           } else if (Math.hypot(dx, dy) < 20 && elapsed < 320) {
-            showHud('🤟', 'Ketuk 3 Jari: Buka/Tutup Sidebar');
+            showHud('', 'Ketuk 3 Jari: Buka/Tutup Sidebar');
             onToggleSidebar();
           }
         } else if (maxFingers === 4 && Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.3) {
           const curIdx = QUICK_ROUTES.indexOf(pathname as (typeof QUICK_ROUTES)[number]);
           const base = curIdx === -1 ? 0 : curIdx;
           const nextIdx = dx < 0 ? (base + 1) % QUICK_ROUTES.length : (base - 1 + QUICK_ROUTES.length) % QUICK_ROUTES.length;
-          showHud('🖖', 'Geser 4 Jari: Pindah Modul Cepat');
+          showHud('', 'Geser 4 Jari: Pindah Modul Cepat');
           router.push(QUICK_ROUTES[nextIdx]);
         }
       }
@@ -258,7 +258,6 @@ export default function TouchGestureLayer({ mainRef, onToggleSidebar }: TouchGes
           aria-live="polite"
           className="fixed left-1/2 top-20 z-[85] -translate-x-1/2 flex items-center gap-2 rounded-full bg-slate-900/95 px-4 py-2 text-xs font-bold text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 pointer-events-none"
         >
-          <span className="text-base leading-none">{hud.ikon}</span>
           <span>{hud.label}</span>
         </div>
       )}

@@ -751,7 +751,7 @@ export default function BarangMasuk() {
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-800">
                         {row.supplier && row.jenis === 'RETUR_PELANGGAN' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 font-medium border border-amber-200">
-                            👤 {row.supplier}
+                            {row.supplier}
                           </span>
                         ) : row.sumberBeli === 'pasar' ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-50 text-teal-800 font-medium border border-teal-200">
@@ -759,7 +759,7 @@ export default function BarangMasuk() {
                           </span>
                         ) : row.supplier ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-blue-800 font-medium border border-blue-200">
-                            🏢 {row.supplier}
+                            {row.supplier}
                           </span>
                         ) : (
                           <span className="text-gray-400 italic text-[11px]">-</span>
