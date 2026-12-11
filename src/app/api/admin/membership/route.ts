@@ -1,20 +1,25 @@
 import { NextResponse } from 'next/server';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { logs } from '@/shared/lib/db/schema';
+import { logs, users } from '@/shared/lib/db/schema';
+import { hashPassword } from '@/shared/lib/auth/password';
+import { terapkanSkema } from '@/shared/lib/skema-member';
 import { superuserSaja } from '@/shared/lib/keamanan-superuser';
 import { ambilLangganan } from '@/shared/lib/langganan-server';
-import { buatSlug, rapikanMember, slugTerlarang } from '@/shared/lib/langganan';
-import { segel, sinkronNamaPerusahaan, ujiSambungan, uraiSambungan } from '@/shared/lib/member-db';
+import { buatSlug, rapikanMember, rapikanOwner, slugTerlarang } from '@/shared/lib/langganan';
+import { denganDbMember, segel, sinkronNamaPerusahaan, ujiSambungan, uraiSambungan } from '@/shared/lib/member-db';
 import { lupakanMember } from '@/shared/lib/tenant';
-import { errorResponse } from '@/shared/lib/stock';
+import { BusinessError, errorResponse } from '@/shared/lib/stock';
 
 // ============================================================
 // API: /api/admin/membership — daftar pembeli langganan aplikasi (catatan Administrator)
 // GET daftar · POST tambah · PUT { id, ... } ubah · DELETE ?id= hapus
 // Nama usaha menentukan slug (hikimori.com/<slug>) dan Nama Perusahaan di profil member.
 // dbUrl (opsional) = sambungan Supabase member; disimpan terenkripsi, tidak pernah dikembalikan.
+// Sambungan baru yang masih kosong langsung disiapkan; akun Owner (opsional) dibuat di database member.
 // ============================================================
+
+export const maxDuration = 60; // menyiapkan tabel di database baru perlu beberapa detik
 
 const catat = (user: string, aksi: string, detail: string) => db.insert(logs).values({ user, aksi, detail });
 
@@ -49,6 +54,9 @@ async function simpan(req: Request, ubah: boolean) {
   const slug = buatSlug(m.namaUsaha);
   if (slugTerlarang(slug)) return tolak('Nama usaha menghasilkan alamat yang tidak bisa dipakai. Ubah nama usahanya.');
 
+  const owner = rapikanOwner(body, m.pemilik);
+  if ('galat' in owner) return tolak(owner.galat);
+
   // Sambungan Supabase: kosong = biarkan; dbHapus = putuskan; terisi = ganti (diuji dulu)
   const dbUrl = typeof body?.dbUrl === 'string' ? body.dbUrl.trim() : '';
   let sambungan: { enc: string; info: string } | null = null;
@@ -62,6 +70,7 @@ async function simpan(req: Request, ubah: boolean) {
     dbKosong = !uji.siap;
   }
   const putus = body?.dbHapus === true && !sambungan;
+  if (owner.data && !sambungan) return tolak('Akun Owner disimpan di database usaha itu: isi connection string Supabase, atau kosongkan username, sandi, dan email.');
 
   // Batas akun aktif member (kosong = tanpa batas)
   const mentahBatas = body?.batasAkun;
@@ -94,16 +103,45 @@ async function simpan(req: Request, ubah: boolean) {
     await catat(user.username, ubah ? 'UBAH_MEMBER' : 'TAMBAH_MEMBER',
       `${m.namaUsaha} /${slug} (${m.mode}), berlaku sampai ${m.sampai ?? 'tanpa batas'}${sambungan ? `, Supabase ${sambungan.info}` : putus ? ', Supabase diputus' : ''}`);
 
-    // Nama Toko ikut mengubah Nama Perusahaan di database member; kegagalan di sini tidak membatalkan simpan
+    // Database baru: buat tabel lalu akun Owner. Kegagalan tidak membatalkan simpan member; pesan menyebutnya.
     let catatan = '';
-    if (dbKosong) catatan = ' Database masih kosong: buka Edit member lalu tekan Siapkan database.';
-    else if (idMember !== null && (sambungan || ubah)) {
+    let dbSiap = !dbKosong;
+    if (sambungan && idMember !== null && (dbKosong || owner.data)) {
+      try {
+        await denganDbMember(idMember, async (mdb) => {
+          if (dbKosong) {
+            await terapkanSkema(mdb.$client);
+            dbSiap = true;
+            catatan += ' Tabel database sudah dibuat.';
+          }
+          const o = owner.data;
+          if (!o) return;
+          const [ada] = await mdb.select({ id: users.id }).from(users).where(eq(users.username, o.username)).limit(1);
+          if (ada) {
+            catatan += ` Username ${o.username} sudah ada di database itu: akun Owner tidak diubah.`;
+            return;
+          }
+          await mdb.insert(users).values({
+            username: o.username, namaLengkap: m.pemilik, role: 'Direktur Utama', email: o.email,
+            passwordHash: await hashPassword(o.sandi), divisiAssigned: 'ALL', cabang: 'Pusat', aktif: true,
+          });
+          catatan += ` Akun Owner ${o.username} dibuat, login di /${slug}/login.`;
+          await catat(user.username, 'TAMBAH_AKUN_OWNER', `${m.namaUsaha}: ${o.username}`);
+        });
+      } catch (e) {
+        // pesan mentah Drizzle memuat parameter query (hash sandi): jangan dikirim ke browser
+        catatan += ` ${dbSiap ? 'Akun Owner belum dibuat' : 'Database belum siap'}: ${e instanceof BusinessError ? e.message : 'galat database'}. Buka Edit member untuk melanjutkan.`;
+      }
+    }
+
+    // Nama Toko ikut mengubah Nama Perusahaan di database member; kegagalan di sini tidak membatalkan simpan
+    if (dbSiap && idMember !== null && (sambungan || ubah)) {
       const [ada] = (await db.execute(sql`SELECT (db_url_enc <> '') AS ada FROM membership WHERE id = ${idMember}`)) as unknown as { ada: boolean }[];
       if (ada?.ada) {
         try {
           await sinkronNamaPerusahaan(idMember, m.namaUsaha);
         } catch (e) {
-          catatan = ` Nama Perusahaan di database member belum ikut berubah: ${e instanceof Error ? e.message : 'gagal'}.`;
+          catatan += ` Nama Perusahaan di database member belum ikut berubah: ${e instanceof Error ? e.message : 'gagal'}.`;
         }
       }
     }

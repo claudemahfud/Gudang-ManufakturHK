@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
 import { AlertTriangle, BadgeCheck, CalendarClock, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
+import TombolTema from '@/shared/components/ui/TombolTema';
 import { ROUTES } from '@/router/routes';
 import TabMember from './TabMember';
 import TabLangganan from './TabLangganan';
@@ -50,7 +51,7 @@ export default function AdminCenter() {
 
   return (
     <div className="min-h-[100dvh] bg-slate-100 text-slate-900">
-      <header className="bg-slate-950 text-white">
+      <header className="palet-asli bg-slate-950 text-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <ShieldCheck className="h-6 w-6 shrink-0 text-violet-300" aria-hidden="true" />
@@ -61,6 +62,8 @@ export default function AdminCenter() {
               </p>
             </div>
           </div>
+          <div className="flex shrink-0 items-center gap-2">
+          <TombolTema className="border border-slate-700 hover:bg-slate-800" />
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: ROUTES.LOGIN })}
@@ -68,6 +71,7 @@ export default function AdminCenter() {
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Keluar
           </button>
+          </div>
         </div>
         <nav aria-label="Bagian Administrator" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3">
           {TAB.map((t) => (

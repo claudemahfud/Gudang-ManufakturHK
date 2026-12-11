@@ -22,6 +22,7 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
+import TombolTema from '@/shared/components/ui/TombolTema';
 
 export default function Login() {
   const router = useRouter();
@@ -144,6 +145,7 @@ export default function Login() {
 
       {/* 2. Right Section: Split Screen Form Area (lg:col-span-6 or 5) */}
       <section aria-label="Formulir Otentikasi" className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-12 lg:p-16 bg-white min-h-screen">
+        <TombolTema className="self-end text-slate-600 hover:bg-slate-100" />
         <div className="w-full max-w-md mx-auto my-auto space-y-8">
           {/* Header Mobile / Title */}
           <header className="space-y-2">

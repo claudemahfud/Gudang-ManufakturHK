@@ -5,10 +5,11 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { buatSlug, HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
 import { PanelBackup } from './TabBackup';
 import PanelMember from './PanelMember';
+import PanduanSupabase from './PanduanSupabase';
 import { isian, kartu, kirim, label, tombol, tombolGaris, type Pesan, type Pusat } from './umum';
 
 type Baris = Member & { id: number; slug: string; dbInfo: string; dbTersambung: boolean; batasAkun: number | null };
-type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean; batasAkun?: number | null };
+type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean; batasAkun?: number | null; ownerUsername?: string; ownerSandi?: string; ownerEmail?: string };
 
 const KOSONG: Isian = { namaUsaha: '', pemilik: '', hp: '', mode: 'MANUFAKTUR', paket: '', mulai: null, sampai: null, alamat: '', catatan: '' };
 
@@ -91,8 +92,6 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
           <h2 className="text-sm font-extrabold">{form.id ? 'Edit member' : 'Tambah member'}</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {teks('namaUsaha', 'Nama usaha', { required: true, maxLength: 80 })}
-            {teks('pemilik', 'Nama pemilik', { maxLength: 80 })}
-            {teks('hp', 'No. HP', { type: 'tel', maxLength: 30 })}
             <label className={label}>
               Mode
               <select value={form.mode} onChange={(e) => ubah({ mode: e.target.value as Member['mode'], paket: '' })} className={isian}>
@@ -130,8 +129,37 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
           <p className="text-xs text-slate-600">
             Alamat di domain utama: <strong>/{buatSlug(form.namaUsaha) || '...'}</strong> (halaman: /{buatSlug(form.namaUsaha) || '...'}/dashboard, /sales, dan seterusnya). Nama usaha juga menjadi Nama Perusahaan di profil member. Mengubah nama usaha mengubah alamat: pengguna member perlu login ulang.
           </p>
+          <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <legend className="px-1 text-xs font-extrabold">Akun Owner usaha</legend>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {teks('pemilik', 'Nama owner', { maxLength: 80, required: !!(form.ownerUsername || form.ownerSandi) })}
+              {teks('hp', 'No. telepon', { type: 'tel', maxLength: 30 })}
+              {(!form.id || !form.dbTersambung) && (
+                <>
+                  <label className={label}>
+                    Email
+                    <input type="email" value={form.ownerEmail ?? ''} onChange={(e) => ubah({ ownerEmail: e.target.value })} maxLength={100} autoComplete="off" className={isian} />
+                  </label>
+                  <label className={label}>
+                    Username
+                    <input value={form.ownerUsername ?? ''} onChange={(e) => ubah({ ownerUsername: e.target.value.toLowerCase() })} pattern="[a-z0-9._\-]{3,50}" title="3-50 karakter: huruf kecil, angka, titik, minus, garis bawah" maxLength={50} autoComplete="off" spellCheck={false} className={isian} />
+                  </label>
+                  <label className={label}>
+                    Sandi (minimal 6 karakter)
+                    <input type="password" value={form.ownerSandi ?? ''} onChange={(e) => ubah({ ownerSandi: e.target.value })} minLength={6} maxLength={128} autoComplete="new-password" className={isian} />
+                  </label>
+                </>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-slate-600">
+              {!form.id || !form.dbTersambung
+                ? 'Akun ini berperan Direktur Utama dan disimpan di database usaha tersebut, jadi Supabase di bawah wajib diisi. Email dipakai untuk lupa sandi. Kosongkan email, username, dan sandi bila akunnya dibuat nanti.'
+                : 'Username, sandi, dan email akun diubah di bagian "Database dan akun" di bawah formulir ini.'}
+            </p>
+          </fieldset>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <h3 className="text-xs font-extrabold">Database Supabase {form.namaUsaha}</h3>
+            <PanduanSupabase key={form.id ?? 'baru'} terbuka={!form.dbTersambung} />
             <p className="mt-1 text-xs text-slate-600">
               {form.dbTersambung && !form.dbHapus ? `Tersambung: ${form.dbInfo}. Isi kolom di bawah hanya untuk menggantinya.` : 'Belum tersambung.'}
             </p>
@@ -153,7 +181,7 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
                 Putuskan sambungan Supabase
               </label>
             )}
-            <p className="mt-2 text-xs text-slate-600">Disimpan terenkripsi dan tidak pernah ditampilkan lagi. Database harus sudah berisi tabel aplikasi.</p>
+            <p className="mt-2 text-xs text-slate-600">Disimpan terenkripsi dan tidak pernah ditampilkan lagi. Sambungan diuji saat disimpan; database kosong langsung dibuatkan tabel.</p>
           </div>
           {form.id && form.dbTersambung && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">

@@ -261,3 +261,24 @@ export function ruteAdminDiizinkan(pathname: string): boolean {
   if (!pathname.startsWith('/api/') && /\.(png|jpe?g|svg|webp|ico|json|webmanifest|js|css|txt|woff2?)$/i.test(pathname)) return true;
   return IZIN_ADMIN.some((a) => berawalan(pathname, a));
 }
+
+export interface AkunOwner {
+  username: string;
+  sandi: string;
+  email: string | null;
+}
+
+/** Akun Owner usaha dari formulir member. data null = kolom akun dikosongkan (dibuat nanti). */
+export function rapikanOwner(input: unknown, nama: string): { data: AkunOwner | null } | { galat: string } {
+  const b = (input ?? {}) as Record<string, unknown>;
+  const isi = (v: unknown) => (typeof v === 'string' ? v : '');
+  const username = isi(b.ownerUsername).trim().toLowerCase();
+  const sandi = isi(b.ownerSandi);
+  const email = isi(b.ownerEmail).trim().toLowerCase();
+  if (!username && !sandi && !email) return { data: null };
+  if (!nama) return { galat: 'Nama owner wajib diisi' };
+  if (!/^[a-z0-9._-]{3,50}$/.test(username)) return { galat: 'Username owner 3-50 karakter: huruf kecil, angka, titik, minus, garis bawah' };
+  if (sandi.length < 6 || sandi.length > 128) return { galat: 'Sandi owner harus 6-128 karakter' };
+  if (email && (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return { galat: 'Email owner tidak sah' };
+  return { data: { username, sandi, email: email || null } };
+}
