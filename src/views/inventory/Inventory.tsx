@@ -783,7 +783,7 @@ export default function Inventory() {
                           className="px-2.5 py-1.5 bg-gray-100 hover:bg-emerald-100 hover:text-emerald-700 text-gray-700 rounded-lg text-xs font-semibold transition"
                           title="Edit Barang"
                         >
-                          ✏️ Edit
+                          Edit
                         </button>
                         <button
                           type="button"

@@ -666,7 +666,7 @@ export default function PosView() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
+    <div className="palet-asli min-h-screen bg-slate-900 text-slate-100 flex flex-col antialiased selection:bg-emerald-500 selection:text-white">
       {/* ============================================================ */}
       {/* 1. TOP HEADER: Mobile & Desktop POS Bar */}
       {/* ============================================================ */}

@@ -55,7 +55,7 @@ export default function SelectMode() {
   };
 
   return (
-    <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-3 sm:p-6 select-none relative overflow-hidden">
+    <div className="palet-asli h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-3 sm:p-6 select-none relative overflow-hidden">
       {/* Background Subtle Gradient Blobs */}
       <div className="absolute -top-24 left-1/4 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 right-1/4 w-80 h-80 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none" />

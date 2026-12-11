@@ -627,7 +627,7 @@ export default function LaporanRusakReturView() {
                             title="Buka Berita Acara &amp; Formulir Barang Rusak Kertas A5"
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span>📄 Berita Acara (A5)</span>
+                            <span>Berita Acara (A5)</span>
                           </button>
                         </td>
                       </tr>
@@ -710,7 +710,7 @@ export default function LaporanRusakReturView() {
                             title="Buka Formulir Slip Retur Barang Kertas A5"
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span>📄 Formulir Return (A5)</span>
+                            <span>Formulir Return (A5)</span>
                           </button>
                         </td>
                       </tr>
