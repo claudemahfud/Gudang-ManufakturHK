@@ -1185,7 +1185,7 @@
       border-color: #fff;
       box-shadow: 0 0 0 2px #fff, 0 28px 50px -18px rgb(167 139 250 / 0.85), 0 0 44px -6px rgb(249 168 212 / 0.9);
     }
-    [data-tema="terang"] :is(button, a)[class*="rounded"]:is([class*="bg-"]):not(:disabled):hover {
+    [data-tema="terang"] :is(button, a)[class*="rounded"]:is([class*="bg-"]):not(:disabled, .tab-diam):hover {
       translate: 0 -5px;
       scale: 1.05;
       box-shadow: 0 16px 30px -10px rgb(167 139 250 / 0.8), 0 0 26px -4px rgb(125 211 252 / 0.9);
