@@ -143,20 +143,6 @@ export function rapikanPaket(input: unknown): DaftarPaket | null {
   return hasil;
 }
 
-export function rapikanAktif(input: unknown, paket: DaftarPaket): PaketAktif | null {
-  const hasil: PaketAktif = {};
-  for (const m of MODES) {
-    const a = (input as PaketAktif | null)?.[m];
-    if (!a) continue;
-    const id = String(a.paket ?? '');
-    if (id && id !== 'TUTUP' && !paket[m]?.some((p) => p.id === id)) return null;
-    if (a.sampai && !tanggalSah(a.sampai)) return null;
-    const sampai = id === 'TUTUP' ? null : a.sampai || null;
-    if (id || sampai) hasil[m] = { paket: id, sampai };
-  }
-  return hasil;
-}
-
 // ---------- Membership (pembeli langganan) ----------
 
 // Alamat tiap member: hikimori.com/<slug>. Slug dari nama usaha: huruf kecil, spasi dibuang, hanya

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ditolakPaket, kunciEfektif, rapikanAktif, rapikanMember, rapikanPaket, rolePerMode, ruteAdminDiizinkan } from '@/shared/lib/langganan';
+import { ditolakPaket, kunciEfektif, rapikanMember, rapikanPaket, rolePerMode, ruteAdminDiizinkan } from '@/shared/lib/langganan';
 import { rapikanRoleTambahan, rolesOf } from '@/shared/lib/auth/roles';
 
 test('Administrator hanya membuka pusat kendali', () => {
@@ -40,8 +40,6 @@ test('isian paket dan member divalidasi', () => {
   const p = rapikanPaket({ FNB: [{ id: 'a', nama: 'A', fitur: ['promo', 'balancing', 'x'] }] })!;
   assert.deepEqual(p.FNB![0].fitur, ['promo']);
   assert.equal(rapikanPaket({ FNB: [{ id: 'a', nama: 'A' }, { id: 'b', nama: 'a' }] }), null);
-  assert.equal(rapikanAktif({ FNB: { paket: 'hilang', sampai: null } }, p), null);
-  assert.equal(rapikanAktif({ FNB: { paket: 'a', sampai: '2026-02-31' } }, p), null);
   const dasar = { namaUsaha: 'Warung', mode: 'FNB', paket: 'a' };
   assert.ok('data' in rapikanMember(dasar, p));
   assert.ok('galat' in rapikanMember({ ...dasar, alamat: 'javascript:alert(1)' }, p));

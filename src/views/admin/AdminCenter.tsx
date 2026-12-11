@@ -7,11 +7,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { AlertTriangle, BadgeCheck, CalendarClock, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
 import TombolTema from '@/shared/components/ui/TombolTema';
 import { ROUTES } from '@/router/routes';
 import TabMember from './TabMember';
-import TabLangganan from './TabLangganan';
 import TabAkun from './TabAkun';
 import TabPaket from './TabPaket';
 import TabBackup from './TabBackup';
@@ -21,7 +20,6 @@ import { kartu, kirim, type Pusat } from './umum';
 
 const TAB = [
   { id: 'member', judul: 'Daftar Membership', ikon: BadgeCheck },
-  { id: 'langganan', judul: 'Langganan', ikon: CalendarClock },
   { id: 'paket', judul: 'Pengaturan Paket', ikon: Package },
   { id: 'akun', judul: 'Akun', ikon: Users },
   { id: 'backup', judul: 'Backup', ikon: DatabaseBackup },
@@ -58,7 +56,7 @@ export default function AdminCenter() {
             <div className="min-w-0">
               <h1 className="truncate text-sm font-extrabold leading-tight">Administrator Center</h1>
               <p className="truncate text-xs text-slate-300">
-                {data ? `${data.akunAktif} akun aktif${data.batasAkun ? ` dari ${data.batasAkun}` : ''}` : 'Memuat...'}
+                {data ? `${data.akunAktif} akun aktif` : 'Memuat...'}
               </p>
             </div>
           </div>
@@ -103,8 +101,6 @@ export default function AdminCenter() {
           <p className={`${kartu} text-sm text-slate-600`}>Memuat...</p>
         ) : tab === 'member' ? (
           <TabMember pusat={data} beri={beri} muatUlang={muat} />
-        ) : tab === 'langganan' ? (
-          <TabLangganan pusat={data} beri={beri} muatUlang={muat} />
         ) : tab === 'akun' ? (
           <TabAkun pusat={data} beri={beri} muatUlang={muat} />
         ) : tab === 'paket' ? (
