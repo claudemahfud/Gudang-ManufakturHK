@@ -7,6 +7,8 @@ import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 import { kontakDalamMode } from '@/shared/lib/kontak-mode';
 import { skuUmkmBaru, BusinessError, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
+import { pemakaianDanPesanan } from '@/shared/lib/restok-server';
+import { isiKartonOf } from '@/shared/lib/satuan';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -95,7 +97,19 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(inventory.updatedAt), desc(inventory.createdAt))
       .limit(limit)
       .offset(offset);
-    const items = rows.map(({ stokCabang: sc, ...item }) => (sc === null ? item : { ...item, stok: sc }));
+    let items = rows.map(({ stokCabang: sc, ...item }) => (sc === null ? item : { ...item, stok: sc }));
+
+    // ?analisis=1 (halaman Stok Kritis): kecepatan keluar & barang yang sedang dipesan
+    if (searchParams.get('analisis') === '1') {
+      const { keluar, pesanan } = await pemakaianDanPesanan(effectiveCabang);
+      items = items.map((item) => ({
+        ...item,
+        keluar30: keluar.get(item.sku) ?? 0,
+        dalamPesanan: pesanan
+          .filter((p) => p.sku === item.sku)
+          .reduce((n, p) => n + p.qty * (p.satuan === 'karton' ? isiKartonOf(item) || 1 : 1), 0),
+      }));
+    }
 
     // Sanitasi data: Akun bawahan (Petugas Gudang, Kasir, Salesman) tidak boleh melihat Harga Beli / HPP
     const allowHpp = canViewCostPrice(user);
