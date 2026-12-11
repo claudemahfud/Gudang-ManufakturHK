@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { kunciEfektif, type DaftarPaket, type PaketAktif } from './langganan';
+import { type DaftarPaket, type PaketAktif } from './langganan';
 import { ambilMember, katalogPaket, kunciTenant, slugAktif } from './tenant';
 
 export async function ambilLangganan(): Promise<{ paket: DaftarPaket; aktif: PaketAktif; batasAkun: number | null; kunci: string[] }> {
@@ -15,14 +15,8 @@ export async function ambilLangganan(): Promise<{ paket: DaftarPaket; aktif: Pak
       kunci: await kunciTenant(slug),
     };
   }
-  const [r] = (await db.execute(sql`SELECT paket, aktif, batas_akun FROM langganan WHERE id = 1`)) as unknown as {
-    paket: DaftarPaket;
-    aktif: PaketAktif;
-    batas_akun: number | null;
-  }[];
-  const paket = r?.paket ?? {};
-  const aktif = r?.aktif ?? {};
-  return { paket, aktif, batasAkun: r?.batas_akun ?? null, kunci: kunciEfektif(paket, aktif) };
+  // Aplikasi utama milik penjual: selalu tanpa batas (semua fitur, tanpa masa aktif, tanpa batas akun)
+  return { paket: await katalogPaket(), aktif: {}, batasAkun: null, kunci: [] };
 }
 
 /** Akun aktif yang dihitung ke kuota (Administrator tidak dihitung). */
@@ -35,5 +29,5 @@ export async function jumlahAkunAktif(): Promise<number> {
 export async function kuotaPenuh(): Promise<string | null> {
   const { batasAkun } = await ambilLangganan();
   if (batasAkun === null || (await jumlahAkunAktif()) < batasAkun) return null;
-  return `Batas ${batasAkun} akun aktif sudah penuh. Naikkan batas di tab Akun atau nonaktifkan akun lain.`;
+  return `Batas ${batasAkun} akun aktif sudah penuh. Nonaktifkan akun lain atau minta penjual menaikkan batas.`;
 }

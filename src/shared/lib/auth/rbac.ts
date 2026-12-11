@@ -1,9 +1,9 @@
 import type { UserRole } from '@/shared/types';
 import { auth } from './config';
 import { NextResponse } from 'next/server';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { cookies, headers } from 'next/headers';
-import { ditolakPaket, kunciEfektif, type DaftarPaket, type PaketAktif } from '@/shared/lib/langganan';
+import { ditolakPaket } from '@/shared/lib/langganan';
 import { db } from '@/shared/lib/db';
 import { dbPusat } from '@/shared/lib/db/pusat';
 import { kunciTenant, slugAktif } from '@/shared/lib/tenant';
@@ -226,7 +226,6 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
       .select({
         role: users.role, rolesTambahan: users.rolesTambahan, aktif: users.aktif, namaLengkap: users.namaLengkap,
         divisi: users.divisiAssigned,
-        langganan: sql<{ paket: DaftarPaket; aktif: PaketAktif } | null>`(SELECT json_build_object('paket', paket, 'aktif', aktif) FROM langganan WHERE id = 1)`,
       })
       .from(users)
       .where(eq(users.username, user.username))
@@ -254,7 +253,7 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
     // Nama segar: log aktivitas tidak memakai nama lama yang tersimpan di token
     user.name = segar.namaLengkap;
     user.roles = rolesOf({ role: segar.role, roles: segar.rolesTambahan });
-    user.kunci = slugToken ? await kunciTenant(slugToken) : segar.langganan ? kunciEfektif(segar.langganan.paket, segar.langganan.aktif) : [];
+    user.kunci = slugToken ? await kunciTenant(slugToken) : []; // aplikasi utama tanpa kunci paket
     if (segar.role !== 'Administrator' && user.kunci.length) {
       const kepala = await headers();
       const alasan = ditolakPaket(
