@@ -37,6 +37,7 @@ export interface OpsiSambungan {
  * akan membuka jalan ke jaringan lain (SSRF). MEMBER_DB_LOKAL=1 hanya untuk pengujian.
  */
 export function uraiSambungan(alamat: string): { opsi: OpsiSambungan; info: string } | { galat: string } {
+  if (/\[YOUR-PASSWORD\]/i.test(alamat)) return { galat: 'Ganti [YOUR-PASSWORD] di alamat dengan sandi database Supabase Anda' };
   let u: URL;
   try {
     u = new URL(alamat.trim());

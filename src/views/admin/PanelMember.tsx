@@ -21,8 +21,8 @@ export default function PanelMember({ member, pusat, beri, muatUlang }: { member
       <div>
         <h2 className="text-sm font-extrabold">Database dan akun {member.nama}</h2>
         <p className="mt-1 text-xs text-slate-600">
-          Database Supabase kosong perlu disiapkan sekali (tabel aplikasi). Setelah itu buat akun pertama member, misalnya Direktur Utama, di bawah.
-          Tombol ini aman diulang: hanya pembaruan skema yang belum ada yang dijalankan.
+          Tabel dibuat otomatis saat sambungan disimpan. Pakai tombol ini bila penyiapan gagal atau ada pembaruan aplikasi;
+          aman diulang: hanya pembaruan skema yang belum ada yang dijalankan. Akun karyawan dikelola di bawah.
         </p>
         <button type="button" disabled={sibuk} onClick={siapkan} className={`${tombol} mt-2`}>
           {sibuk ? 'Menyiapkan...' : 'Siapkan database'}

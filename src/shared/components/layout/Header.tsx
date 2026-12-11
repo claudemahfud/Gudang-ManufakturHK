@@ -19,6 +19,7 @@ import {
   User as UserIcon,
   Settings,
 } from 'lucide-react';
+import TombolTema from '@/shared/components/ui/TombolTema';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { ROUTES } from '@/router/routes';
 import CreativeMegaMenu from './CreativeMegaMenu';
@@ -149,6 +150,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
 
       {/* Notifications & Account */}
       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <TombolTema className="text-gray-600 hover:bg-gray-100" />
         {!isUmkm && (
           <>
             <AksesCepat />
