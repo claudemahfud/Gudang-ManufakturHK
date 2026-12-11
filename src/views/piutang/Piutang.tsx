@@ -15,6 +15,8 @@ import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
+import { getIdentitasPerusahaan } from '@/shared/lib/identitas-perusahaan';
+import { nomorWa, pesanTagih } from '@/shared/lib/tagih';
 
 // ============================================================
 // Piutang Pelanggan: tagihan dari Faktur Penjualan yang belum lunas.
@@ -168,6 +170,31 @@ export default function Piutang() {
   const muatUlang = () => {
     setLoading(true);
     setVersi((v) => v + 1);
+  };
+
+  // jendela dibuka sebelum menunggu data agar tidak diblokir sebagai popup (pola yang sama dengan struk)
+  const tagihWa = async (f: Faktur) => {
+    const jendela = window.open('', '_blank');
+    try {
+      const toko = await getIdentitasPerusahaan(f.divisi);
+      const teks = pesanTagih({
+        toko: toko.namaPerusahaan,
+        pelanggan: f.pelanggan,
+        noFaktur: f.noFaktur,
+        sisa: n(f.sisaPiutang),
+        tempo: f.jatuhTempo ? formatTanggal(f.jatuhTempo) : null,
+        hariTerlambat: f.hariTerlambat,
+      });
+      const url = `https://wa.me/${nomorWa(f.telepon)}?text=${encodeURIComponent(teks)}`;
+      if (jendela) {
+        jendela.opener = null;
+        jendela.location.href = url;
+      } else window.location.href = url;
+      if (!f.telepon) notify('Nomor pelanggan belum ada. Pilih kontak di WhatsApp.', 'success');
+    } catch {
+      jendela?.close();
+      notify('Gagal menyiapkan pesan tagihan', 'error');
+    }
   };
 
   const umur = ringkasan?.umur;
@@ -398,6 +425,15 @@ export default function Piutang() {
                         <div className="flex justify-end gap-1.5">
                           {terbuka && (
                             <>
+                              <button
+                                type="button"
+                                onClick={() => tagihWa(f)}
+                                title="Tagih lewat WhatsApp"
+                                aria-label={`Tagih ${f.pelanggan} lewat WhatsApp`}
+                                className="h-8 px-3 rounded-lg border border-green-300 text-green-800 text-xs font-semibold hover:bg-green-50"
+                              >
+                                Tagih
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setModal({ jenis: 'bayar', faktur: f })}
