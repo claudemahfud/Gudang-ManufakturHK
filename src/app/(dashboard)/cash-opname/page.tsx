@@ -1,11 +1,6 @@
-import type { Metadata } from 'next';
-import CashOpnameView from '@/views/cash-opname';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Cash Opname Laci Kasir | Gudang Manufaktur',
-  description: 'Rekonsiliasi fisik uang tunai laci POS vs pencatatan sistem penjualan',
-};
-
+// Buka dan tutup shift kasir hanya dilakukan di halaman POS, bukan di website utama.
 export default function CashOpnamePage() {
-  return <CashOpnameView />;
+  redirect('/pos');
 }

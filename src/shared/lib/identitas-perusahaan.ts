@@ -76,9 +76,13 @@ export function normalizeDivisiPerusahaan(raw: unknown): DivisiPerusahaan {
 
 const cache = new Map<DivisiPerusahaan, IdentitasPerusahaan>();
 
+/** Dikirim ke window setelah identitas disimpan, agar sidebar memuat logo/nama terbaru. */
+export const IDENTITAS_BERUBAH = 'identitas-berubah';
+
 export function invalidateIdentitasCache(divisi?: DivisiPerusahaan) {
   if (divisi) cache.delete(divisi);
   else cache.clear();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(IDENTITAS_BERUBAH));
 }
 
 export async function getIdentitasPerusahaan(divisiRaw?: unknown): Promise<IdentitasPerusahaan> {

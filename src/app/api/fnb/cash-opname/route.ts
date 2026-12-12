@@ -5,7 +5,7 @@ import { cashOpname } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_POS } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { BusinessError, errorResponse, resolveCabang } from '@/shared/lib/stock';
-import { bukaShift, daftarTerbuka, omsetShift, tutupShift } from '@/shared/lib/shift-kasir';
+import { bukaShift, daftarTerbuka, omsetShift, pettyCash, tutupShift } from '@/shared/lib/shift-kasir';
 
 // ============================================================
 // API: /api/fnb/cash-opname — shift kasir (buka, tutup) dan riwayatnya.
@@ -14,11 +14,12 @@ import { bukaShift, daftarTerbuka, omsetShift, tutupShift } from '@/shared/lib/s
 
 const PIMPINAN = ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum'];
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const auth = await requireAuthRole(ROLES_POS);
     if (!auth.authorized) return auth.response;
     const { user } = auth;
+    const petty = await pettyCash(db, resolveCabang(user, new URL(req.url).searchParams.get('cabang')));
 
     // data lama menyimpan nama di created_by, shift menyimpan username
     const nama = user.name || user.username;
@@ -38,6 +39,8 @@ export async function GET() {
       success: true,
       data: list,
       terbuka,
+      petty,
+      pimpinan: roleUtamaDi(user, PIMPINAN),
       summary: {
         totalSesiHariIni: hariIni.length,
         totalSelisihHariIni: hariIni.reduce((s, c) => s + Number(c.selisih || 0), 0),
@@ -56,15 +59,18 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     if (body?.aksi === 'buka') {
-      const row = await db.transaction((tx) =>
-        bukaShift(tx, {
+      const cabang = resolveCabang(user, body.cabang);
+      const row = await db.transaction(async (tx) => {
+        // Petty cash selalu sama: kasir tidak bisa mengubahnya; hanya pimpinan (atau shift pertama di cabang)
+        const petty = await pettyCash(tx, cabang);
+        return bukaShift(tx, {
           username: user.username,
           nama: user.name || user.username,
-          cabang: resolveCabang(user, body.cabang),
+          cabang,
           shift: String(body.shift ?? ''),
-          kasAwal: Number(body.kasAwal),
-        })
-      );
+          kasAwal: petty !== null && !roleUtamaDi(user, PIMPINAN) ? petty : Number(body.kasAwal),
+        });
+      });
       return NextResponse.json({ success: true, data: row, message: 'Shift dibuka' }, { status: 201 });
     }
 

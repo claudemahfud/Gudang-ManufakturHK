@@ -50,9 +50,23 @@ const isian = (gelap: boolean) =>
     gelap ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-white border-gray-300 text-gray-900'
   }`;
 
-export function FormBukaShift({ cabang, gelap = false, onSelesai }: { cabang: string; gelap?: boolean; onSelesai: () => void }) {
+export function FormBukaShift({
+  cabang,
+  gelap = false,
+  petty = null,
+  pimpinan = false,
+  onSelesai,
+}: {
+  cabang: string;
+  gelap?: boolean;
+  /** Petty cash tetap cabang ini (kas awal shift sebelumnya); null bila belum pernah ada shift. */
+  petty?: number | null;
+  pimpinan?: boolean;
+  onSelesai: () => void;
+}) {
   const [shift, setShift] = useState(NAMA_SHIFT[0]);
-  const [kasAwal, setKasAwal] = useState('');
+  const terkunci = petty !== null && !pimpinan;
+  const [kasAwal, setKasAwal] = useState(petty !== null ? String(petty) : '');
   const { sibuk, galat, jalankan } = useKirim(onSelesai);
 
   return (
@@ -72,7 +86,7 @@ export function FormBukaShift({ cabang, gelap = false, onSelesai }: { cabang: st
             <option key={n}>{n}</option>
           ))}
         </select>
-        <input aria-label="Kas awal (Rp)" type="number" min={0} required value={kasAwal} onChange={(e) => setKasAwal(e.target.value)} placeholder="Kas awal" className={isian(gelap)} />
+        <input aria-label="Petty cash (Rp)" type="number" min={0} required readOnly={terkunci} title={terkunci ? 'Petty cash tetap, hanya pimpinan yang bisa mengubah' : undefined} value={kasAwal} onChange={(e) => setKasAwal(e.target.value)} placeholder="Petty cash" className={isian(gelap)} />
         <button type="submit" disabled={sibuk} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50">
           Buka shift
         </button>
@@ -88,8 +102,12 @@ export function FormTutupShift({ shift, onSelesai }: { shift: ShiftBerjalan; onS
   const [catatan, setCatatan] = useState('');
   const { sibuk, galat, jalankan } = useKirim(onSelesai);
 
-  const seharusnya = Number(shift.kasAwal) + shift.omset.tunai - Number(kasKeluar || 0);
+  const petty = Number(shift.kasAwal);
+  const seharusnya = petty + shift.omset.tunai - Number(kasKeluar || 0);
   const selisih = Number(kasFisik || 0) - seharusnya;
+  // Setor ke keuangan = total dikurangi petty cash, dirinci tunai dan transfer/QRIS
+  const setorTunai = (kasFisik === '' ? seharusnya : Number(kasFisik)) - petty;
+  const setorNonTunai = shift.omset.nonTunai;
   const angka = (label: string, nilai: number) => (
     <div>
       <dt className="text-gray-500">{label}</dt>
@@ -118,10 +136,10 @@ export function FormTutupShift({ shift, onSelesai }: { shift: ShiftBerjalan; onS
         </span>
       </p>
       <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {angka('Kas awal', Number(shift.kasAwal))}
-        {angka('Penjualan tunai', shift.omset.tunai)}
-        {angka('Transfer & QRIS', shift.omset.nonTunai)}
-        {angka('Kas seharusnya', seharusnya)}
+        {angka('Petty cash (modal kembalian)', petty)}
+        {angka('Total penerimaan cash', shift.omset.tunai)}
+        {angka('Total penerimaan transfer / QRIS', shift.omset.nonTunai)}
+        {angka('Kas seharusnya di laci', seharusnya)}
       </dl>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <label className="block font-semibold text-gray-700">
@@ -129,13 +147,21 @@ export function FormTutupShift({ shift, onSelesai }: { shift: ShiftBerjalan; onS
           <input type="number" min={0} required value={kasFisik} onChange={(e) => setKasFisik(e.target.value)} className={`mt-1 ${isian(false)}`} />
         </label>
         <label className="block font-semibold text-gray-700">
-          Kas keluar selama shift
+          Kas keluar operasional
           <input type="number" min={0} value={kasKeluar} onChange={(e) => setKasKeluar(e.target.value)} placeholder="0" className={`mt-1 ${isian(false)}`} />
         </label>
         <label className="block font-semibold text-gray-700">
           Catatan
           <input value={catatan} onChange={(e) => setCatatan(e.target.value)} maxLength={500} className={`mt-1 ${isian(false)}`} />
         </label>
+      </div>
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+        <p className="font-bold text-emerald-900">Disetor ke keuangan perusahaan (petty cash {formatRupiah(petty)} tetap di laci)</p>
+        <dl className="mt-2 grid grid-cols-3 gap-2">
+          {angka('Tunai', setorTunai)}
+          {angka('Transfer / QRIS', setorNonTunai)}
+          {angka('Total setor', setorTunai + setorNonTunai)}
+        </dl>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`font-bold ${kasFisik === '' ? 'text-gray-500' : selisih < 0 ? 'text-red-700' : selisih > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
