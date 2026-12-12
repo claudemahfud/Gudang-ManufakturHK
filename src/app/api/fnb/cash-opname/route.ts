@@ -89,7 +89,7 @@ export async function POST(req: Request) {
           tunaiDilihat: Number(body.tunaiDilihat),
         })
       );
-      return NextResponse.json({ success: true, data: row, message: 'Shift ditutup' });
+      return NextResponse.json({ success: true, data: row, message: row.noSetoran ? `Shift ditutup. Setoran ${row.noSetoran} menunggu konfirmasi Finance` : 'Shift ditutup' });
     }
 
     throw new BusinessError('Aksi tidak dikenal');
