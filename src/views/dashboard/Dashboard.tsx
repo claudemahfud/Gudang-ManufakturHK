@@ -32,6 +32,8 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import KartuStat from '@/shared/components/ui/KartuStat';
+import KartuBagian from '@/shared/components/ui/KartuBagian';
 
 // ============================================================
 // SECTION: Interfaces & Types
@@ -266,295 +268,124 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* ============================================================ */}
-      {/* 3. SECTION: Stats Cards (Grid Layout Archetype) */}
-      {/* ============================================================ */}
-      <section aria-label="Indikator Kunci Operasional" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Card 1: Nilai Inventory */}
-        <article className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Total Nilai Inventory
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-lg">
-                <Wallet className="w-5 h-5" aria-hidden="true" />
-              </div>
-          </div>
-          <div className="text-xl font-bold text-gray-900 tracking-tight">
-            {loading ? (
-              <div className="h-7 w-28 bg-gray-200 rounded animate-pulse" />
-            ) : (
-              formatRupiah(stats.totalInventory)
-            )}
-          </div>
-          <p className="text-xs text-gray-500 mt-1">Estimasi aset stok tersedia</p>
-        </article>
-
-        {/* Card 2: Total SKU */}
-        <article className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Total Master SKU
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-lg">
-                <Boxes className="w-5 h-5" aria-hidden="true" />
-              </div>
-          </div>
-          <div className="text-2xl font-bold text-gray-900 tracking-tight">
-            {loading ? (
-              <div className="h-7 w-16 bg-gray-200 rounded animate-pulse" />
-            ) : (
-              `${stats.totalSKU.toLocaleString('id-ID')} SKU`
-            )}
-          </div>
-          <p className="text-xs text-gray-500 mt-1">Varian produk terdaftar</p>
-        </article>
-
-        {/* Card 3: Stok Kritis */}
-        <article className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Stok Kritis
-            </span>
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-lg ${
-                stats.stokKritis > 0 ? 'bg-amber-50 text-amber-600' : 'bg-green-50 text-green-600'
-              }`}
-            >
-              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span
-              className={`text-2xl font-bold tracking-tight ${
-                stats.stokKritis > 0 ? 'text-amber-600' : 'text-gray-900'
-              }`}
-            >
-              {loading ? (
-                <div className="h-7 w-12 bg-gray-200 rounded animate-pulse" />
-              ) : (
-                stats.stokKritis
-              )}
-            </span>
-            <span className="text-xs text-gray-500">Barang</span>
-          </div>
-          <p className="text-xs text-amber-700 mt-1 font-medium">
-            {stats.stokKritis > 0 ? 'Perlu segera restock' : 'Semua stok aman'}
-          </p>
-        </article>
-
-        {/* Card 4: Barang Masuk Hari Ini */}
-        <article className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Barang Masuk (Hari Ini)
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center font-bold text-lg">
-                <ArrowDownToLine className="w-5 h-5" aria-hidden="true" />
-              </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-gray-900 tracking-tight">
-              {loading ? (
-                <div className="h-7 w-12 bg-gray-200 rounded animate-pulse" />
-              ) : (
-                stats.barangMasukHariIni
-              )}
-            </span>
-            <span className="text-xs text-gray-500">Transaksi</span>
-          </div>
-          <p className="text-xs text-teal-600 mt-1 font-medium">Aktivitas penerimaan</p>
-        </article>
-
-        {/* Card 5: Barang Keluar Hari Ini */}
-        <article className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 hover:shadow-md transition">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-              Barang Keluar (Hari Ini)
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg">
-                <Truck className="w-5 h-5" aria-hidden="true" />
-              </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-gray-900 tracking-tight">
-              {loading ? (
-                <div className="h-7 w-12 bg-gray-200 rounded animate-pulse" />
-              ) : (
-                stats.barangKeluarHariIni
-              )}
-            </span>
-            <span className="text-xs text-gray-500">Transaksi</span>
-          </div>
-          <p className="text-xs text-indigo-600 mt-1 font-medium">Aktivitas pengiriman</p>
-        </article>
+      {/* Indikator kunci */}
+      <section aria-label="Indikator Kunci Operasional" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 gap-4">
+        <KartuStat ikon={Wallet} warna="emerald" label="Total Nilai Inventory" nilai={formatRupiah(stats.totalInventory)} sub="Estimasi aset stok tersedia" memuat={loading} />
+        <KartuStat ikon={Boxes} warna="blue" label="Total Master SKU" nilai={`${stats.totalSKU.toLocaleString('id-ID')} SKU`} sub="Varian produk terdaftar" memuat={loading} />
+        <KartuStat
+          ikon={AlertTriangle}
+          warna={stats.stokKritis > 0 ? 'amber' : 'emerald'}
+          label="Stok Kritis"
+          nilai={`${stats.stokKritis} Barang`}
+          sub={stats.stokKritis > 0 ? 'Perlu segera restock' : 'Semua stok aman'}
+          nada={stats.stokKritis > 0 ? 'waspada' : 'baik'}
+          memuat={loading}
+          href={ROUTES.STOK_KRITIS}
+        />
+        <KartuStat ikon={ArrowDownToLine} warna="teal" label="Barang Masuk (Hari Ini)" nilai={`${stats.barangMasukHariIni} Transaksi`} sub="Aktivitas penerimaan" nada="baik" memuat={loading} />
+        <KartuStat ikon={Truck} warna="indigo" label="Barang Keluar (Hari Ini)" nilai={`${stats.barangKeluarHariIni} Transaksi`} sub="Aktivitas pengiriman" memuat={loading} />
       </section>
 
-      {/* ============================================================ */}
-      {/* 4. SECTION: Magazine / Asymmetrical Layout (Charts & Critical Stock) */}
-      {/* ============================================================ */}
+      {/* Analisis stok & peringatan kritis */}
       <section aria-label="Analisis Stok & Peringatan Kritis" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Kolom Kiri (7 Kolom): Bar Chart Stok per Brand */}
-        <article className="lg:col-span-7 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-gray-800">
-                  Distribusi Stok per Brand
-                </h2>
-                <p className="text-xs text-gray-400">
-                  Total kuantitas stok fisik (pcs) dikelompokkan menurut brand
-                </p>
-              </div>
-              <span className="px-3 py-1 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-full">
-                Recharts
-              </span>
-            </div>
-
-            <div className="h-72 w-full pt-2">
-              {isClient && chartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={chartData}
-                    margin={{ top: 10, right: 10, left: -20, bottom: 20 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
-                    <XAxis
-                      dataKey="brand"
-                      tick={{ fill: '#6B7280', fontSize: 11 }}
-                      axisLine={{ stroke: '#E5E7EB' }}
-                      tickLine={false}
-                      interval={0}
-                      angle={-25}
-                      textAnchor="end"
-                    />
-                    <YAxis
-                      tick={{ fill: '#6B7280', fontSize: 11 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip content={<CustomChartTooltip />} />
-                    <Bar
-                      dataKey="stok"
-                      radius={[8, 8, 0, 0]}
-                      maxBarSize={48}
-                    >
-                      {chartData.map((_, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={index % 2 === 0 ? '#00C853' : '#009688'}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex flex-col items-center justify-center text-gray-400">
-                  <span className="text-3xl mb-2"></span>
-                  <p className="text-sm">Belum ada data barang untuk ditampilkan di grafik</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-            <span>Menampilkan brand dengan akumulasi stok tertinggi</span>
-            <Link href={ROUTES.INVENTORY} className="text-emerald-600 hover:text-emerald-700 font-semibold">
-              Kelola Brand &rarr;
-            </Link>
-          </div>
-        </article>
-
-        {/* Kolom Kanan (5 Kolom): 5 Barang Stok Kritis Terbaru (Semantic Aside) */}
-        <aside aria-label="Panel Stok Kritis" className="lg:col-span-5 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                  <span>Stok Kritis</span>
-                  {stats.stokKritis > 0 && (
-                    <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full">
-                      {stats.stokKritis} Perlu Restock
-                    </span>
-                  )}
-                </h2>
-                <p className="text-xs text-gray-400">
-                  Barang dengan sisa stok di bawah batas minimum
-                </p>
-              </div>
-              <Link
-                href={ROUTES.INVENTORY}
-                className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
-              >
-                Lihat Semua
-              </Link>
-            </div>
-
-            {loading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-14 bg-gray-50 rounded-xl animate-pulse" />
-                ))}
-              </div>
-            ) : kritisItems.length === 0 ? (
-              <div className="py-12 text-center text-gray-400">
-                <span className="text-4xl"></span>
-                <p className="text-sm font-medium text-gray-700 mt-2">Semua Stok Dalam Kondisi Aman</p>
-                <p className="text-xs text-gray-400 mt-0.5">Tidak ada SKU yang mencapai batas kritis.</p>
-              </div>
+        <KartuBagian
+          className="lg:col-span-7"
+          judul="Distribusi Stok per Brand"
+          sub="Total kuantitas stok fisik (pcs) dikelompokkan menurut brand"
+          aksi={{ teks: 'Kelola Brand', href: ROUTES.INVENTORY }}
+        >
+          <div className="h-72 w-full pt-2">
+            {isClient && chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F3F4F6" />
+                  <XAxis
+                    dataKey="brand"
+                    tick={{ fill: '#6B7280', fontSize: 11 }}
+                    axisLine={{ stroke: '#E5E7EB' }}
+                    tickLine={false}
+                    interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                  />
+                  <YAxis tick={{ fill: '#6B7280', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<CustomChartTooltip />} />
+                  <Bar dataKey="stok" radius={[8, 8, 0, 0]} maxBarSize={48}>
+                    {chartData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={index % 2 === 0 ? '#00C853' : '#009688'} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             ) : (
-              <div className="divide-y divide-gray-100">
-                {kritisItems.map((item) => {
-                  const isZero = item.stok <= 0;
-                  return (
-                    <div key={item.id} className="py-3 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded">
-                            {item.sku}
-                          </span>
-                          <span className="text-xs font-medium text-gray-400 truncate">
-                            {item.brand || 'No Brand'}
-                          </span>
-                        </div>
-                        <p className="text-sm font-semibold text-gray-800 truncate mt-0.5">
-                          {item.namaBarang}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Min: {item.stokMinimum ?? 10} pcs
-                        </p>
-                      </div>
-
-                      <div className="text-right flex-shrink-0">
-                        <div className="font-bold text-sm text-gray-900">
-                          {formatStok(item.stok, item.pakaiKarton, item.settingPcs)}
-                        </div>
-                        <span
-                          className={`inline-block px-2 py-0.5 text-[10px] font-semibold rounded-full mt-1 ${
-                            isZero
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {isZero ? 'Habis' : 'Kritis'}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="h-full flex flex-col items-center justify-center text-gray-400">
+                <p className="text-sm">Belum ada data barang untuk ditampilkan di grafik</p>
               </div>
             )}
           </div>
+          <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500">Menampilkan brand dengan akumulasi stok tertinggi</p>
+        </KartuBagian>
 
-          <div className="pt-4 border-t border-gray-100">
-            <Link
-              href={ROUTES.INVENTORY}
-              className="w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-xl text-xs flex items-center justify-center gap-2 transition"
-            >
-              <span>Cek & Pesan Barang di Inventory</span>
-            </Link>
-          </div>
-        </aside>
+        <KartuBagian
+          className="lg:col-span-5"
+          judul={
+            <>
+              Stok Kritis
+              {stats.stokKritis > 0 && (
+                <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full">{stats.stokKritis} Perlu Restock</span>
+              )}
+            </>
+          }
+          sub="Barang dengan sisa stok di bawah batas minimum"
+          aksi={{ teks: 'Lihat semua', href: ROUTES.STOK_KRITIS }}
+        >
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 bg-gray-50 rounded-xl animate-pulse" />
+              ))}
+            </div>
+          ) : kritisItems.length === 0 ? (
+            <div className="py-12 text-center text-gray-400">
+              <p className="text-sm font-medium text-gray-700">Semua Stok Dalam Kondisi Aman</p>
+              <p className="text-xs text-gray-400 mt-0.5">Tidak ada SKU yang mencapai batas kritis.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {kritisItems.map((item) => {
+                const isZero = item.stok <= 0;
+                return (
+                  <div key={item.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-gray-600 bg-gray-100 px-1.5 py-0.5 rounded">{item.sku}</span>
+                        <span className="text-xs font-medium text-gray-400 truncate">{item.brand || 'No Brand'}</span>
+                      </div>
+                      <p className="text-sm font-semibold text-gray-800 truncate mt-0.5">{item.namaBarang}</p>
+                      <p className="text-xs text-gray-500">Min: {item.stokMinimum ?? 10} pcs</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <div className="font-bold text-sm text-gray-900">{formatStok(item.stok, item.pakaiKarton, item.settingPcs)}</div>
+                      <span
+                        className={`inline-block px-2 py-0.5 text-[10px] font-semibold rounded-full mt-1 ${
+                          isZero ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {isZero ? 'Habis' : 'Kritis'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <Link
+            href={ROUTES.INVENTORY}
+            className="mt-4 w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-xl text-xs flex items-center justify-center gap-2 transition"
+          >
+            Cek & Pesan Barang di Inventory
+          </Link>
+        </KartuBagian>
       </section>
     </div>
   );
