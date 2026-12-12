@@ -161,10 +161,8 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          {/* Semantic <footer> at base of content (ruang ekstra bawah untuk bottom nav mobile) */}
-          <footer className="mt-8 pt-3.5 pb-20 md:pb-3.5 px-4 md:px-6 bg-white/70 border-t border-slate-200/80 text-[11px] text-slate-500 text-center">
-            ©Hikimori 2026
-          </footer>
+          {/* Ruang ekstra bawah agar konten tidak tertutup bottom nav mobile */}
+          <div aria-hidden="true" className="h-20 md:h-6" />
         </main>
       </div>
 
