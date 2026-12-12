@@ -10,6 +10,7 @@ import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { modeNonUmkm } from '@/shared/lib/mode';
 import { bagiProporsi, hitungTotalKasir, TANPA_BIAYA, TIPE_PESANAN } from '@/shared/lib/kasir-hitung';
+import { grosirSah, persenEfektif } from '@/shared/lib/diskon-grosir';
 import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 import { potongBahanSaatDipesan } from '@/shared/lib/menu-fnb-server';
 import { shiftUntukJual } from '@/shared/lib/shift-kasir';
@@ -28,6 +29,8 @@ interface CartItemInput {
   qty: number;
   hargaJual: number;
   satuan?: string;
+  /** Potongan grosir manual untuk seluruh baris ini (Rp), diisi kasir saat checkout. */
+  diskonGrosir?: number;
 }
 
 export async function POST(req: Request) {
@@ -90,7 +93,7 @@ export async function POST(req: Request) {
 
     // 1. Validasi item & ambil harga resmi dari master inventory.
     //    Harga & nama dari klien diabaikan agar tidak bisa dimanipulasi.
-    const lines: { sku: string; namaBarang: string; qty: number; hargaJual: number; hargaBeli: number; satuan: string; saatDipesan: boolean }[] = [];
+    const lines: { sku: string; namaBarang: string; qty: number; hargaJual: number; hargaBeli: number; satuan: string; saatDipesan: boolean; diskonGrosir: number }[] = [];
     for (const item of items) {
       const sku = normalizeSku(item?.sku);
       const qty = parsePositiveInt(item?.qty);
@@ -114,11 +117,14 @@ export async function POST(req: Request) {
         );
       }
 
+      const hargaJualMaster = Number(inv.hargaJual ?? 0);
       lines.push({
         sku,
         namaBarang: inv.namaBarang,
         qty,
-        hargaJual: Number(inv.hargaJual ?? 0),
+        // Grosir tidak boleh melebihi nilai baris; harga master tetap dari server
+        diskonGrosir: grosirSah(item.diskonGrosir, hargaJualMaster * qty),
+        hargaJual: hargaJualMaster,
         hargaBeli: Number(inv.hargaBeli ?? 0) || 0,
         satuan: item.satuan || 'pcs',
         saatDipesan: inv.divisi === 'FNB' && dibuatSaatDipesan(inv),
@@ -128,15 +134,18 @@ export async function POST(req: Request) {
     // 2. Kalkulasi Nilai Transaksi (diskon dibatasi 0-100%)
     const diskon = Math.min(100, Math.max(0, Number(diskonPct) || 0));
 
-    // Diskon di atas batas wajib PIN supervisor bila Direktur mewajibkannya
-    const pengaturan = await getPengaturan();
-    const butuhPin = pengaturan.wajibPin && diskon > pengaturan.maxDiskonTanpaPin;
-    if (butuhPin) {
-      await assertSupervisorPin(pengaturan, supervisorPin, user.username, `diskon POS ${diskon}%`);
-    }
     const subtotal = roundRp(lines.reduce((acc, l) => acc + l.hargaJual * l.qty, 0));
-    const nominalDiskon = roundRp((subtotal * diskon) / 100);
-    const belanja = Math.max(0, roundRp(subtotal - nominalDiskon));
+    // Diskon grosir manual per baris dipotong dulu, lalu diskon % transaksi dari sisanya
+    const diskonGrosir = roundRp(lines.reduce((acc, l) => acc + l.diskonGrosir, 0));
+    const nominalDiskon = roundRp(((subtotal - diskonGrosir) * diskon) / 100);
+    const belanja = Math.max(0, roundRp(subtotal - diskonGrosir - nominalDiskon));
+    // Diskon (grosir + %) di atas batas wajib PIN supervisor bila Direktur mewajibkannya
+    const pengaturan = await getPengaturan();
+    const persenPotongan = persenEfektif(subtotal, diskonGrosir, diskon);
+    const butuhPin = pengaturan.wajibPin && persenPotongan > pengaturan.maxDiskonTanpaPin;
+    if (butuhPin) {
+      await assertSupervisorPin(pengaturan, supervisorPin, user.username, `diskon POS ${persenPotongan}%`);
+    }
     // Pajak, layanan, pembulatan, tipe pesanan, promo, poin: hanya kasir F&B
     const fnb = divisi === 'FNB';
     // Fitur promo terkunci di paket: tidak ada promo, kupon, maupun poin
@@ -167,7 +176,10 @@ export async function POST(req: Request) {
     }
     const tipe = fnb ? TIPE_PESANAN.find((t) => t === tipePesanan) ?? TIPE_PESANAN[0] : null;
     const nomorMeja = fnb && typeof meja === 'string' && meja.trim() ? meja.trim().slice(0, 30) : null;
-    const sesudahDiskon = lines.map((l) => roundRp(l.hargaJual * l.qty - (l.hargaJual * l.qty * diskon) / 100));
+    const sesudahDiskon = lines.map((l) => {
+      const sisa = l.hargaJual * l.qty - l.diskonGrosir;
+      return roundRp(sisa - (sisa * diskon) / 100);
+    });
     const porsiPromo = bagiProporsi(hemat.potonganPromo, sesudahDiskon);
     const porsiPoin = bagiProporsi(hemat.potonganPoin, sesudahDiskon);
     const nettoBaris = sesudahDiskon.map((n, i) => roundRp(n - porsiPromo[i] - porsiPoin[i]));
@@ -285,7 +297,7 @@ export async function POST(req: Request) {
         user: user.username,
         baris: [
           { akun: terima.akun, debit: grandTotal, sales: terima.sales },
-          { akun: AKUN.POTONGAN_PENJUALAN, debit: roundRp(nominalDiskon + hemat.potonganPromo + hemat.potonganPoin) },
+          { akun: AKUN.POTONGAN_PENJUALAN, debit: roundRp(diskonGrosir + nominalDiskon + hemat.potonganPromo + hemat.potonganPoin) },
           { akun: AKUN.PENJUALAN_POS, kredit: subtotal },
           { akun: AKUN.PENDAPATAN_LAYANAN, kredit: biaya.layanan },
           { akun: AKUN.PAJAK_RESTORAN, kredit: biaya.pajak },
@@ -321,6 +333,7 @@ export async function POST(req: Request) {
         subtotal: roundRp(i.hargaJual * i.qty),
       })),
       subtotal,
+      diskonGrosir,
       diskonPct: diskon,
       nominalDiskon,
       namaPromo: hemat.promo,

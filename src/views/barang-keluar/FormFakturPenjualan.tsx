@@ -416,6 +416,20 @@ export default function FormFakturPenjualan({
                                 onChange={(e) => ubahBaris(i, { hargaJual: parseFloat(e.target.value) || 0 })}
                                 className={`${input} h-10 bg-white text-right tabular-nums font-semibold`}
                               />
+                              {b.satuan === 'karton' && (() => {
+                                const normal = (produk?.hargaJual ? parseFloat(produk.hargaJual) : 0) * isiEfektif(b);
+                                const selisih = normal - b.hargaJual;
+                                return normal > 0 && selisih > 0 ? (
+                                  <div className="mt-1 flex items-center justify-between gap-1 text-[10px] font-semibold text-amber-700">
+                                    <span>Grosir: hemat {formatRupiah(selisih)} / karton dari harga normal</span>
+                                    <button type="button" onClick={() => ubahBaris(i, { hargaJual: normal })} className="underline">
+                                      Normal
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 text-[10px] text-slate-400">Ubah harga untuk harga grosir karton</div>
+                                );
+                              })()}
                             </div>
 
                             <div className="sm:col-span-3 flex flex-col justify-between">

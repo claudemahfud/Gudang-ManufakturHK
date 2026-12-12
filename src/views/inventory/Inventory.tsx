@@ -356,7 +356,7 @@ export default function Inventory() {
         varian: form.varian.trim() || null,
         // Stok tidak dikirim: hanya berubah lewat Barang Masuk / Barang Keluar
         hargaBeli: Number(form.hargaBeli) || 0,
-        hargaBeliKarton: form.pakaiKarton ? Number(form.hargaBeliKarton) || 0 : 0,
+        hargaBeliKarton: 0, // satu harga beli: harga karton selalu diturunkan dari harga per pcs × isi
         hargaJual: Number(form.hargaJual) || 0,
         settingPcs: Math.max(1, Number(form.settingPcs) || 1),
         pakaiKarton: Boolean(form.pakaiKarton),
@@ -1385,23 +1385,19 @@ export default function Inventory() {
                                 : ''}
                             </p>
                           )}
-                          <label className="block text-[11px] font-medium text-gray-600 mt-2.5 mb-1">
-                            Harga Beli per Karton (Rp)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            disabled={submitting}
-                            value={form.hargaBeliKarton}
-                            onChange={(e) => setForm((p) => ({ ...p, hargaBeliKarton: e.target.value }))}
-                            className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-                          />
-                          <p className="text-[10px] text-gray-500 mt-1">
-                            Harga 1 karton dari Suplier (bisa beda dari harga pcs × isi).
-                            {Number(form.hargaBeliKarton) > 0 && Number(form.settingPcs) > 1 && (
-                              <> Setara <strong>{formatRupiah(Number(form.hargaBeliKarton) / Number(form.settingPcs))}</strong> per pcs.</>
-                            )}
-                          </p>
+                          {Number(form.settingPcs) > 1 && (
+                            <p className="text-[11px] text-gray-600 mt-2">
+                              Harga beli 1 karton ikut harga beli per pcs:{' '}
+                              <strong>{formatRupiah(Number(form.hargaBeli) * Number(form.settingPcs))}</strong>.
+                              Berubah hanya bila harga beli per pcs diedit.
+                            </p>
+                          )}
+                          {Number(form.settingPcs) > 1 && Number(form.hargaJual) > 0 && (
+                            <p className="text-[11px] text-gray-600 mt-1">
+                              Harga jual 1 karton normal: <strong>{formatRupiah(Number(form.hargaJual) * Number(form.settingPcs))}</strong>.
+                              Harga grosir diatur manual lewat Diskon Grosir saat checkout di Penjualan dan POS.
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
