@@ -3,6 +3,7 @@ import { db } from '@/shared/lib/db';
 import { barangKeluar, cashOpname, logs } from '@/shared/lib/db/schema';
 import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { BusinessError } from '@/shared/lib/stock';
+import { ajukanSetoran, saldoSales } from '@/shared/lib/setoran';
 
 // ============================================================
 // Shift kasir F&B: satu baris cash_opname per shift. Wajib di dalam db.transaction.
@@ -127,6 +128,18 @@ export async function tutupShift(
     aksi: 'TUTUP_SHIFT',
     detail: `${s.shift} (${s.kasir}): fisik Rp ${p.kasFisik.toLocaleString('id-ID')} vs sistem Rp ${seharusnya.toLocaleString('id-ID')} (selisih Rp ${selisih.toLocaleString('id-ID')})`,
   });
-  // Rincian setor ke keuangan: tunai = uang fisik dikurangi petty cash, non tunai = transfer & QRIS shift ini
-  return { ...row, omsetNonTunai: nonTunai, setorTunai: rp(p.kasFisik - Number(s.kasAwal)), setorNonTunai: nonTunai };
+  // Setoran tunai = uang fisik dikurangi petty cash, diajukan otomatis ke Finance Pusat (jurnal Dr Kas, Cr 1-1350
+  // tercatat saat Finance mengonfirmasi, supaya penerimaan uangnya tetap diperiksa). Transfer/QRIS sudah
+  // masuk Bank/QRIS lewat jurnal penjualan, tidak perlu setoran. Dibatasi saldo yang tersedia (biaya menunggu, dll).
+  const pemilik = s.createdBy ?? '';
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'setoran:' + pemilik}))`);
+  const [saldo] = pemilik ? await saldoSales(tx, 'FNB', pemilik) : [];
+  const setorTunai = rp(Math.min(p.kasFisik - Number(s.kasAwal), saldo?.tersedia ?? 0));
+  const setoran = setorTunai > 0
+    ? await ajukanSetoran(tx, {
+        username: pemilik, nama: s.kasir, divisi: 'FNB', jumlah: setorTunai, metode: 'tunai', tanggal: row.ditutupPada!,
+        catatan: `Setoran otomatis tutup ${s.shift} (${s.cabang}), petty cash Rp ${Number(s.kasAwal).toLocaleString('id-ID')} tetap di laci`,
+      })
+    : null;
+  return { ...row, omsetNonTunai: nonTunai, setorTunai, setorNonTunai: nonTunai, noSetoran: setoran?.noSetoran ?? null };
 }
