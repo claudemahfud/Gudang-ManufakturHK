@@ -161,7 +161,7 @@ export async function tutupShift(
   const pemilik = s.createdBy ?? '';
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'setoran:' + pemilik}))`);
   const [saldo] = pemilik ? await saldoSales(tx, 'FNB', pemilik) : [];
-  const setorTunai = rp(Math.max(0, Math.min(p.kasFisik - Number(s.kasAwal), saldo?.tersedia ?? 0));
+  const setorTunai = rp(Math.max(0, Math.min(p.kasFisik - Number(s.kasAwal), saldo?.tersedia ?? 0)));
   const setoran = setorTunai > 0
     ? await ajukanSetoran(tx, {
         username: pemilik, nama: s.kasir, divisi: 'FNB', jumlah: setorTunai, metode: 'tunai', tanggal: row.ditutupPada!,
