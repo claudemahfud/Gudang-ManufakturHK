@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { signOut } from 'next-auth/react';
-import { AlertTriangle, BadgeCheck, DatabaseBackup, KeyRound, LogOut, Package, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, DatabaseBackup, KeyRound, LogOut, Package, ScrollText, ShieldCheck, Users } from 'lucide-react';
 import TombolTema from '@/shared/components/ui/TombolTema';
 import { ROUTES } from '@/router/routes';
 import TabMember from './TabMember';
@@ -15,6 +15,7 @@ import TabAkun from './TabAkun';
 import TabPaket from './TabPaket';
 import TabBackup from './TabBackup';
 import TabKeamanan from './TabKeamanan';
+import TabLog from './TabLog';
 import ZonaBahaya from './ZonaBahaya';
 import { kartu, kirim, type Pusat } from './umum';
 
@@ -24,6 +25,7 @@ const TAB = [
   { id: 'akun', judul: 'Akun', ikon: Users },
   { id: 'backup', judul: 'Backup', ikon: DatabaseBackup },
   { id: 'keamanan', judul: 'Keamanan', ikon: KeyRound },
+  { id: 'log', judul: 'Log', ikon: ScrollText },
   { id: 'bahaya', judul: 'Zona Bahaya', ikon: AlertTriangle },
 ] as const;
 
@@ -108,7 +110,9 @@ export default function AdminCenter() {
         ) : tab === 'backup' ? (
           <TabBackup beri={beri} muatUlang={muat} />
         ) : tab === 'keamanan' ? (
-          <TabKeamanan pusat={data} beri={beri} />
+          <TabKeamanan beri={beri} />
+        ) : tab === 'log' ? (
+          <TabLog beri={beri} />
         ) : (
           <ZonaBahaya />
         )}
