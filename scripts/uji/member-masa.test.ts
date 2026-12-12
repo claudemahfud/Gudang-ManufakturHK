@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { golonganMasa, perpanjangTanggal, pesanIngatMember } from '@/shared/lib/langganan';
+import { amanCsv, golonganMasa, perpanjangTanggal, pesanIngatMember } from '@/shared/lib/langganan';
 
 test('perpanjang: dari tanggal akhir bila masih berlaku, dari hari ini bila sudah habis', () => {
   assert.equal(perpanjangTanggal('2026-12-20', 1, '2026-12-12'), '2027-01-20');
@@ -21,6 +21,14 @@ test('golongan masa: habis, segera (<=7 hari), aman, tanpa batas', () => {
   assert.equal(golonganMasa('2026-12-19', kini), 'segera');
   assert.equal(golonganMasa('2026-12-20', kini), 'aman');
   assert.equal(golonganMasa(null, kini), 'tanpa');
+});
+
+test('sel CSV: awalan rumus dilumpuhkan, teks biasa tetap', () => {
+  assert.equal(amanCsv('=HYPERLINK("x")'), `'=HYPERLINK("x")`);
+  assert.equal(amanCsv('+62812'), "'+62812");
+  assert.equal(amanCsv('@cmd'), "'@cmd");
+  assert.equal(amanCsv('Toko Maju'), 'Toko Maju');
+  assert.equal(amanCsv(''), '');
 });
 
 test('pesan ingat member menyebut usaha, tanggal, dan keadaan masa', () => {

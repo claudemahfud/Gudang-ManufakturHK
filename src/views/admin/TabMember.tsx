@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
-import { buatSlug, golonganMasa, HARI_PERINGATAN, MODE_LABEL, MODES, pesanIngatMember, sisaHari, type Member } from '@/shared/lib/langganan';
+import { Download, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { exportToCsv } from '@/shared/lib/export';
+import { amanCsv, buatSlug, golonganMasa, HARI_PERINGATAN, MODE_LABEL, MODES, pesanIngatMember, sisaHari, type Member } from '@/shared/lib/langganan';
 import { nomorWa } from '@/shared/lib/tagih';
 import { PanelBackup } from './TabBackup';
 import PanelMember from './PanelMember';
@@ -90,6 +91,27 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
     }
   };
 
+  // Mengikuti saringan dan pencarian yang tampil; tanpa sambungan database (hanya ya/tidak)
+  const ekspor = () =>
+    exportToCsv({
+      filename: 'daftar-member',
+      data: tampil ?? [],
+      columns: [
+        { header: 'Nama usaha', accessor: (m) => amanCsv(m.namaUsaha) },
+        { header: 'Pemilik', accessor: (m) => amanCsv(m.pemilik) },
+        { header: 'HP', accessor: (m) => amanCsv(m.hp) },
+        { header: 'Mode', accessor: (m) => MODE_LABEL[m.mode] },
+        { header: 'Paket', accessor: (m) => amanCsv(namaPaket(m)) },
+        { header: 'Mulai', accessor: (m) => m.mulai },
+        { header: 'Berlaku sampai', accessor: (m) => m.sampai },
+        { header: 'Status', accessor: (m) => statusMasa(m.sampai).teks },
+        { header: 'Alamat', accessor: (m) => `/${m.slug}` },
+        { header: 'Supabase tersambung', accessor: (m) => (m.dbTersambung ? 'Ya' : 'Tidak') },
+        { header: 'Batas akun', accessor: (m) => m.batasAkun ?? 'Tanpa batas' },
+        { header: 'Catatan', accessor: (m) => amanCsv(m.catatan) },
+      ],
+    });
+
   // wa.me gratis: pesan siap kirim ke pemilik; tanpa nomor, Administrator memilih kontak sendiri
   const ingatkan = (m: Baris) => {
     if (!m.sampai) return;
@@ -123,9 +145,14 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
           aria-label="Cari member"
           className={`${isian} mt-0 sm:w-72`}
         />
-        <button type="button" className={`${tombol} flex items-center gap-1.5`} onClick={() => setForm({ ...KOSONG })}>
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Member
-        </button>
+        <div className="flex gap-2">
+          <button type="button" disabled={!tampil?.length} className={`${tombolGaris} flex items-center gap-1.5`} onClick={ekspor}>
+            <Download className="h-3.5 w-3.5" aria-hidden="true" /> Ekspor CSV
+          </button>
+          <button type="button" className={`${tombol} flex items-center gap-1.5`} onClick={() => setForm({ ...KOSONG })}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Tambah Member
+          </button>
+        </div>
       </div>
 
       {form && (
