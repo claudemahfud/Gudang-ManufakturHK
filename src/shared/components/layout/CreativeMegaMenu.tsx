@@ -20,7 +20,6 @@ import {
   Receipt,
   Scale,
   BookOpen,
-  Coins,
   TrendingUp,
   BarChart3,
   ShieldAlert,
@@ -167,13 +166,6 @@ export default function CreativeMegaMenu({ userRoles = [], isOpen, onClose }: Me
     },
     ...(isFnb
       ? [
-          {
-            title: 'Cash Opname Laci',
-            desc: 'Pengecekan fisik uang kas laci',
-            href: ROUTES.CASH_OPNAME,
-            icon: Coins,
-            fnbOnly: true,
-          },
           {
             title: 'Promo & Poin',
             desc: 'Diskon, kupon, dan poin pelanggan',

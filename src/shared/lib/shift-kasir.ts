@@ -50,6 +50,12 @@ export async function omsetShift(ex: Executor, shiftId: string) {
   return { tunai: rp(Number(r.tunai)), nonTunai: rp(Number(r.nonTunai)), transaksi: r.transaksi };
 }
 
+/** Petty cash = modal kembalian: kas awal shift terakhir di cabang ini (selalu sama tiap hari dan shift). Null bila belum pernah ada shift. */
+export async function pettyCash(ex: Executor, cabang: string) {
+  const [r] = await ex.select({ kasAwal: cashOpname.kasAwal }).from(cashOpname).where(eq(cashOpname.cabang, cabang)).orderBy(desc(cashOpname.tanggal)).limit(1);
+  return r ? Number(r.kasAwal) : null;
+}
+
 export async function bukaShift(tx: Tx, p: { username: string; nama: string; cabang: string; shift: string; kasAwal: number }) {
   if (!Number.isFinite(p.kasAwal) || p.kasAwal < 0) throw new BusinessError('Kas awal tidak boleh negatif');
   const [row] = await tx
@@ -80,7 +86,7 @@ export async function tutupShift(
   if (!s || (!p.pimpinan && s.createdBy !== p.username)) throw new BusinessError('Shift tidak ditemukan', 404);
   if (s.status !== 'buka') throw new BusinessError('Shift sudah ditutup', 409);
 
-  const { tunai } = await omsetShift(tx, s.id);
+  const { tunai, nonTunai } = await omsetShift(tx, s.id);
   // Shift tertutup tidak bisa dibuka lagi: jangan simpan selisih yang berbeda dari yang dilihat kasir
   if (rp(p.tunaiDilihat) !== rp(tunai)) throw new BusinessError('Ada penjualan atau pembatalan baru di shift ini. Periksa angkanya, lalu tutup lagi.', 409);
   const seharusnya = rp(Number(s.kasAwal) + tunai - p.kasKeluar);
@@ -121,5 +127,6 @@ export async function tutupShift(
     aksi: 'TUTUP_SHIFT',
     detail: `${s.shift} (${s.kasir}): fisik Rp ${p.kasFisik.toLocaleString('id-ID')} vs sistem Rp ${seharusnya.toLocaleString('id-ID')} (selisih Rp ${selisih.toLocaleString('id-ID')})`,
   });
-  return row;
+  // Rincian setor ke keuangan: tunai = uang fisik dikurangi petty cash, non tunai = transfer & QRIS shift ini
+  return { ...row, omsetNonTunai: nonTunai, setorTunai: rp(p.kasFisik - Number(s.kasAwal)), setorNonTunai: nonTunai };
 }

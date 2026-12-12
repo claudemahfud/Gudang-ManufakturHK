@@ -38,14 +38,12 @@ import {
   TrendingUp,
   BarChart3,
   ShieldAlert,
-  Coins,
   Scale,
   BookOpen,
   ChevronDown,
   X,
   ExternalLink,
   Factory,
-  Coffee,
   Building2,
   ChefHat,
   CookingPot,
@@ -54,6 +52,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { ditolakPaket } from '@/shared/lib/langganan';
+import { getIdentitasPerusahaan, IDENTITAS_BERUBAH, type IdentitasPerusahaan } from '@/shared/lib/identitas-perusahaan';
 import { useKunci } from '@/shared/lib/pakai-kunci';
 
 interface SubMenuItem {
@@ -92,12 +91,6 @@ export const MENU_HIERARCHY: ParentMenuItem[] = [
         icon: HandCoins,
         href: ROUTES.SETORAN,
         roles: ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting', 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Salesman', 'Sales Canvas', 'Sales Motoris', 'Admin Salesman', 'Staff Admin Salesman', 'Agen', 'Sales Agent', 'Admin Agen', 'Staff Admin Agen'],
-      },
-      {
-        label: 'Cash Opname Laci',
-        icon: Coins,
-        href: ROUTES.CASH_OPNAME,
-        division: 'FNB', // Khusus F&B
       },
       {
         label: 'Promo & Poin',
@@ -382,6 +375,23 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
     isCabangLocked,
   } = useDivision();
 
+  // Logo dan nama usaha dari pengaturan perusahaan (diubah Owner / Direktur Utama)
+  const [identitas, setIdentitas] = useState<IdentitasPerusahaan | null>(null);
+  useEffect(() => {
+    let batal = false;
+    const muat = () => {
+      getIdentitasPerusahaan(division).then((d) => {
+        if (!batal) setIdentitas(d);
+      });
+    };
+    muat();
+    window.addEventListener(IDENTITAS_BERUBAH, muat);
+    return () => {
+      batal = true;
+      window.removeEventListener(IDENTITAS_BERUBAH, muat);
+    };
+  }, [division]);
+
   // State dropdown terbuka (id menu -> boolean)
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
     penjualan: true,
@@ -418,16 +428,16 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
     <aside className="flex flex-col h-full bg-white border-r border-gray-200 w-[280px] select-none">
       {/* Brand Header (Dual Line: Title + Subtitle) */}
       <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-100">
-        <div className="w-9 h-9 rounded-xl bg-gray-900 flex items-center justify-center text-white shadow-sm flex-shrink-0">
-          <Boxes className="w-5 h-5 text-emerald-400" />
-        </div>
-        <div className="truncate">
-          <div className="font-bold text-slate-900 text-sm tracking-tight leading-tight truncate">
-            {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Gudang Manufaktur' : 'SRasa F&B Hub'}
+        {identitas?.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={identitas.logo} alt="" className="w-10 h-10 rounded-xl object-contain bg-white border border-gray-100 flex-shrink-0" />
+        ) : (
+          <div className="w-10 h-10 rounded-xl bg-gray-900 flex items-center justify-center text-white shadow-sm flex-shrink-0">
+            <Boxes className="w-5 h-5 text-emerald-400" />
           </div>
-          <div className="text-xs font-medium text-slate-600 truncate mt-0.5">
-            {isUmkm ? 'Catatan usaha rumahan' : isManufaktur ? 'Sistem Inventory & Distribusi' : 'Sistem Cafe, Resto & Resep'}
-          </div>
+        )}
+        <div className="min-w-0 font-extrabold text-slate-900 text-sm tracking-tight leading-tight line-clamp-2 break-words">
+          {identitas?.namaPerusahaan || ' '}
         </div>
         {onClose && (
           <button
@@ -442,43 +452,6 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
       {/* Mode Status & Cabang Info Card (Read-Only di Sidebar) */}
       <div className={isUmkm ? 'hidden' : 'p-3 border-b border-gray-100 bg-gray-50/70 space-y-2'}>
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-            Domain Operasional
-          </span>
-          <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100/90 px-1.5 py-0.5 rounded-md">
-            Aktif
-          </span>
-        </div>
-
-        <div
-          className={`flex items-center justify-between p-2.5 rounded-xl border ${
-            isManufaktur
-              ? 'bg-blue-50/80 border-blue-200 text-blue-900'
-              : 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                isManufaktur ? 'bg-blue-600 text-white' : 'bg-emerald-600 text-white'
-              }`}
-            >
-              {isManufaktur ? <Factory className="w-4 h-4" /> : <Coffee className="w-4 h-4" />}
-            </div>
-            {/* Dual Line in Badge */}
-            <div>
-              <div className="text-xs font-bold leading-tight">
-                {isManufaktur ? 'Divisi Manufaktur' : 'Divisi F&B'}
-              </div>
-              <div className="text-[10px] text-slate-600 font-medium">
-                {isManufaktur ? 'Pabrik & Distribusi' : 'Cafe, Resto & Bakery'}
-              </div>
-            </div>
-          </div>
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
-        </div>
-
         {/* Cabang Aktif Info */}
         <div className="flex items-center justify-between px-2.5 py-1.5 bg-white rounded-lg border border-gray-200/70 text-[11px] text-gray-700 shadow-2xs">
           <div className="flex items-center gap-1.5 truncate">
