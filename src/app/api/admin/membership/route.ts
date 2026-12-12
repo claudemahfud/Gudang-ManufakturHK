@@ -6,7 +6,7 @@ import { hashPassword } from '@/shared/lib/auth/password';
 import { terapkanSkema } from '@/shared/lib/skema-member';
 import { superuserSaja } from '@/shared/lib/keamanan-superuser';
 import { ambilLangganan } from '@/shared/lib/langganan-server';
-import { buatSlug, rapikanMember, rapikanOwner, slugTerlarang } from '@/shared/lib/langganan';
+import { buatSlug, perpanjangTanggal, rapikanMember, rapikanOwner, slugTerlarang } from '@/shared/lib/langganan';
 import { denganDbMember, segel, sinkronNamaPerusahaan, ujiSambungan, uraiSambungan } from '@/shared/lib/member-db';
 import { lupakanMember } from '@/shared/lib/tenant';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
@@ -170,6 +170,29 @@ export async function PUT(req: Request) {
     return await simpan(req, true);
   } catch (err) {
     return errorResponse(err, 'ADMIN_MEMBERSHIP_PUT');
+  }
+}
+
+const BULAN_PERPANJANG = [1, 3, 6, 12];
+
+// PATCH { id, bulan } = perpanjang masa berlaku saja (1, 3, 6, atau 12 bulan); bagian lain member tidak disentuh
+export async function PATCH(req: Request) {
+  try {
+    const { galat, user } = await superuserSaja();
+    if (galat) return galat;
+    const body = await req.json().catch(() => null);
+    const id = idSah(body?.id);
+    const bulan = Number(body?.bulan);
+    if (id === null || !BULAN_PERPANJANG.includes(bulan)) return tolak('Pilih member dan lama perpanjangan (1, 3, 6, atau 12 bulan)');
+    const [m] = (await db.execute(sql`SELECT nama_usaha, to_char(sampai, 'YYYY-MM-DD') AS sampai FROM membership WHERE id = ${id}`)) as unknown as { nama_usaha: string; sampai: string | null }[];
+    if (!m) return tolak('Member tidak ditemukan', 404);
+    const baru = perpanjangTanggal(m.sampai, bulan);
+    await db.execute(sql`UPDATE membership SET sampai = ${baru}, updated_at = now() WHERE id = ${id}`);
+    lupakanMember();
+    await catat(user.username, 'PERPANJANG_MEMBER', `${m.nama_usaha}: ${m.sampai ?? 'tanpa batas'} jadi ${baru} (+${bulan} bulan)`);
+    return NextResponse.json({ success: true, message: `${m.nama_usaha} berlaku sampai ${baru}`, data: { sampai: baru } });
+  } catch (err) {
+    return errorResponse(err, 'ADMIN_MEMBERSHIP_PATCH');
   }
 }
 
