@@ -7,7 +7,6 @@ export interface Pusat {
   kunci: string[];
   akunAktif: number;
   cabang: string[];
-  jejak: { id: string | number; user: string; aksi: string; detail: string | null; waktu: string }[];
 }
 
 export type Pesan = (teks: string, ok: boolean) => void;

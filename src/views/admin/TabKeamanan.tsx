@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import PinResetTotal from './PinResetTotal';
-import { isian, kartu, kirim, label, tombol, type Pesan, type Pusat } from './umum';
+import { isian, kartu, kirim, label, tombol, type Pesan } from './umum';
 
-export default function TabKeamanan({ pusat, beri }: { pusat: Pusat; beri: Pesan }) {
+export default function TabKeamanan({ beri }: { beri: Pesan }) {
   const [lama, setLama] = useState('');
   const [baru, setBaru] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -39,23 +39,6 @@ export default function TabKeamanan({ pusat, beri }: { pusat: Pusat; beri: Pesan
       </form>
 
       <PinResetTotal onPesan={(teks, jenis) => beri(teks, jenis === 'success')} />
-
-      <section aria-labelledby="jejak" className={kartu}>
-        <h2 id="jejak" className="text-sm font-extrabold">Jejak akun & keamanan (50 terakhir)</h2>
-        {pusat.jejak.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-600">Belum ada catatan.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-slate-200">
-            {pusat.jejak.map((j) => (
-              <li key={j.id} className="py-1.5 text-xs">
-                <span className="font-bold">{j.aksi.replaceAll('_', ' ')}</span>
-                <span className="text-slate-600"> · {j.user} · {new Date(j.waktu).toLocaleString('id-ID')}</span>
-                {j.detail && <span className="block text-slate-700">{j.detail}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { logs, masterCabang } from '@/shared/lib/db/schema';
 import { superuserSaja } from '@/shared/lib/keamanan-superuser';
@@ -9,28 +9,20 @@ import { errorResponse } from '@/shared/lib/stock';
 
 // ============================================================
 // API: /api/admin/pusat — data pusat kendali (tanpa data usaha)
-// GET : paket, jumlah akun aktif, nama cabang, jejak tindakan kendali
+// GET : paket, jumlah akun aktif, nama cabang (log ada di /api/admin/log)
 // PUT : { paket } = isi paket yang dijual ke member
 // ============================================================
-
-// Log yang menyangkut akun & keamanan saja; log transaksi usaha tidak ditampilkan di sini
-const AKSI_KENDALI = [
-  'TAMBAH_USER', 'UPDATE_USER', 'HAPUS_USER', 'RESET_PASSWORD_USER', 'ATUR_PAKET', 'TAMBAH_MEMBER', 'UBAH_MEMBER', 'PERPANJANG_MEMBER', 'HAPUS_MEMBER', 'BACKUP', 'BACKUP_GAGAL',
-  'PIN_RESET_DIATUR', 'PIN_RESET_ATUR_GAGAL', 'RESET_TOTAL', 'RESET_TOTAL_GAGAL',
-];
 
 export async function GET() {
   try {
     const { galat } = await superuserSaja();
     if (galat) return galat;
-    const [paket, akunAktif, cabang, jejak] = await Promise.all([
+    const [paket, akunAktif, cabang] = await Promise.all([
       ambilLangganan(),
       jumlahAkunAktif(),
       db.select({ nama: masterCabang.namaCabang }).from(masterCabang).orderBy(masterCabang.namaCabang),
-      db.select({ id: logs.id, user: logs.user, aksi: logs.aksi, detail: logs.detail, waktu: logs.createdAt })
-        .from(logs).where(inArray(logs.aksi, AKSI_KENDALI)).orderBy(desc(logs.createdAt)).limit(50),
     ]);
-    return NextResponse.json({ success: true, data: { ...paket, akunAktif, cabang: cabang.map((c) => c.nama), jejak } });
+    return NextResponse.json({ success: true, data: { ...paket, akunAktif, cabang: cabang.map((c) => c.nama) } });
   } catch (err) {
     return errorResponse(err, 'ADMIN_PUSAT_GET');
   }
