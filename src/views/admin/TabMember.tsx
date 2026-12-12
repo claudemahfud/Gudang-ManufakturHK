@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { buatSlug, HARI_PERINGATAN, MODE_LABEL, MODES, sisaHari, type Member } from '@/shared/lib/langganan';
+import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { buatSlug, golonganMasa, HARI_PERINGATAN, MODE_LABEL, MODES, pesanIngatMember, sisaHari, type Member } from '@/shared/lib/langganan';
+import { nomorWa } from '@/shared/lib/tagih';
 import { PanelBackup } from './TabBackup';
 import PanelMember from './PanelMember';
 import PanduanSupabase from './PanduanSupabase';
@@ -12,6 +13,15 @@ type Baris = Member & { id: number; slug: string; dbInfo: string; dbTersambung: 
 type Isian = Member & { id?: number; slug?: string; dbInfo?: string; dbTersambung?: boolean; dbUrl?: string; dbHapus?: boolean; batasAkun?: number | null; ownerUsername?: string; ownerSandi?: string; ownerEmail?: string };
 
 const KOSONG: Isian = { namaUsaha: '', pemilik: '', hp: '', mode: 'MANUFAKTUR', paket: '', mulai: null, sampai: null, alamat: '', catatan: '' };
+
+type Filter = 'semua' | 'aman' | 'segera' | 'habis' | 'tanpadb';
+const RINGKAS: [Filter, string, string][] = [
+  ['semua', 'Semua member', 'bg-white text-slate-900'],
+  ['aman', 'Aktif aman', 'bg-emerald-50 text-emerald-900'],
+  ['segera', `Habis ≤ ${HARI_PERINGATAN} hari`, 'bg-amber-50 text-amber-900'],
+  ['habis', 'Sudah habis', 'bg-red-50 text-red-900'],
+  ['tanpadb', 'Supabase belum tersambung', 'bg-slate-50 text-slate-800'],
+];
 
 function statusMasa(sampai: string | null) {
   if (!sampai) return { teks: 'Tanpa batas', warna: 'bg-slate-100 text-slate-800' };
@@ -25,6 +35,7 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
   const [daftar, setDaftar] = useState<Baris[] | null>(null);
   const [form, setForm] = useState<Isian | null>(null);
   const [cari, setCari] = useState('');
+  const [filter, setFilter] = useState<Filter>('semua');
   const [sibuk, setSibuk] = useState(false);
 
   const muat = async () => {
@@ -63,10 +74,46 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
     </label>
   );
   const q = cari.trim().toLowerCase();
-  const tampil = daftar?.filter((m) => !q || `${m.namaUsaha} ${m.pemilik} ${m.hp}`.toLowerCase().includes(q));
+  const cocokFilter = (m: Baris) =>
+    filter === 'semua' || (filter === 'tanpadb' ? !m.dbTersambung : golonganMasa(m.sampai) === filter);
+  const tampil = daftar?.filter((m) => cocokFilter(m) && (!q || `${m.namaUsaha} ${m.pemilik} ${m.hp}`.toLowerCase().includes(q)));
+  const hitung = (f: Filter) => daftar?.filter((m) => (f === 'semua' ? true : f === 'tanpadb' ? !m.dbTersambung : golonganMasa(m.sampai) === f)).length ?? 0;
+
+  const perpanjang = async (m: Baris, bulan: number) => {
+    setSibuk(true);
+    const j = await kirim('/api/admin/membership', 'PATCH', { id: m.id, bulan });
+    setSibuk(false);
+    beri(j.message || (j.success ? 'Diperpanjang' : 'Gagal'), j.success);
+    if (j.success) {
+      await muat();
+      muatUlang();
+    }
+  };
+
+  // wa.me gratis: pesan siap kirim ke pemilik; tanpa nomor, Administrator memilih kontak sendiri
+  const ingatkan = (m: Baris) => {
+    if (!m.sampai) return;
+    const teksWa = pesanIngatMember({ pemilik: m.pemilik, namaUsaha: m.namaUsaha, sampai: m.sampai, sisa: sisaHari(m.sampai) });
+    window.open(`https://wa.me/${nomorWa(m.hp)}?text=${encodeURIComponent(teksWa)}`, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <>
+      <div role="group" aria-label="Saring member" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {RINGKAS.map(([f, judul, warna]) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={`rounded-xl border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${filter === f ? 'border-violet-700 ring-1 ring-violet-700' : 'border-slate-200'} ${warna}`}
+          >
+            <span className="block text-xl font-extrabold leading-tight">{hitung(f)}</span>
+            <span className="block text-[11px] font-semibold">{judul}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input
           type="search"
@@ -203,7 +250,7 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
         {!tampil ? (
           <p className="text-sm text-slate-600">Memuat...</p>
         ) : !tampil.length ? (
-          <p className="text-sm text-slate-600">{q ? 'Tidak ada member yang cocok.' : 'Belum ada member.'}</p>
+          <p className="text-sm text-slate-600">{q || filter !== 'semua' ? 'Tidak ada member yang cocok.' : 'Belum ada member.'}</p>
         ) : (
           <ul className="divide-y divide-slate-200">
             {tampil.map((m) => {
@@ -229,7 +276,27 @@ export default function TabMember({ pusat, beri, muatUlang }: { pusat: Pusat; be
                       </p>
                     )}
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <select
+                      aria-label={`Perpanjang ${m.namaUsaha}`}
+                      disabled={sibuk}
+                      value=""
+                      onChange={(e) => {
+                        const bulan = Number(e.target.value);
+                        if (bulan && window.confirm(`Perpanjang ${m.namaUsaha} ${bulan} bulan?`)) perpanjang(m, bulan);
+                      }}
+                      className={`${tombolGaris} bg-white`}
+                    >
+                      <option value="">Perpanjang...</option>
+                      {[1, 3, 6, 12].map((b) => (
+                        <option key={b} value={b}>+{b} bulan</option>
+                      ))}
+                    </select>
+                    {m.sampai && golonganMasa(m.sampai) !== 'aman' && (
+                      <button type="button" className={`${tombolGaris} flex items-center gap-1 border-emerald-300 text-emerald-800 hover:bg-emerald-50`} aria-label={`Ingatkan ${m.namaUsaha} lewat WhatsApp`} onClick={() => ingatkan(m)}>
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> Ingatkan
+                      </button>
+                    )}
                     <button type="button" disabled={sibuk} className={`${tombolGaris} flex items-center gap-1`} aria-label={`Edit ${m.namaUsaha}`} onClick={() => setForm({ ...m })}>
                       <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
                     </button>

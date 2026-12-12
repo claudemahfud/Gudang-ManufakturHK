@@ -15,7 +15,7 @@ import { errorResponse } from '@/shared/lib/stock';
 
 // Log yang menyangkut akun & keamanan saja; log transaksi usaha tidak ditampilkan di sini
 const AKSI_KENDALI = [
-  'TAMBAH_USER', 'UPDATE_USER', 'HAPUS_USER', 'RESET_PASSWORD_USER', 'ATUR_PAKET', 'TAMBAH_MEMBER', 'UBAH_MEMBER', 'HAPUS_MEMBER', 'BACKUP', 'BACKUP_GAGAL',
+  'TAMBAH_USER', 'UPDATE_USER', 'HAPUS_USER', 'RESET_PASSWORD_USER', 'ATUR_PAKET', 'TAMBAH_MEMBER', 'UBAH_MEMBER', 'PERPANJANG_MEMBER', 'HAPUS_MEMBER', 'BACKUP', 'BACKUP_GAGAL',
   'PIN_RESET_DIATUR', 'PIN_RESET_ATUR_GAGAL', 'RESET_TOTAL', 'RESET_TOTAL_GAGAL',
 ];
 

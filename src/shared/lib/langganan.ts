@@ -185,6 +185,36 @@ export function kunciMember(m: { mode: ModeUsaha; paket: string; sampai: string 
   return [...lain, ...kunciEfektif(katalog, aktif, kini)];
 }
 
+export type GolonganMasa = 'habis' | 'segera' | 'aman' | 'tanpa';
+
+/** Keadaan masa langganan satu member: habis, segera (sisa <= HARI_PERINGATAN), aman, atau tanpa batas. */
+export function golonganMasa(sampai: string | null, kini = hariIni()): GolonganMasa {
+  if (!sampai) return 'tanpa';
+  const sisa = sisaHari(sampai, kini);
+  return sisa < 0 ? 'habis' : sisa <= HARI_PERINGATAN ? 'segera' : 'aman';
+}
+
+/**
+ * Tanggal berakhir baru sesudah perpanjang `bulan` bulan. Dihitung dari tanggal akhir bila masih berlaku,
+ * dari hari ini bila sudah habis atau tanpa batas. Tanggal 29-31 dipangkas ke akhir bulan tujuan.
+ */
+export function perpanjangTanggal(sampai: string | null, bulan: number, kini = hariIni()): string {
+  const dasar = sampai && sampai >= kini ? sampai : kini;
+  const [t, b, h] = dasar.split('-').map(Number);
+  const tujuan = b - 1 + bulan;
+  const akhirBulan = new Date(Date.UTC(t, tujuan + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(t, tujuan, Math.min(h, akhirBulan))).toISOString().slice(0, 10);
+}
+
+/** Pesan WhatsApp untuk pemilik usaha member agar memperpanjang langganan. */
+export function pesanIngatMember(p: { pemilik: string; namaUsaha: string; sampai: string; sisa: number }): string {
+  const keadaan =
+    p.sisa < 0 ? `sudah berakhir ${-p.sisa} hari lalu (${p.sampai})`
+    : p.sisa === 0 ? `berakhir hari ini (${p.sampai})`
+    : `berakhir ${p.sisa} hari lagi (${p.sampai})`;
+  return `Halo ${p.pemilik || 'Bapak/Ibu'},\nLangganan aplikasi ${p.namaUsaha} ${keadaan}.\nHubungi kami bila ingin memperpanjang agar semua fitur tetap bisa dipakai. Terima kasih.`;
+}
+
 export interface Member {
   namaUsaha: string;
   pemilik: string;
