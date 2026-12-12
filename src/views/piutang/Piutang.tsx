@@ -14,6 +14,7 @@ import {
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import KartuStat from '@/shared/components/ui/KartuStat';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { getIdentitasPerusahaan } from '@/shared/lib/identitas-perusahaan';
 import { nomorWa, pesanTagih } from '@/shared/lib/tagih';
@@ -246,33 +247,18 @@ export default function Piutang() {
       </header>
 
       {/* Ringkasan */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { judul: 'Total Piutang', nilai: formatRupiah(ringkasan?.totalPiutang ?? 0), sub: `${ringkasan?.jumlahFaktur ?? 0} faktur terbuka`, tegas: true },
-          {
-            judul: 'Lewat Jatuh Tempo',
-            nilai: formatRupiah((umur?.terlambat1_30 ?? 0) + (umur?.terlambat31_60 ?? 0) + (umur?.terlambatLebih60 ?? 0)),
-            sub: `${ringkasan?.jumlahTerlambat ?? 0} faktur terlambat`,
-            bahaya: (ringkasan?.jumlahTerlambat ?? 0) > 0,
-          },
-          { judul: 'Jatuh Tempo ≤ 7 Hari', nilai: formatRupiah(ringkasan?.jatuhTempo7Hari ?? 0), sub: 'Segera tagih' },
-          { judul: 'Belum Jatuh Tempo', nilai: formatRupiah(umur?.belumJatuhTempo ?? 0), sub: 'Termasuk ≤ 7 hari' },
-        ].map((k) => (
-          <div
-            key={k.judul}
-            className={`rounded-2xl border p-4 bg-white ${k.bahaya ? 'border-red-200' : 'border-gray-200'}`}
-          >
-            <div className="text-[11px] font-bold uppercase tracking-wider text-gray-500">{k.judul}</div>
-            <div
-              className={`mt-1 text-lg font-bold tabular-nums ${
-                k.bahaya ? 'text-red-700' : k.tegas ? 'text-gray-900' : 'text-gray-800'
-              }`}
-            >
-              {k.nilai}
-            </div>
-            <div className="text-[11px] text-gray-400 mt-0.5">{k.sub}</div>
-          </div>
-        ))}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <KartuStat ikon={HandCoins} warna="emerald" label="Total Piutang" nilai={formatRupiah(ringkasan?.totalPiutang ?? 0)} sub={`${ringkasan?.jumlahFaktur ?? 0} faktur terbuka`} />
+        <KartuStat
+          ikon={AlertTriangle}
+          warna={(ringkasan?.jumlahTerlambat ?? 0) > 0 ? 'red' : 'slate'}
+          label="Lewat Jatuh Tempo"
+          nilai={formatRupiah((umur?.terlambat1_30 ?? 0) + (umur?.terlambat31_60 ?? 0) + (umur?.terlambatLebih60 ?? 0))}
+          sub={`${ringkasan?.jumlahTerlambat ?? 0} faktur terlambat`}
+          nada={(ringkasan?.jumlahTerlambat ?? 0) > 0 ? 'buruk' : 'netral'}
+        />
+        <KartuStat ikon={CalendarClock} warna="amber" label="Jatuh Tempo ≤ 7 Hari" nilai={formatRupiah(ringkasan?.jatuhTempo7Hari ?? 0)} sub="Segera tagih" nada="waspada" />
+        <KartuStat ikon={ShieldCheck} warna="blue" label="Belum Jatuh Tempo" nilai={formatRupiah(umur?.belumJatuhTempo ?? 0)} sub="Termasuk ≤ 7 hari" />
       </section>
 
       {/* Umur piutang */}

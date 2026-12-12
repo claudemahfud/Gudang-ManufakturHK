@@ -3,10 +3,12 @@
 // Beranda Mode UMKM.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowDownLeft, ArrowUpRight, Banknote, HandCoins, Landmark, QrCode, Receipt, ShoppingCart, TrendingUp } from 'lucide-react';
 import HeaderHalaman from '@/shared/components/ui/HeaderHalaman';
+import KartuBagian from '@/shared/components/ui/KartuBagian';
+import KartuStat from '@/shared/components/ui/KartuStat';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { formatRupiah } from '@/shared/lib/utils';
-import { kartu } from './bersama';
 
 interface Data {
   omsetHariIni: number;
@@ -43,13 +45,6 @@ export default function BerandaUmkm() {
       .catch(() => setGalat('Gagal memuat Beranda'));
   }, []);
 
-  const angka = (judul: string, nilai: number, href: string) => (
-    <Link href={href} className={`${kartu} block hover:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-400 outline-none`}>
-      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-600">{judul}</span>
-      <span className={`mt-1 block text-lg font-black tabular-nums ${nilai < 0 ? 'text-red-700' : 'text-slate-900'}`}>{formatRupiah(nilai)}</span>
-    </Link>
-  );
-
   return (
     <div className="space-y-4">
       <HeaderHalaman judul="Beranda" sub="Ringkasan usaha hari ini." />
@@ -76,32 +71,47 @@ export default function BerandaUmkm() {
               </ol>
             </section>
           )}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {angka('Penjualan hari ini', data.omsetHariIni, '/laporan-penjualan')}
-            {angka('Laba kotor hari ini', data.labaKotorHariIni, '/laporan-penjualan')}
-            {angka('Uang masuk hari ini', data.uangMasuk, '/uang')}
-            {angka('Uang keluar hari ini', data.uangKeluar, '/uang')}
-            {angka('Tunai', data.saldo.tunai, '/uang')}
-            {angka('Bank', data.saldo.transfer, '/uang')}
-            {angka('QRIS', data.saldo.qris, '/uang')}
-            {angka('Hutang ke suplier', data.hutang, '/hutang')}
-            {angka('Bon pelanggan', data.piutang, '/piutang')}
-          </div>
-          <section aria-label="Stok menipis" className={kartu}>
-            <h2 className="text-sm font-extrabold text-slate-900">Stok menipis</h2>
-            {data.menipis.length === 0 ? (
-              <p className="mt-1 text-sm text-slate-600">Tidak ada stok yang menipis.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-slate-100">
-                {data.menipis.map((m) => (
-                  <li key={m.sku} className="flex justify-between gap-3 py-2 text-sm">
-                    <span className="font-semibold text-slate-900">{m.nama}</span>
-                    <span className="font-bold tabular-nums text-red-700">{m.stok} pcs</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+
+          <section aria-label="Ringkasan hari ini" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KartuStat ikon={ShoppingCart} warna="emerald" label="Penjualan hari ini" nilai={formatRupiah(data.omsetHariIni)} href="/laporan-penjualan" />
+            <KartuStat ikon={TrendingUp} warna="blue" label="Laba kotor hari ini" nilai={formatRupiah(data.labaKotorHariIni)} nada={data.labaKotorHariIni < 0 ? 'buruk' : 'baik'} sub={data.labaKotorHariIni < 0 ? 'Rugi' : undefined} href="/laporan-penjualan" />
+            <KartuStat ikon={ArrowDownLeft} warna="teal" label="Uang masuk hari ini" nilai={formatRupiah(data.uangMasuk)} href="/uang" />
+            <KartuStat ikon={ArrowUpRight} warna="amber" label="Uang keluar hari ini" nilai={formatRupiah(data.uangKeluar)} href="/uang" />
           </section>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <KartuBagian judul="Saldo uang" sub="Posisi kas saat ini" aksi={{ teks: 'Lihat semua', href: '/uang' }}>
+              <div className="grid gap-3">
+                <KartuStat ikon={Banknote} warna="emerald" label="Tunai" nilai={formatRupiah(data.saldo.tunai)} nada={data.saldo.tunai < 0 ? 'buruk' : 'netral'} href="/uang" />
+                <KartuStat ikon={Landmark} warna="indigo" label="Bank" nilai={formatRupiah(data.saldo.transfer)} nada={data.saldo.transfer < 0 ? 'buruk' : 'netral'} href="/uang" />
+                <KartuStat ikon={QrCode} warna="violet" label="QRIS" nilai={formatRupiah(data.saldo.qris)} nada={data.saldo.qris < 0 ? 'buruk' : 'netral'} href="/uang" />
+              </div>
+            </KartuBagian>
+
+            <div className="grid gap-4">
+              <KartuBagian judul="Hutang dan bon" sub="Yang masih harus dibayar dan ditagih">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <KartuStat ikon={HandCoins} warna="red" label="Hutang ke suplier" nilai={formatRupiah(data.hutang)} href="/hutang" />
+                  <KartuStat ikon={Receipt} warna="amber" label="Bon pelanggan" nilai={formatRupiah(data.piutang)} href="/piutang" />
+                </div>
+              </KartuBagian>
+
+              <KartuBagian judul="Stok menipis" sub="Barang yang perlu dibeli lagi" aksi={{ teks: 'Lihat barang', href: '/inventory' }}>
+                {data.menipis.length === 0 ? (
+                  <p className="text-sm text-gray-600">Tidak ada stok yang menipis.</p>
+                ) : (
+                  <ul className="divide-y divide-gray-100">
+                    {data.menipis.map((m) => (
+                      <li key={m.sku} className="flex justify-between gap-3 py-2 text-sm">
+                        <span className="font-semibold text-gray-900">{m.nama}</span>
+                        <span className="font-bold tabular-nums text-red-700">{m.stok} pcs</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </KartuBagian>
+            </div>
+          </div>
         </>
       )}
     </div>

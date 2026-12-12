@@ -4,7 +4,9 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { formatRupiah, formatStok } from '@/shared/lib/utils';
 import { ROUTES } from '@/router/routes';
+import { AlertTriangle, Clock, PackageX, ShoppingCart, Wallet } from 'lucide-react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import KartuStat from '@/shared/components/ui/KartuStat';
 import { exportToCsv } from '@/shared/lib/export';
 import { isiKartonOf } from '@/shared/lib/satuan';
 import { saranRestok, pesanRestok, HARI_RIWAYAT, type StatusStok } from '@/shared/lib/restok';
@@ -96,14 +98,6 @@ export default function StokKritis() {
   const kirimWa = () =>
     window.open(`https://wa.me/?text=${encodeURIComponent(pesanRestok(supplier, dibeli))}`, '_blank', 'noopener');
 
-  const ringkasan = [
-    { judul: 'Stok habis', nilai: `${perlu.filter((b) => b.status === 'habis').length} SKU`, kotak: 'bg-red-50 border-red-200', teks: 'text-red-700' },
-    { judul: 'Di bawah minimum', nilai: `${perlu.filter((b) => b.status === 'kritis').length} SKU`, kotak: 'bg-amber-50 border-amber-200', teks: 'text-amber-700' },
-    { judul: 'Habis dalam 7 hari', nilai: `${perlu.filter((b) => b.status === 'segera').length} SKU`, kotak: 'bg-violet-50 border-violet-200', teks: 'text-violet-700' },
-    biaya > 0
-      ? { judul: 'Perkiraan biaya restok', nilai: formatRupiah(biaya), kotak: 'bg-white border-gray-100', teks: 'text-gray-800' }
-      : { judul: 'Perlu dibeli', nilai: `${dibeli.length} SKU`, kotak: 'bg-white border-gray-100', teks: 'text-gray-800' },
-  ];
 
   return (
     <div className="space-y-6">
@@ -119,13 +113,15 @@ export default function StokKritis() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {ringkasan.map((r) => (
-          <div key={r.judul} className={`border rounded-2xl p-4 ${r.kotak}`}>
-            <div className={`text-xs font-bold uppercase tracking-wider ${r.teks}`}>{r.judul}</div>
-            <div className={`text-2xl font-extrabold mt-1 ${r.teks}`}>{loading ? '-' : r.nilai}</div>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <KartuStat ikon={PackageX} warna="red" label="Stok habis" nilai={`${perlu.filter((b) => b.status === 'habis').length} SKU`} nada="buruk" memuat={loading} />
+        <KartuStat ikon={AlertTriangle} warna="amber" label="Di bawah minimum" nilai={`${perlu.filter((b) => b.status === 'kritis').length} SKU`} nada="waspada" memuat={loading} />
+        <KartuStat ikon={Clock} warna="violet" label="Habis dalam 7 hari" nilai={`${perlu.filter((b) => b.status === 'segera').length} SKU`} memuat={loading} />
+        {biaya > 0 ? (
+          <KartuStat ikon={Wallet} warna="emerald" label="Perkiraan biaya restok" nilai={formatRupiah(biaya)} memuat={loading} />
+        ) : (
+          <KartuStat ikon={ShoppingCart} warna="emerald" label="Perlu dibeli" nilai={`${dibeli.length} SKU`} memuat={loading} />
+        )}
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
