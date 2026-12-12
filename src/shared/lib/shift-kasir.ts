@@ -1,7 +1,8 @@
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { barangKeluar, cashOpname, logs } from '@/shared/lib/db/schema';
-import { AKUN, penerimaKas, posting } from '@/shared/lib/jurnal';
+import { barangKeluar, biayaOperasional, cashOpname, keuangan, logs } from '@/shared/lib/db/schema';
+import { AKUN, cabangFranchise, penerimaKas, posting, wajibAkunPosting } from '@/shared/lib/jurnal';
+import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { BusinessError } from '@/shared/lib/stock';
 import { ajukanSetoran, saldoSales } from '@/shared/lib/setoran';
 
@@ -12,6 +13,9 @@ import { ajukanSetoran, saldoSales } from '@/shared/lib/setoran';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
+
+/** Akun beban untuk kas keluar saat tutup shift ("Beban Operasional Lain"). */
+const AKUN_BEBAN_SHIFT = '6-1900';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -131,10 +135,33 @@ export async function tutupShift(
   // Setoran tunai = uang fisik dikurangi petty cash, diajukan otomatis ke Finance Pusat (jurnal Dr Kas, Cr 1-1350
   // tercatat saat Finance mengonfirmasi, supaya penerimaan uangnya tetap diperiksa). Transfer/QRIS sudah
   // masuk Bank/QRIS lewat jurnal penjualan, tidak perlu setoran. Dibatasi saldo yang tersedia (biaya menunggu, dll).
+  // Kas keluar operasional dibukukan otomatis sebagai biaya (Dr Beban Operasional Lain, Cr kas laci) dan
+  // masuk buku kas, sebelum setoran dihitung agar saldo kas penjual sudah berkurang. Nota menyusul lewat Biaya Operasional.
+  const kasKeluarRp = rp(p.kasKeluar);
+  if (kasKeluarRp > 0 && !(await cabangFranchise(tx, s.cabang))) {
+    const beban = await wajibAkunPosting(tx, AKUN_BEBAN_SHIFT);
+    const noBiaya = await nomorUrut(tx, 'BOP', row.ditutupPada!);
+    const keterangan = `Kas keluar operasional ${s.shift} (${s.kasir})`;
+    const [kk] = await tx.insert(keuangan).values({
+      tanggal: row.ditutupPada!, jenis: 'keluar', kategori: beban.nama, jumlah: String(kasKeluarRp), divisi: 'FNB', cabang: s.cabang,
+      keterangan: `Biaya ${noBiaya}: ${keterangan}`, createdBy: p.username,
+    }).returning({ id: keuangan.id });
+    const [b] = await tx.insert(biayaOperasional).values({
+      noBiaya, tanggal: row.ditutupPada!, kategori: beban.nama, jumlah: String(kasKeluarRp), divisi: 'FNB', cabang: s.cabang, keterangan,
+      akunKode: beban.kode, sumber: 'penjualan', metode: 'tunai', status: 'disetujui', username: s.createdBy, createdBy: s.kasir.slice(0, 50),
+      diprosesOleh: p.username, diprosesAt: row.ditutupPada!, keuanganId: kk.id,
+    }).returning({ id: biayaOperasional.id });
+    await posting(tx, {
+      tanggal: row.ditutupPada!, divisi: 'FNB', cabang: s.cabang, sumber: 'BIAYA', referensi: b.id,
+      keterangan: `${noBiaya} ${beban.nama}: ${keterangan}`, user: p.username, manual: true,
+      baris: [{ akun: beban.kode, debit: kasKeluarRp }, { akun: laci.akun, kredit: kasKeluarRp, sales: laci.sales }],
+    });
+  }
+
   const pemilik = s.createdBy ?? '';
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'setoran:' + pemilik}))`);
   const [saldo] = pemilik ? await saldoSales(tx, 'FNB', pemilik) : [];
-  const setorTunai = rp(Math.min(p.kasFisik - Number(s.kasAwal), saldo?.tersedia ?? 0));
+  const setorTunai = rp(Math.max(0, Math.min(p.kasFisik - Number(s.kasAwal), saldo?.tersedia ?? 0));
   const setoran = setorTunai > 0
     ? await ajukanSetoran(tx, {
         username: pemilik, nama: s.kasir, divisi: 'FNB', jumlah: setorTunai, metode: 'tunai', tanggal: row.ditutupPada!,
