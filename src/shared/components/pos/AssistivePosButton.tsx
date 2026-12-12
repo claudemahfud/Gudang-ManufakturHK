@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useJalur } from '@/shared/lib/tenant-klien';
 import { ROUTES } from '@/router/routes';
-import { ShoppingBag, Sparkles } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
 import { useDivision } from '@/shared/context/DivisionContext';
 
 // ============================================================
@@ -163,16 +163,6 @@ export default function AssistivePosButton() {
       onPointerEnter={(e) => e.pointerType === 'mouse' && setIsHovered(true)}
       onPointerLeave={() => setIsHovered(false)}
     >
-      {/* Tooltip Pill (Muncul saat hover) */}
-      <div
-        className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-xl border border-slate-700/60 backdrop-blur-md transition-all duration-300 pointer-events-none ${
-          isHovered ? 'opacity-100 translate-x-0 scale-100' : 'opacity-0 translate-x-2 scale-95'
-        }`}
-      >
-        <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-        <span>Buka Kasir POS (58mm)</span>
-      </div>
-
       <Link
         href={ROUTES.POS}
         target="_blank"
