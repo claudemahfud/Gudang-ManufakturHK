@@ -206,6 +206,9 @@ export function perpanjangTanggal(sampai: string | null, bulan: number, kini = h
   return new Date(Date.UTC(t, tujuan, Math.min(h, akhirBulan))).toISOString().slice(0, 10);
 }
 
+/** Teks bebas untuk sel CSV: awalan = + - @ (juga tab/CR) dilumpuhkan agar Excel tidak menjalankannya sebagai rumus. */
+export const amanCsv = (teks: string) => (/^[=+\-@\t\r]/.test(teks) ? `'${teks}` : teks);
+
 /** Pesan WhatsApp untuk pemilik usaha member agar memperpanjang langganan. */
 export function pesanIngatMember(p: { pemilik: string; namaUsaha: string; sampai: string; sisa: number }): string {
   const keadaan =
