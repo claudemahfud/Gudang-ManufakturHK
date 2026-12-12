@@ -55,6 +55,8 @@ import { formatRupiah } from '@/shared/lib/utils';
 import GeserKonfirmasi from '@/shared/components/ui/GeserKonfirmasi';
 import { gambarNotaPng, simpanPng } from '@/shared/lib/unduh-png';
 import { ROUTES } from '@/router/routes';
+import { isiKartonOf } from '@/shared/lib/satuan';
+import { persenEfektif } from '@/shared/lib/diskon-grosir';
 import type { InventoryItem } from '@/shared/types';
 import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
 import { useBarcodeScanner } from '@/shared/hooks/useBarcodeScanner';
@@ -80,6 +82,10 @@ interface CartItem {
   hargaJual: number;
   stokTersedia: number;
   satuan?: string;
+  /** Isi pcs per karton bila barang dijual kartonan (0/kosong = tidak). */
+  isi?: number;
+  /** Diskon grosir manual untuk seluruh baris (Rp), diisi kasir. */
+  diskonGrosir?: number;
 }
 
 interface PosSettings {
@@ -235,6 +241,8 @@ export default function PosView() {
   const [isSupervisorModalOpen, setIsSupervisorModalOpen] = useState(false);
   const [supervisorAction, setSupervisorAction] = useState<'discount' | 'void_cart' | null>(null);
   const [pendingDiskon, setPendingDiskon] = useState<number | null>(null);
+  // true: PIN diminta karena diskon grosir (bukan karena kolom Diskon %)
+  const [pinGrosir, setPinGrosir] = useState(false);
   const [supervisorPinInput, setSupervisorPinInput] = useState('');
   const [supervisorPinError, setSupervisorPinError] = useState<string | null>(null);
   // PIN yang sudah lolos verifikasi untuk diskon; dikirim ke server saat checkout
@@ -345,12 +353,19 @@ export default function PosView() {
   // Cart Calculations
   const totalItemCount = useMemo(() => cart.reduce((acc, c) => acc + c.qty, 0), [cart]);
   const subtotal = useMemo(() => cart.reduce((acc, c) => acc + c.hargaJual * c.qty, 0), [cart]);
+  const grosirBaris = (c: CartItem) => Math.min(Math.max(0, c.diskonGrosir || 0), c.hargaJual * c.qty);
+  const diskonGrosir = useMemo(() => cart.reduce((acc, c) => acc + grosirBaris(c), 0), [cart]);
   // dibulatkan sama seperti server, agar total di layar = total yang ditagih
-  const nominalDiskon = useMemo(() => Math.round(subtotal * Number(diskonPct || 0)) / 100, [subtotal, diskonPct]);
+  const nominalDiskon = useMemo(
+    () => Math.round((subtotal - diskonGrosir) * Number(diskonPct || 0)) / 100,
+    [subtotal, diskonGrosir, diskonPct]
+  );
+  // Persen potongan gabungan (grosir + %), dipakai untuk batas PIN supervisor
+  const persenPotongan = persenEfektif(subtotal, diskonGrosir, Number(diskonPct || 0));
   const hemat = useMemo(
     () =>
       hitungPromoPoin({
-        belanja: Math.max(0, Math.round((subtotal - nominalDiskon) * 100) / 100),
+        belanja: Math.max(0, Math.round((subtotal - diskonGrosir - nominalDiskon) * 100) / 100),
         promo: isFnb ? daftarPromo : [],
         kode: isFnb ? kodeKupon : '',
         hari: hariIniWib(),
@@ -360,7 +375,7 @@ export default function PosView() {
         saldo: anggota?.saldo ?? 0,
         tukar: tukarPoin,
       }),
-    [subtotal, nominalDiskon, isFnb, daftarPromo, kodeKupon, aturanPoin, anggota, tukarPoin]
+    [subtotal, diskonGrosir, nominalDiskon, isFnb, daftarPromo, kodeKupon, aturanPoin, anggota, tukarPoin]
   );
   const biaya = useMemo(() => hitungTotalKasir(hemat.netto, isFnb ? aturan : TANPA_BIAYA), [hemat.netto, isFnb, aturan]);
   const kosongkanPromo = () => {
@@ -406,6 +421,7 @@ export default function PosView() {
             hargaJual: Number(item.hargaJual || 0),
             stokTersedia: stok,
             satuan: 'pcs',
+            isi: isiKartonOf(item),
           },
         ];
       }
@@ -459,6 +475,11 @@ export default function PosView() {
     );
   };
 
+  const ubahGrosir = (sku: string, nilai: number) => {
+    setApprovedPin(null); // ubah grosir = otorisasi PIN diulang bila perlu
+    setCart((prev) => prev.map((c) => (c.sku === sku ? { ...c, diskonGrosir: Math.max(0, Math.round(nilai) || 0) } : c)));
+  };
+
   const removeFromCart = (sku: string) => {
     setCart((prev) => prev.filter((c) => c.sku !== sku));
   };
@@ -468,6 +489,7 @@ export default function PosView() {
     const clampedVal = Math.min(100, Math.max(0, newVal));
     if (posSettings.enableSupervisorPin && clampedVal > posSettings.maxDiskonTanpaPin) {
       setPendingDiskon(clampedVal);
+      setPinGrosir(false);
       setSupervisorAction('discount');
       setSupervisorPinInput('');
       setSupervisorPinError(null);
@@ -522,7 +544,7 @@ export default function PosView() {
 
     if (posSettings.enableSound) playBeep('success');
     if (supervisorAction === 'discount' && pendingDiskon !== null) {
-      setDiskonPct(pendingDiskon);
+      if (!pinGrosir) setDiskonPct(pendingDiskon);
       setApprovedPin(pin);
       setPendingDiskon(null);
     } else if (supervisorAction === 'void_cart') {
@@ -561,6 +583,16 @@ export default function PosView() {
   // Open Checkout Modal
   const handleOpenCheckout = () => {
     if (cart.length === 0) return;
+    // Diskon grosir yang membuat total potongan melewati batas wajib PIN supervisor
+    if (diskonGrosir > 0 && posSettings.enableSupervisorPin && persenPotongan > posSettings.maxDiskonTanpaPin && !approvedPin) {
+      setPendingDiskon(persenPotongan);
+      setPinGrosir(true);
+      setSupervisorAction('discount');
+      setSupervisorPinInput('');
+      setSupervisorPinError(null);
+      setIsSupervisorModalOpen(true);
+      return;
+    }
     setUangDiterima(grandTotal);
     setCheckoutError(null);
     setGeserBayar(false);
@@ -1097,8 +1129,38 @@ export default function PosView() {
                     <h4 className="text-xs font-semibold text-slate-200 truncate">{item.namaBarang}</h4>
                     <div className="text-[11px] text-emerald-400 font-mono font-medium">
                       {formatRupiah(item.hargaJual)} &times; {item.qty} ={' '}
-                      <strong className="text-slate-100">{formatRupiah(item.hargaJual * item.qty)}</strong>
+                      <strong className="text-slate-100">{formatRupiah(item.hargaJual * item.qty - grosirBaris(item))}</strong>
                     </div>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500" htmlFor={`grosir-${item.sku}`}>
+                        Diskon grosir Rp
+                      </label>
+                      <input
+                        id={`grosir-${item.sku}`}
+                        type="number"
+                        min={0}
+                        value={item.diskonGrosir || ''}
+                        placeholder="0"
+                        onChange={(e) => ubahGrosir(item.sku, Number(e.target.value))}
+                        className="w-24 rounded-md border border-slate-800 bg-slate-950 px-1.5 py-0.5 text-right font-mono text-[11px] text-slate-200 focus:border-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                    {(item.isi ?? 0) > 1 && (
+                      <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400">
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.sku, item.isi as number)}
+                          className="rounded border border-slate-700 px-1.5 py-0.5 font-semibold text-slate-300 hover:bg-slate-800"
+                        >
+                          +1 karton ({item.isi} pcs)
+                        </button>
+                        {item.qty >= (item.isi as number) && (
+                          <span className="font-mono">
+                            Harga karton: {formatRupiah(((item.hargaJual * item.qty - grosirBaris(item)) / item.qty) * (item.isi as number))}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Quantity Stepper */}
@@ -1548,6 +1610,12 @@ export default function PosView() {
                     <span>Subtotal:</span>
                     <span>Rp {lastReceipt.subtotal?.toLocaleString('id-ID')}</span>
                   </div>
+                  {lastReceipt.diskonGrosir > 0 && (
+                    <div className="flex justify-between">
+                      <span>Diskon grosir:</span>
+                      <span>- Rp {lastReceipt.diskonGrosir.toLocaleString('id-ID')}</span>
+                    </div>
+                  )}
                   {lastReceipt.nominalDiskon > 0 && (
                     <div className="flex justify-between">
                       <span>Diskon ({lastReceipt.diskonPct}%):</span>
