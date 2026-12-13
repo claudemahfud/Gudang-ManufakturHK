@@ -91,7 +91,7 @@ async function utama() {
 
     // Skenario utama: contoh PRD dengan hutang bank
     const [m] = await tx.insert(rencanaBeli).values({ jenisId: EXC }).returning();
-    const h = await beli(tx, ajuan(EXC, 920e6, { rencanaId: m.id, dibayar: 200e6, sumberDana: 'bank', pinjaman: { ...PINJAM, biayaAdmin: 5e6 } }));
+    const h = await beli(tx, ajuan(EXC, 920e6, { tanggal: bulanDepan(-4), rencanaId: m.id, dibayar: 200e6, sumberDana: 'bank', pinjaman: { ...PINJAM, biayaAdmin: 5e6 } }));
     const [pj] = await tx.select().from(pinjamanAlat).where(eq(pinjamanAlat.pembelianId, h.id));
     const jadwal = await tx.select().from(angsuranAlat).where(eq(angsuranAlat.pinjamanId, pj.id)).orderBy(asc(angsuranAlat.ke));
     cek('bank: hutang 720 juta dan 36 angsuran', (await saldo(tx, '2-2100')) === -720e6 && jadwal.length === 36 && jadwal.reduce((s, a) => s + a.pokok, 0) === 720e6);
@@ -128,6 +128,13 @@ async function utama() {
       await lunasiPinjaman(sp, { pinjamanId: pj.id, bunga: 3e6, denda: 1e6, metode: 'transfer', tanggal: kini }, user);
       const [l] = await daftarPinjaman(sp);
       cek('pelunasan: hutang nol, bunga sesuai isian, tidak ada sisa angsuran', (await saldo(sp, '2-2100')) === 0 && (await saldo(sp, '6-2300')) === 11_200_000 && l.angsuran.length === 2 && l.angsuran[1].pokok === 703_285_697 && l.status === 'lunas', l);
+      await batalBayarAngsuran(sp, { pinjamanId: pj.id, ke: 2 }, user);
+      const [k] = await daftarPinjaman(sp);
+      const isiJadwal = (r: { ke: number; jatuhTempo: string; pokok: number; bunga: number }[]) => JSON.stringify(r.map((a) => [a.ke, a.jatuhTempo, a.pokok, a.bunga]));
+      cek('pelunasan dibatalkan: jadwal semula kembali', isiJadwal(k.angsuran) === isiJadwal(jadwal) && k.status === 'berjalan' && k.sisaPokok === 703_285_697 && (await saldo(sp, '2-2100')) === -703_285_697, k);
+      await bayarAngsuran(sp, { pinjamanId: pj.id, ke: 2, denda: 0, metode: 'transfer', tanggal: kini }, user);
+      await batalBayarAngsuran(sp, { pinjamanId: pj.id, ke: 2 }, user);
+      cek('sesudah itu bayar dan batal biasa tetap benar', isiJadwal((await daftarPinjaman(sp))[0].angsuran) === isiJadwal(jadwal));
     });
     const sisa = jadwal.slice(1).map(({ ke, jatuhTempo, pokok, bunga }) => ({ ke, jatuhTempo, pokok, bunga }));
     await ditolak(tx, 'jadwal dengan pokok berbeda ditolak', 'harus sama dengan sisa hutang', (sp) => ubahJadwal(sp, pj.id, sisa.map((b, i) => (i ? b : { ...b, pokok: b.pokok + 1 })), user));
@@ -137,15 +144,22 @@ async function utama() {
       cek('jadwal diganti menjadi satu angsuran', (await daftarPinjaman(sp))[0].angsuran.length === 2);
     });
 
-    await siapPakai(tx, e1.id, kini, user);
-    cek('3 bulan tidak dibuka: 3 penyusutan', (await kejarPenyusutan(tx, bulanDepan(4))) === 3);
-    cek('dipanggil lagi: 0', (await kejarPenyusutan(tx, bulanDepan(4))) === 0 && (await kejarPenyusutan(tx)) === 0);
+    await ditolak(tx, 'siap pakai sebelum tanggal beli ditolak', 'sebelum tanggal beli', (sp) => siapPakai(sp, e1.id, bulanDepan(-5), user));
+    await ditolak(tx, 'dijual sebelum tanggal beli ditolak', 'sebelum tanggal beli', (sp) => lepasAlat(sp, { alatId: e1.id, cara: 'hilang', jumlah: 1, hargaJual: 0, metode: 'tunai', tanggal: bulanDepan(-5), izin: null }, user));
+    await siapPakai(tx, e1.id, bulanDepan(-4), user);
+    cek('3 bulan tidak dibuka: 3 penyusutan', (await kejarPenyusutan(tx)) === 3);
+    cek('dipanggil lagi: 0', (await kejarPenyusutan(tx)) === 0);
     cek('beban dan akumulasi 18.750.000', (await saldo(tx, '6-1800')) === 18_750_000 && (await saldo(tx, '1-2900')) === -18_750_000);
     const a1 = await unit(tx, e1.id);
     cek('kartu unit ikut turun', a1.akumulasi === 18_750_000 && a1.sisaBulan === 93, a1);
 
     const jual = { alatId: e1.id, cara: 'dijual' as const, jumlah: 1, hargaJual: 800e6, metode: 'transfer' as const, tanggal: kini, izin: null };
     await ditolak(tx, 'unit yang dijaminkan tidak bisa dijual tanpa izin', 'masih dijaminkan', (sp) => lepasAlat(sp, jual, user));
+    await ditolak(tx, 'dijual pada bulan sebelum penyusutan terakhir ditolak', 'sudah disusutkan', (sp) => lepasAlat(sp, { ...jual, tanggal: bulanDepan(-3), izin: 'x' }, user));
+    await terpisah(tx, async (sp) => {
+      await lepasAlat(sp, { ...jual, tanggal: bulanDepan(-1), izin: 'x' }, user);
+      cek('dijual pada bulan penyusutan terakhir diterima', (await unit(sp, e1.id)).jumlah === 0);
+    });
     await lepasAlat(tx, { ...jual, izin: 'disetujui pemilik' }, user);
     cek('dijual rugi 101.250.000', (await saldo(tx, '4-9100')) === 101_250_000 && (await saldo(tx, '1-2150')) === 0 && (await saldo(tx, '1-2900')) === 0);
     cek('penyusutan berhenti sesudah dijual', (await kejarPenyusutan(tx, bulanDepan(8))) === 0);

@@ -52,8 +52,14 @@ export async function batalBayarAngsuran(tx: Tx, p: { pinjamanId: string; ke: nu
   const [akhir] = await tx.select().from(angsuranAlat).where(and(eq(angsuranAlat.pinjamanId, h.id), isNotNull(angsuranAlat.dibayarPada))).orderBy(desc(angsuranAlat.ke)).limit(1);
   if (!akhir || akhir.ke !== p.ke) throw new BusinessError('Hanya pembayaran terakhir yang bisa dibatalkan', 409);
   if (akhir.jurnalId) await balikSatuJurnal(tx, akhir.jurnalId, `Pembayaran angsuran ke-${p.ke} dibatalkan`, user.nama);
-  await tx.update(angsuranAlat).set({ dibayarPada: null, jurnalId: null, denda: 0 }).where(eq(angsuranAlat.id, akhir.id));
-  await tx.update(pinjamanAlat).set({ status: 'berjalan' }).where(eq(pinjamanAlat.id, h.id));
+  if (h.jadwalLama) {
+    // Yang dibatalkan adalah pelunasan: jadwal semula dikembalikan
+    await tx.delete(angsuranAlat).where(eq(angsuranAlat.id, akhir.id));
+    await tx.insert(angsuranAlat).values(h.jadwalLama.map((b) => ({ ...b, pinjamanId: h.id })));
+  } else {
+    await tx.update(angsuranAlat).set({ dibayarPada: null, jurnalId: null, denda: 0 }).where(eq(angsuranAlat.id, akhir.id));
+  }
+  await tx.update(pinjamanAlat).set({ status: 'berjalan', jadwalLama: null }).where(eq(pinjamanAlat.id, h.id));
   await tx.insert(logs).values({ user: user.nama, aksi: 'BATAL_ANGSURAN_ALAT', detail: `Angsuran ke-${p.ke} ke ${h.pemberi}` });
 }
 
@@ -85,7 +91,8 @@ export async function lunasiPinjaman(tx: Tx, p: { pinjamanId: string; bunga: num
   await catatBayar(tx, h, {
     ke: sisa[0].ke, pokok: jumlahPokok(sisa), bunga: wajibRupiah(p.bunga, 'Bunga'), denda: wajibRupiah(p.denda, 'Denda'), metode: p.metode, tanggal: p.tanggal, uraian: 'Pelunasan pinjaman alat',
   }, user);
-  await tx.update(pinjamanAlat).set({ status: 'lunas' }).where(eq(pinjamanAlat.id, h.id));
+  const jadwalLama = sisa.map(({ ke, jatuhTempo, pokok, bunga }) => ({ ke, jatuhTempo, pokok, bunga }));
+  await tx.update(pinjamanAlat).set({ status: 'lunas', jadwalLama }).where(eq(pinjamanAlat.id, h.id));
 }
 
 export async function daftarPinjaman(ex: Executor) {

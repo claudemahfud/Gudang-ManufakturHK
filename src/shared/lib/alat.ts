@@ -1,12 +1,13 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { alat, angsuranAlat, dokumenAlat, jenisAlat, logs, pembelianAlat, pembelianAlatBaris, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
-import { bagiNilai, jadwalAngsuran, jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
+import { alat, angsuranAlat, dokumenAlat, jenisAlat, logs, pembelianAlat, pembelianAlatBaris, penyusutanAlat, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
+import { bagiNilai, bulanWib, jadwalAngsuran, jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
 import { AKUN, akunKas, balikJurnal, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { getPengaturan } from '@/shared/lib/pengaturan';
 import { kejarPenyusutan } from '@/shared/lib/penyusutan-alat';
 import { BusinessError } from '@/shared/lib/stock';
+import { formatTanggal } from '@/shared/lib/utils';
 
 // ============================================================
 // Alat Mode Persewaan: ajukan beli, bukukan (Direktur Utama), terima, siap pakai, lepas.
@@ -237,12 +238,20 @@ export async function terimaAlat(tx: Tx, p: TerimaAlat, user: Pelaku): Promise<{
   return { id: baru.id, kode };
 }
 
+/** Salah pilih tahun membuat penyusutan atau pelepasan dibukukan sebelum alat dimiliki. */
+async function wajibSesudahBeli(tx: Tx, barisId: string, tanggal: Date) {
+  const [b] = await tx.select({ tanggal: pembelianAlat.tanggal }).from(pembelianAlat)
+    .innerJoin(pembelianAlatBaris, eq(pembelianAlatBaris.pembelianId, pembelianAlat.id)).where(eq(pembelianAlatBaris.id, barisId)).limit(1);
+  if (b && tanggalWib(tanggal) < tanggalWib(b.tanggal)) throw new BusinessError(`Tanggal tidak boleh sebelum tanggal beli (${formatTanggal(b.tanggal)})`);
+}
+
 /** Penyusutan mulai bulan berikutnya. */
 export async function siapPakai(tx: Tx, alatId: string, pada: Date, user: Pelaku): Promise<void> {
   const [a] = await tx.select().from(alat).where(eq(alat.id, alatId)).for('update').limit(1);
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
   if (a.status !== 'disiapkan') throw new BusinessError(`${a.kode} sudah tidak dalam persiapan`, 409);
-  await tx.update(alat).set({ status: 'tersedia', siapPakaiPada: wajibTanggal(pada) }).where(eq(alat.id, alatId));
+  await wajibSesudahBeli(tx, a.barisId, wajibTanggal(pada));
+  await tx.update(alat).set({ status: 'tersedia', siapPakaiPada: pada }).where(eq(alat.id, alatId));
   await tx.insert(logs).values({ user: user.nama, aksi: 'SIAP_PAKAI_ALAT', detail: `${a.kode} siap pakai ${tanggalWib(pada)}` });
 }
 
@@ -263,6 +272,9 @@ export async function lepasAlat(
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
   if (a.jumlah === 0) throw new BusinessError(`${a.kode} sudah ${a.status}`, 409);
   if (!Number.isInteger(p.jumlah) || p.jumlah < 1 || p.jumlah > a.jumlah) throw new BusinessError(`Jumlah harus 1 sampai ${a.jumlah}`);
+  await wajibSesudahBeli(tx, a.barisId, p.tanggal);
+  const [susut] = await tx.select({ bulan: sql<string | null>`MAX(${penyusutanAlat.bulan})` }).from(penyusutanAlat).where(eq(penyusutanAlat.alatId, a.id));
+  if (susut.bulan && bulanWib(p.tanggal) < susut.bulan) throw new BusinessError(`${a.kode} sudah disusutkan sampai bulan ${susut.bulan}. Pilih tanggal pada bulan itu atau sesudahnya.`);
 
   if (p.cara === 'dijual') {
     const [h] = await tx.select({ pemberi: pinjamanAlat.pemberi }).from(pinjamanAlat)

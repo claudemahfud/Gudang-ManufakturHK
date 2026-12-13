@@ -174,7 +174,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
 
       {/* Multi-Touch Gesture Engine (1-5 Jari) & Bottom Nav Smartphone */}
       <TouchGestureLayer mainRef={mainRef} onToggleSidebar={toggleSidebar} />
-      <BottomNavMobile onOpenMenu={() => setSidebarOpen(true)} />
+      <BottomNavMobile onOpenMenu={() => setSidebarOpen(true)} role={userRoles[0]} />
 
       {/* Floating Assistive Touch Button for POS */}
       <AssistivePosButton />

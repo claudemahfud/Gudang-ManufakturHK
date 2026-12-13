@@ -239,6 +239,7 @@ export async function POST(req: Request) {
       {
         success: true,
         data: lihatModal ? insertedRecord : tanpaModal(insertedRecord),
+        hargaNol: !lihatModal && Number(insertedRecord?.totalBeli) === 0,
         message: `Barang masuk ${insertedRecord?.sku} berhasil dicatat dengan skema bayar ${paymentScheme.toUpperCase()}`,
       },
       { status: 201 }

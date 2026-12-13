@@ -368,7 +368,8 @@ export default function BarangMasuk() {
       const json = await res.json();
 
       if (json.success) {
-        showToast(
+        if (json.hargaNol) showToast('warning', 'Harga beli masih Rp 0', 'Stok bertambah, tetapi uang keluar dan hutang tidak tercatat. Minta pimpinan mengisi harga di Master Barang, lalu hapus dan catat ulang penerimaan ini.', 'Periksa Harga');
+        else showToast(
           'success',
           `Penerimaan barang ${payload.sku} (${payload.qty} ${payload.satuan}) berhasil dicatat!`,
           payload.skemaBayar === 'lunas'

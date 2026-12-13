@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import HeaderHalaman from '@/shared/components/ui/HeaderHalaman';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { useDivision } from '@/shared/context/DivisionContext';
 import { formatTanggalWaktu } from '@/shared/lib/utils';
 import { Galat, Isian, kartu, kirim, label, Pilihan, StatusUnit, tombolKedua, tombolUtama, useMuat, usePesan } from '@/views/sewa/bersama';
 
@@ -29,6 +30,7 @@ const titikSekarang = () =>
   });
 
 export default function Pindai({ kode }: { kode: string }) {
+  const { isSewa } = useDivision(); // QR bisa dibuka dari Mode lain, kartu alat tidak
   const { beri, tampil } = usePesan();
   const { data, galat, muat } = useMuat<HasilAlat | HasilRak>(`/api/pindai/${encodeURIComponent(kode)}`);
   const [f, setF] = useState({ kejadian: 'tiba', proyekId: '', tempat: '', lokasiKode: '' });
@@ -78,7 +80,7 @@ export default function Pindai({ kode }: { kode: string }) {
       <div className={`${kartu} space-y-2 text-sm`}>
         <p className="flex items-center justify-between gap-3"><span className="text-slate-600">Status</span><StatusUnit status={data.status} /></p>
         <p className="flex justify-between gap-3"><span className="text-slate-600">Terakhir dipindai</span><span className="text-right font-bold text-slate-900">{terakhir ? `${tempatCatatan(terakhir)}, ${formatTanggalWaktu(terakhir.pada)}, oleh ${terakhir.oleh}` : 'Belum pernah'}</span></p>
-        <Link href={`/alat/${data.kode}`} className="flex min-h-11 items-center font-bold text-emerald-800 underline">Buka kartu alat</Link>
+        {isSewa && <Link href={`/alat/${data.kode}`} className="flex min-h-11 items-center font-bold text-emerald-800 underline">Buka kartu alat</Link>}
       </div>
       {data.jumlah > 0 && (
         <form onSubmit={simpan} className={`${kartu} space-y-3`}>

@@ -440,6 +440,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
     isFnb,
     isUmkm,
     isSewa,
+    canSwitchDivision,
     cabang,
     isCabangLocked,
   } = useDivision();
@@ -581,6 +582,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
           const visibleSubItems = parent.items.filter((sub) => {
             if (ditolakPaket(kunci, sub.href!, null, division)) return false;
             if (!bolehLihat(sub.roles)) return false;
+            if (isSewa && !canSwitchDivision && sub.href === ROUTES.LOGS) return false; // log memuat semua Mode
             if (sub.division && sub.division !== division) return false;
             return true;
           });

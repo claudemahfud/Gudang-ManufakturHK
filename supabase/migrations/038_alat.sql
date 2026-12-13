@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS pinjaman_alat (
   bunga_persen numeric(6,3) NOT NULL DEFAULT 0 CHECK (bunga_persen >= 0),
   lama_bulan int NOT NULL CHECK (lama_bulan > 0),
   jaminan varchar(200),
+  jadwal_lama jsonb, -- sisa jadwal sebelum pelunasan, dipakai bila pelunasan dibatalkan
   status varchar(10) NOT NULL DEFAULT 'berjalan' CHECK (status IN ('berjalan', 'lunas'))
 );
 CREATE TABLE IF NOT EXISTS angsuran_alat (

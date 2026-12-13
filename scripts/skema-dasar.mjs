@@ -4,7 +4,7 @@
 //
 // Pakai (dari akar repo, setelah menjalankan migrasi baru di database utama):
 //   node --env-file=.env.local scripts/skema-dasar.mjs
-import { readdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import postgres from 'postgres';
 
 const sql = postgres(process.env.DATABASE_URL, { prepare: false, max: 1 });
@@ -95,6 +95,10 @@ for (const a of akun) {
 }
 keluar.push('INSERT INTO pengaturan_perusahaan (id) VALUES (1) ON CONFLICT (id) DO NOTHING;');
 keluar.push('INSERT INTO langganan (id) VALUES (1) ON CONFLICT (id) DO NOTHING;');
+// Jenis alat bawaan dari berkas migrasi, bukan dari tabel: isi tabel sudah bisa diubah usaha pusat
+const jenis = readFileSync('supabase/migrations/038_alat.sql', 'utf8').replace(/\r/g, '').match(/INSERT INTO jenis_alat [\s\S]*?;/);
+if (!jenis) throw new Error('Data awal jenis_alat tidak ditemukan di migrasi 038');
+keluar.push(jenis[0]);
 
 writeFileSync('supabase/skema-dasar.sql', keluar.join('\n') + '\n');
 console.log(`skema-dasar.sql: ${tabel.length} tabel, ${akun.length} akun, sampai migrasi ${sampai}`);

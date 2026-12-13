@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangKeluar } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_STOCK_OUT, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, ROLES_STOCK_OUT, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse, normalizeSku, parsePositiveInt } from '@/shared/lib/stock';
 import { buatFakturPenjualan, type BarisInput } from '@/shared/lib/faktur-penjualan';
 import { PELANGGAN_UMUM, type MetodeBayar, type MetodeUang } from '@/shared/lib/faktur-hitung';
@@ -90,7 +90,8 @@ export async function GET(req: Request) {
         )
       : results;
 
-    return NextResponse.json({ success: true, data: filtered });
+    // Harga modal hanya dikirim ke role yang boleh melihatnya
+    return NextResponse.json({ success: true, data: canViewCostPrice(authResult.user) ? filtered : filtered.map((b) => ({ ...b, hpp: null })) });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

@@ -32,6 +32,9 @@ import DateTimeFilterBar from '@/shared/components/ui/DateTimeFilterBar';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 
+/** null = harga modal disembunyikan dari role ini */
+const uang = (n: number | null | undefined) => (n === null ? '-' : formatRupiah(Number(n || 0)));
+
 export default function LaporanRusakReturView() {
   const { division, isManufaktur, isFnb } = useDivision();
   const [data, setData] = useState<{
@@ -260,7 +263,7 @@ export default function LaporanRusakReturView() {
           formatTanggalWaktu(item.tanggal),
           `${item.namaBarang} (${item.sku})`,
           `${item.qty} pcs`,
-          formatRupiah(item.rugiModal || item.estimasiKerugian || 0),
+          uang(item.rugiModal || item.estimasiKerugian),
           item.keterangan || '-',
           item.createdBy || 'Staff Gudang',
         ];
@@ -271,7 +274,7 @@ export default function LaporanRusakReturView() {
         '',
         `${filteredRusak.length} Item Rusak`,
         `${totalQty.toLocaleString('id-ID')} pcs`,
-        formatRupiah(totalRugi),
+        data.summary?.totalKerugianRusak === null ? '-' : formatRupiah(totalRugi),
         '',
         '',
       ];
@@ -412,7 +415,7 @@ export default function LaporanRusakReturView() {
             keterangan: row.keterangan || 'Barang rusak / kadaluarsa',
           },
         ],
-        totalNilai: Number(row.estimasiKerugian || 0),
+        totalNilai: row.estimasiKerugian === null ? null : Number(row.estimasiKerugian || 0),
         alasanReturn: row.keterangan || 'Kerusakan fisik / kadaluarsa',
         tindakanReturn: 'Penyesuaian stok persediaan (stok dikeluarkan dari sistem)',
         catatan: 'Berita acara resmi penghapusan barang rusak dari inventaris gudang.',
@@ -469,7 +472,7 @@ export default function LaporanRusakReturView() {
             <TrendingDown className="w-4 h-4 text-red-600" />
           </div>
           <div className="text-xl sm:text-2xl font-extrabold text-red-700 font-mono">
-            {formatRupiah(data.summary?.totalKerugianRusak || 0)}
+            {uang(data.summary?.totalKerugianRusak)}
           </div>
           <div className="text-[10px] text-red-700/80 mt-1 font-medium">
             Nilai HPP modal yang hilang
@@ -609,10 +612,10 @@ export default function LaporanRusakReturView() {
                           {row.qty} pcs
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-gray-600">
-                          {formatRupiah(Number(row.hargaBeli || 0))}
+                          {uang(row.hargaBeli)}
                         </td>
                         <td className="py-3 px-4 text-right font-mono font-bold text-red-700">
-                          {formatRupiah(row.estimasiKerugian)}
+                          {uang(row.estimasiKerugian)}
                         </td>
                         <td className="py-3 px-4 text-gray-700 font-medium">
                           {row.keterangan || '-'}

@@ -937,6 +937,8 @@ export const pinjamanAlat = pgTable('pinjaman_alat', {
   bungaPersen: numeric('bunga_persen', { precision: 6, scale: 3, mode: 'number' }).notNull().default(0),
   lamaBulan: integer('lama_bulan').notNull(),
   jaminan: varchar('jaminan', { length: 200 }),
+  /** Sisa jadwal sebelum pelunasan, dikembalikan bila pelunasan dibatalkan. */
+  jadwalLama: jsonb('jadwal_lama').$type<{ ke: number; jatuhTempo: string; pokok: number; bunga: number }[]>(),
   status: varchar('status', { length: 10 }).notNull().default('berjalan'), // berjalan | lunas
 });
 

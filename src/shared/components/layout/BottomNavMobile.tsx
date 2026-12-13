@@ -5,9 +5,11 @@ import { useJalur } from '@/shared/lib/tenant-klien';
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, Construction, LayoutDashboard, Menu, QrCode, Warehouse } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
 import { useDivision } from '@/shared/context/DivisionContext';
+import { ruteSewaDiizinkan } from '@/shared/lib/mode';
 
 interface BottomNavMobileProps {
   onOpenMenu: () => void;
+  role?: string;
 }
 
 const ITEMS = [
@@ -35,17 +37,18 @@ const ITEMS_SEWA = [
  * Bilah navigasi bawah khusus smartphone (< md) agar semua modul inti
  * mudah dijangkau ibu jari pada perangkat touchscreen.
  */
-export default function BottomNavMobile({ onOpenMenu }: BottomNavMobileProps) {
+export default function BottomNavMobile({ onOpenMenu, role }: BottomNavMobileProps) {
   const pathname = useJalur();
   const { isUmkm, isSewa } = useDivision();
+  const items = isSewa ? ITEMS_SEWA.filter((i) => ruteSewaDiizinkan(i.href, role)) : isUmkm ? ITEMS_UMKM : ITEMS;
 
   return (
     <nav
       aria-label="Navigasi Cepat Smartphone"
       className="fixed inset-x-0 bottom-0 z-30 md:hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] print:hidden"
     >
-      <div className="grid grid-cols-5 h-15">
-        {(isSewa ? ITEMS_SEWA : isUmkm ? ITEMS_UMKM : ITEMS).map((item) => {
+      <div className={`grid h-15 ${items.length === 3 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+        {items.map((item) => {
           const aktif = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Ikon = item.ikon;
           return (
