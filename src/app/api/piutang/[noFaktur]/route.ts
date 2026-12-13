@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { fakturPenjualan, piutangMutasi } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_FINANCE, denganUmkm } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_FINANCE, ROLES_UANG_SEWA, denganUmkm } from '@/shared/lib/auth/rbac';
+import { punyaRole } from '@/shared/lib/auth/roles';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { bayarPiutang, mundurkanJatuhTempo, batalBayarPiutang } from '@/shared/lib/piutang';
 import { modeDiizinkan } from '@/shared/lib/mode';
@@ -11,7 +12,7 @@ import { modeDiizinkan } from '@/shared/lib/mode';
 // API: /api/piutang/[noFaktur]
 // GET  = header faktur + riwayat mutasi piutang
 // POST = { aksi: 'bayar', jumlah, metode, tanggal?, jatuhTempoBaru?, catatan? }
-//      | { aksi: 'batal_bayar', mutasiId }  (Mode UMKM)
+//      | { aksi: 'batal_bayar', mutasiId }  (Mode UMKM & Persewaan)
 //      | { aksi: 'tempo', jatuhTempoBaru, alasan }
 // ============================================================
 
@@ -54,6 +55,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ noFaktu
     if (!pemilik || !modeDiizinkan(authResult.user, pemilik.divisi)) throw new BusinessError('Faktur tidak ditemukan', 404);
 
     if (body?.aksi === 'batal_bayar') {
+      if (pemilik.divisi === 'SEWA' && !punyaRole(authResult.user, ROLES_UANG_SEWA)) throw new BusinessError('Hanya pimpinan dan Finance yang boleh membatalkan pembayaran', 403);
       if (typeof body.mutasiId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.mutasiId)) throw new BusinessError('Pembayaran tidak valid');
       const hasil = await db.transaction((tx) => batalBayarPiutang(tx, noFaktur, body.mutasiId, user));
       return NextResponse.json({ success: true, data: hasil, message: 'Pembayaran dibatalkan' });

@@ -77,7 +77,7 @@ export default function FormFakturPenjualan({
 }: {
   inventoryList: InventoryOption[];
   onClose: () => void;
-  onSaved: (noFaktur: string) => void;
+  onSaved: (noFaktur: string, ambil?: { namaBarang: string; kode: string; qty: number }[]) => void;
   notify: (message: string, type: 'success' | 'error') => void;
 }) {
   const { division, isUmkm } = useDivision();
@@ -193,7 +193,7 @@ export default function FormFakturPenjualan({
       const json = await res.json();
       if (!json.success) return notify(json.message || 'Gagal menyimpan faktur', 'error');
       notify(isUmkm ? `Penjualan ${json.noFaktur} tersimpan` : `Faktur penjualan ${json.noFaktur} tersimpan`, 'success');
-      onSaved(json.noFaktur);
+      onSaved(json.noFaktur, json.ambil);
     } catch {
       notify('Terjadi kesalahan koneksi', 'error');
     } finally {

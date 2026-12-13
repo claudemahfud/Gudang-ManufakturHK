@@ -84,7 +84,10 @@ export default function BarangMasuk() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const router = useRouter();
-  const { division, isUmkm } = useDivision();
+  const { division, isUmkm, isSewa } = useDivision();
+  // PO Loading dan Retur Pelanggan tidak ada di UMKM & Persewaan: tombolnya langsung membuka formulir
+  const tanpaPo = isUmkm || isSewa;
+  const [baruMasuk, setBaruMasuk] = useState<string | null>(null); // Persewaan: ajakan menempatkan di rak
   const { data: session } = useSession();
   // Dropdown tombol Catat Barang Masuk: PO Loading Baru / Retur Pelanggan
   const [menuCatat, setMenuCatat] = useState(false);
@@ -299,6 +302,8 @@ export default function BarangMasuk() {
   const pengali = pakaiKarton && isiKarton > 1 ? isiKarton : 1;
   const curStock = Number(selectedInv?.stok) || 0;
   const curPrice = Number(selectedInv?.hargaBeli) || 0;
+  // Harga modal disembunyikan dari akun gudang: server yang mengambilnya dari Master Barang
+  const ikutMaster = Boolean(selectedInv) && curPrice === 0 && !Number(form.hargaBeli);
   // Stok & HPP dihitung per pcs (server mengonversi dengan cara yang sama)
   const qtyIn = (Number(form.qty) || 0) * pengali;
   const priceIn = (Number(form.hargaBeli) || 0) / pengali;
@@ -372,6 +377,7 @@ export default function BarangMasuk() {
           'Barang Masuk Berhasil'
         );
         setIsModalOpen(false);
+        if (isSewa) setBaruMasuk(payload.namaBarang || payload.sku);
         setForm(initialForm);
         fetchData();
         fetchInventory();
@@ -439,7 +445,7 @@ export default function BarangMasuk() {
           keterangan: row.keterangan,
         },
       ],
-      totalNilai: total,
+      totalNilai: row.hargaBeli === null ? null : total,
       catatan: row.keterangan || 'Muatan barang masuk telah diverifikasi fisik dan dimasukkan ke stok.',
     });
   };
@@ -477,10 +483,10 @@ export default function BarangMasuk() {
         { header: 'Nama Barang', accessor: (r) => r.namaBarang },
         { header: 'Jumlah (Qty)', accessor: (r) => r.qty },
         { header: 'Satuan', accessor: (r) => r.satuan },
-        { header: 'Harga Beli (Rp)', accessor: (r) => Number(r.hargaBeli || 0) },
+        { header: 'Harga Beli (Rp)', accessor: (r) => (r.hargaBeli === null ? '-' : Number(r.hargaBeli || 0)) },
         {
           header: 'Total Pembelian (Rp)',
-          accessor: (r) => Number(r.totalBeli || Number(r.qty) * Number(r.hargaBeli || 0)),
+          accessor: (r) => (r.hargaBeli === null ? '-' : Number(r.totalBeli || Number(r.qty) * Number(r.hargaBeli || 0))),
         },
         { header: 'Suplier Pemasok', accessor: (r) => r.supplier || (r.sumberBeli === 'pasar' ? `Pasar${r.namaPasar ? `: ${r.namaPasar}` : ''}` : '-') },
         {
@@ -512,8 +518,8 @@ export default function BarangMasuk() {
         item.supplier || 'Suplier Resmi',
         `${item.namaBarang} (${item.sku})`,
         `${item.qty} ${item.satuan || 'pcs'}`,
-        formatRupiah(Number(item.hargaBeli || 0)),
-        formatRupiah(subtotal),
+        item.hargaBeli === null ? '-' : formatRupiah(Number(item.hargaBeli || 0)),
+        item.hargaBeli === null ? '-' : formatRupiah(subtotal),
         item.skemaBayar === 'hutang' ? 'Hutang (Tempo)' : 'Lunas (Kas)',
       ];
     });
@@ -526,7 +532,7 @@ export default function BarangMasuk() {
       `${filteredData.length} Penerimaan`,
       `${totalQty.toLocaleString('id-ID')} pcs`,
       '',
-      formatRupiah(totalBeli),
+      filteredData.some((r) => r.hargaBeli === null) ? '-' : formatRupiah(totalBeli),
       '',
     ];
 
@@ -581,7 +587,7 @@ export default function BarangMasuk() {
             </span>
             <span className="text-xs text-gray-400">&bull; Integrasi Kas &amp; Neraca Otomatis</span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Barang Masuk &amp; PO Loading</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{isSewa ? 'Barang Masuk' : 'Barang Masuk & PO Loading'}</h1>
           <p className="text-xs text-gray-500 mt-0.5">
             Pencatatan stok masuk dari Suplier resmi dengan skema bayar Tunai Lunas (Kas) atau Hutang Dagang (Credit).
           </p>
@@ -596,14 +602,14 @@ export default function BarangMasuk() {
           <div ref={refMenuCatat} className="relative">
             <button
               type="button"
-              onClick={() => (isUmkm ? openModal('PEMBELIAN') : setMenuCatat((v) => !v))}
-              aria-haspopup={isUmkm ? 'dialog' : 'menu'}
-              aria-expanded={isUmkm ? isModalOpen : menuCatat}
+              onClick={() => (tanpaPo ? openModal('PEMBELIAN') : setMenuCatat((v) => !v))}
+              aria-haspopup={tanpaPo ? 'dialog' : 'menu'}
+              aria-expanded={tanpaPo ? isModalOpen : menuCatat}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-sm transition-colors bg-emerald-600 hover:bg-emerald-700 active:scale-[0.97] print:hidden"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Catat Barang Masuk</span>
-              {!isUmkm && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />}
+              {!tanpaPo && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />}
             </button>
             {menuCatat && (
               <div role="menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl z-40 animate-in fade-in zoom-in-95 duration-150">
@@ -644,7 +650,16 @@ export default function BarangMasuk() {
       </header>
 
       {/* PO Dalam Proses: "Barang Datang" -> Faktur Pembelian -> stok masuk */}
-      {!isUmkm && (
+      {baruMasuk && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
+          <p><strong>{baruMasuk}</strong> sudah masuk stok. Simpan di rak mana?</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setBaruMasuk(null)} className="h-11 rounded-xl px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Nanti</button>
+            <Link href="/rak?tab=tempat" className="inline-flex h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">Tempatkan di rak</Link>
+          </div>
+        </div>
+      )}
+      {!tanpaPo && (
         <PoDalamProses
           onReceived={fetchData}
           notify={(type, message, penyebab) => showToast(type, message, penyebab)}
@@ -745,8 +760,12 @@ export default function BarangMasuk() {
                         +{row.qty} {row.satuan}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-semibold text-gray-900">{formatRupiah(total)}</div>
-                        <div className="text-[11px] text-gray-400">@{formatRupiah(row.hargaBeli)}</div>
+                        {row.hargaBeli === null ? '-' : (
+                          <>
+                            <div className="font-semibold text-gray-900">{formatRupiah(total)}</div>
+                            <div className="text-[11px] text-gray-400">@{formatRupiah(row.hargaBeli)}</div>
+                          </>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-800">
                         {row.supplier && row.jenis === 'RETUR_PELANGGAN' ? (
@@ -1018,8 +1037,8 @@ export default function BarangMasuk() {
                         type="number"
                         min="0"
                         readOnly={Boolean(selectedInv)}
-                        placeholder="Harga beli modal per satuan"
-                        value={form.hargaBeli}
+                        placeholder={ikutMaster ? 'Mengikuti Master Barang' : 'Harga beli modal per satuan'}
+                        value={ikutMaster ? '' : form.hargaBeli}
                         onChange={(e) => !selectedInv && setForm({ ...form, hargaBeli: e.target.value })}
                         className={`w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none transition font-semibold ${
                           selectedInv
@@ -1066,11 +1085,11 @@ export default function BarangMasuk() {
                           Total Nilai Pembelian
                         </div>
                         <div className="text-[11px] text-slate-300 mt-0.5 tabular-nums">
-                          {form.qty || 0} {form.satuan} &times; {formatRupiah(form.hargaBeli || 0)}
+                          {form.qty || 0} {form.satuan}{!ikutMaster && <> &times; {formatRupiah(form.hargaBeli || 0)}</>}
                         </div>
                       </div>
                       <div className="text-lg font-extrabold text-emerald-400 tabular-nums">
-                        {formatRupiah(calculatedTotalBeli)}
+                        {ikutMaster ? <span className="text-sm">Mengikuti Master Barang</span> : formatRupiah(calculatedTotalBeli)}
                       </div>
                     </div>
                   </div>

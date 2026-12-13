@@ -235,6 +235,12 @@ function uraianSumber(sumber: string, kas: number): { seksi: Seksi; uraian: stri
     case 'BIAYA':
     case 'REIMBURSE':
       return { seksi: 'OPERASI', uraian: 'Pembayaran beban operasional' };
+    case 'ANGSURAN_ALAT':
+      return { seksi: 'PENDANAAN', uraian: 'Pembayaran angsuran alat' };
+    case 'BELI_ALAT':
+      return { seksi: 'INVESTASI', uraian: 'Pembelian alat' };
+    case 'LEPAS_ALAT':
+      return { seksi: 'INVESTASI', uraian: 'Penjualan alat' };
     case 'KAS_OPNAME':
       return { seksi: 'OPERASI', uraian: kas >= 0 ? 'Kelebihan kas laci' : 'Kekurangan kas laci' };
     default:

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Hutang from '@/views/hutang';
 
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function HutangPage() {
-  return <Hutang />;
+  return (
+    <Suspense>
+      <Hutang />
+    </Suspense>
+  );
 }

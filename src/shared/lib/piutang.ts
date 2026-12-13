@@ -1,6 +1,6 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { fakturPenjualan, keuangan, logs, piutangMutasi } from '@/shared/lib/db/schema';
+import { fakturPenjualan, jurnalBaris, keuangan, logs, piutangMutasi } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
 import { AKUN, balikSatuJurnal, penerimaKas, posting } from '@/shared/lib/jurnal';
 
@@ -131,12 +131,12 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
 }
 
 /**
- * Batalkan SATU pembayaran bon (khusus Mode UMKM): sisa piutang pulih, kas keluar kembali,
+ * Batalkan SATU pembayaran bon (Mode UMKM & Persewaan): sisa piutang pulih, kas keluar kembali,
  * jurnalnya dibalik. Riwayat tidak dihapus; pembatalan dicatat sebagai mutasi 'batal_bayar'.
  */
 export async function batalBayarPiutang(tx: Tx, noFaktur: string, mutasiId: string, user: string) {
   const f = await kunciFaktur(tx, noFaktur); // dua pembatalan bersamaan antre di sini
-  if (f.divisi !== 'UMKM') throw new BusinessError('Pembatalan pembayaran hanya tersedia di Mode UMKM');
+  if (f.divisi !== 'UMKM' && f.divisi !== 'SEWA') throw new BusinessError('Pembatalan pembayaran hanya tersedia di Mode UMKM dan Persewaan');
   const [m] = await tx
     .select()
     .from(piutangMutasi)
@@ -146,6 +146,9 @@ export async function batalBayarPiutang(tx: Tx, noFaktur: string, mutasiId: stri
   const [sudah] = await tx.select({ id: piutangMutasi.id }).from(piutangMutasi).where(eq(piutangMutasi.pembalikDari, m.id)).limit(1);
   if (sudah) throw new BusinessError('Pembayaran ini sudah dibatalkan', 409);
   if (!m.jurnalId) throw new BusinessError('Pembayaran ini tidak bisa dibatalkan otomatis');
+  // Uang yang masih atau pernah dipegang penjual diselesaikan lewat Setoran, bukan dibalik di sini
+  const [pegang] = await tx.select({ sales: jurnalBaris.sales }).from(jurnalBaris).where(and(eq(jurnalBaris.jurnalId, m.jurnalId), isNotNull(jurnalBaris.sales))).limit(1);
+  if (pegang) throw new BusinessError(`Uang ini diterima ${pegang.sales}. Selesaikan lewat halaman Setoran.`, 409);
 
   const jumlah = rp(Number(m.jumlah));
   const dibayar = rp(Number(f.dibayar) - jumlah);

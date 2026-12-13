@@ -215,6 +215,7 @@ export async function POST(req: Request) {
         noFaktur,
         faktur: hasil.faktur,
         data: hasil.rows,
+        ambil: hasil.ambil,
         message: `Faktur penjualan ${noFaktur} berhasil dibuat`,
       },
       { status: 201 }

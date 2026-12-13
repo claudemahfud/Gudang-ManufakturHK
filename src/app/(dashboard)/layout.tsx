@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useJalur } from '@/shared/lib/tenant-klien';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
-import { ruteSewaDiizinkan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ruteKhususSewa, ruteSewaDiizinkan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 import { ditolakPaket } from '@/shared/lib/langganan';
 import { useKunci } from '@/shared/lib/pakai-kunci';
 import { SessionProvider } from 'next-auth/react';
@@ -95,6 +95,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const role = (session?.user as { role?: string } | undefined)?.role;
   const diLuarMenu = siap && (
     (isUmkm && !ruteUmkmDiizinkan(pathname)) ||
+    (!isSewa && ruteKhususSewa(pathname)) ||
     (isSewa && !ruteSewaDiizinkan(pathname, role) && !['/logs', '/users'].includes(pathname))
   );
   useEffect(() => {

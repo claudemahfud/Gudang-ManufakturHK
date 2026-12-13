@@ -87,6 +87,12 @@ export function bacaGramasi(gramasi?: string | null): { nilai: number; jenis: 'b
   return { nilai: n, jenis: u === 'ml' ? 'volume' : 'berat' };
 }
 
+/** Berat per satuan dari isian: gram bulat 1 sampai 100 ton, selain itu dianggap kosong. */
+export function beratGramDari(v: unknown): number | null {
+  const g = Math.round(Number(v));
+  return g >= 1 && g <= 100_000_000 ? g : null;
+}
+
 /** Tampilkan berat/volume: "500 g", "10 kg (10.000 g)", "1,5 liter (1.500 ml)". */
 export function formatBerat(nilai: number, jenis: 'berat' | 'volume'): string {
   const kecil = jenis === 'berat' ? 'g' : 'ml';

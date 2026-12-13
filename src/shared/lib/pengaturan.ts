@@ -32,9 +32,9 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
 const PIN_MAX_FAILS = 5;
 const PIN_WINDOW_MS = 15 * 60 * 1000;
 
-export async function getPengaturan(): Promise<Pengaturan> {
+export async function getPengaturan(ex: Pick<typeof db, 'select'> = db): Promise<Pengaturan> {
   try {
-    const [row] = await db.select().from(pengaturanPerusahaan).where(eq(pengaturanPerusahaan.id, 1)).limit(1);
+    const [row] = await ex.select().from(pengaturanPerusahaan).where(eq(pengaturanPerusahaan.id, 1)).limit(1);
     return row ?? DEFAULT_PENGATURAN;
   } catch (err) {
     // Tabel belum dibuat (migrasi 002 belum dijalankan): perlakukan sebagai belum dikonfigurasi

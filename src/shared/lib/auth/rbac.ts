@@ -8,8 +8,8 @@ import { db } from '@/shared/lib/db';
 import { dbPusat } from '@/shared/lib/db/pusat';
 import { kunciTenant, slugAktif } from '@/shared/lib/tenant';
 import { users } from '@/shared/lib/db/schema';
-import { punyaRole, rolesOf } from './roles';
-import { modeDiizinkan, peranUmkmBerubah, ROLE_MEKANIK, sesiModeBerubah } from '@/shared/lib/mode';
+import { bolehDiUsaha, punyaRole, rolesOf } from './roles';
+import { modeDiizinkan, peranUmkmBerubah, ROLE_MEKANIK, sesiModeBerubah, type ModeUsaha } from '@/shared/lib/mode';
 
 // ============================================================
 // RBAC: Role-Based Access Control Definitions & Privacy Bounds
@@ -42,6 +42,9 @@ export const ROLES_PEMBUKUAN: UserRole[] = ['Direktur Utama', 'Manager', 'Manage
 export const ROLES_UANG_SEWA: UserRole[] = ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'];
 /** Boleh melihat harga beli, nilai buku, dan hutang alat. */
 export const bolehHargaAlat = (u: Parameters<typeof punyaRole>[0]) => punyaRole(u, ROLES_UANG_SEWA);
+/** Hutang: di Persewaan Finance ikut bekerja; di Mode lain hanya pembukuan. Pemanggil tetap memeriksa Mode. */
+export const bolehUang = (u: Parameters<typeof punyaRole>[0], mode: ModeUsaha) =>
+  mode === 'SEWA' ? punyaRole(u, ROLES_UANG_SEWA) : bolehDiUsaha(u, mode, ROLES_PEMBUKUAN);
 
 // Setoran sales ke Finance: sales menyetor kas yang dipegang; Finance mengonfirmasi
 export const ROLES_SALES_SETORAN: UserRole[] = [

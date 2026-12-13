@@ -134,6 +134,17 @@ Aplikasi ini sudah memiliki **25+ modul lengkap** yang siap pakai:
 * **Floating AssistiveTouch Button**: Tombol mengambang elegan di kanan bawah dashboard untuk shortcut instan ke POS kasir.
 * **Creative Mega Menu (`Header.tsx` / `CreativeMegaMenu.tsx`)**: Navigasi multi-kolom expanded di Header atas untuk akses kilat seluruh modul dalam 1-2 klik.
 
+### 7. Mode Persewaan Alat & Material (`SEWA`)
+Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan API yang boleh dibuka ada di `src/shared/lib/mode.ts`; rute yang tidak tercantum ditolak.
+* **Alat** (`/alat`, `/alat/[kode]`): kartu per unit, rencana beli dengan simulasi lunas/hutang, pengajuan, persetujuan Direktur Utama, penerimaan, surat alat, lepas alat. Aturan di `alat.ts`, rumus murni di `alat-hitung.ts`, data tampil di `alat-lihat.ts` (harga hanya untuk pimpinan dan Finance).
+* **Angsuran Alat** (`/hutang?tab=angsuran`): `angsuran-alat.ts`. **Penyusutan** dibukukan otomatis per bulan: `penyusutan-alat.ts`.
+* **Rak** (`/rak`): bangunan, alamat rak, penempatan, opname. Jumlah di rak selalu bagian dari `stok_cabang`; perubahan stok tetap hanya lewat `stock.ts`, urutan kunci `stok_cabang` lalu `stok_rak`.
+* **Pindai QR** (`/pindai`, `/pindai/[kode]`) dan **Label QR** 50 x 30 mm (`LabelQr.tsx`). **Templat Jenis Alat** (`/templat`). **Proyek pelanggan** lewat Kontak.
+* **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
+* Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
+* Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.
+* Tes transaksi: `scripts/uji-db/*.ts`, hanya untuk PostgreSQL lokal.
+
 ---
 
 ## 📐 Standar Desain Layout, Tipografi & Aksesibilitas (WCAG Compliant)

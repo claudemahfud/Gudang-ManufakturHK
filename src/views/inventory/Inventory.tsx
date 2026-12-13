@@ -35,6 +35,7 @@ interface FormState {
   settingPcs: number | string;
   pakaiKarton: boolean;
   stokMinimum: number | string;
+  beratKg: string;
   keterangan: string;
 }
 
@@ -52,6 +53,7 @@ const initialForm: FormState = {
   settingPcs: 1,
   pakaiKarton: true,
   stokMinimum: 10,
+  beratKg: '',
   keterangan: '',
 };
 
@@ -264,6 +266,7 @@ export default function Inventory() {
       settingPcs: item.settingPcs || 1,
       pakaiKarton: item.pakaiKarton ?? true,
       stokMinimum: item.stokMinimum ?? 10,
+      beratKg: item.beratGram ? String(item.beratGram / 1000) : '',
       keterangan: item.keterangan || '',
     });
     setFormError(null);
@@ -362,6 +365,7 @@ export default function Inventory() {
         settingPcs: Math.max(1, Number(form.settingPcs) || 1),
         pakaiKarton: Boolean(form.pakaiKarton),
         stokMinimum: Number(form.stokMinimum) || 0,
+        ...(isSewa ? { beratGram: Math.round(Number(form.beratKg) * 1000) || null } : {}),
         divisi: division,
         keterangan: form.keterangan.trim() || null,
       };
@@ -1275,6 +1279,21 @@ export default function Inventory() {
                         />
                         <p className="text-[10px] text-gray-400 mt-0.5">Alert Kritis jika stok &le; nilai ini.</p>
                       </div>
+                      {isSewa && (
+                        <label className="block text-xs font-bold text-gray-700">
+                          <span className="mb-1 block uppercase tracking-wider">Berat per satuan (kg)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            disabled={submitting}
+                            value={form.beratKg}
+                            onChange={(e) => setForm((p) => ({ ...p, beratKg: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm font-normal"
+                          />
+                          <span className="mt-0.5 block text-xs font-normal text-gray-600">Untuk menjaga batas beban rak. Boleh kosong.</span>
+                        </label>
+                      )}
                     </div>
 
                     {/* Harga Beli & Harga Jual dengan Penjelasan Bisnis */}

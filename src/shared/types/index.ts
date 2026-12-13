@@ -43,6 +43,7 @@ export interface InventoryItem {
   namaBarang: string;
   brand?: string | null;
   gramasi?: string | null;
+  beratGram?: number | null;
   varian?: string | null;
   stok: number;
   hargaBeli?: string | null;

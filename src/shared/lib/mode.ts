@@ -170,5 +170,8 @@ const IZIN_SEWA: readonly string[] = [
   '/cabang', '/pengaturan-perusahaan', '/api/pengaturan',
 ];
 
+/** Halaman yang hanya ada di Mode Persewaan. /pindai tidak termasuk: QR boleh dibuka dari Mode mana pun oleh yang berhak. */
+export const ruteKhususSewa = (pathname: string) => dalamDaftar(pathname, ['/alat', '/rak', '/templat']);
+
 export const ruteSewaDiizinkan = (pathname: string, role: string | null | undefined) =>
   dalamDaftar(pathname, role === ROLE_MEKANIK ? IZIN_MEKANIK : IZIN_SEWA);

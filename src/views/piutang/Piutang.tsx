@@ -118,7 +118,7 @@ function BadgeTempo({ f }: { f: Faktur }) {
 }
 
 export default function Piutang() {
-  const { division, isUmkm } = useDivision();
+  const { division, isUmkm, isSewa } = useDivision();
   const [data, setData] = useState<Faktur[]>([]);
   const [ringkasan, setRingkasan] = useState<Ringkasan | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -151,7 +151,7 @@ export default function Piutang() {
     Promise.all([
       fetch(`/api/piutang?${params}`).then((r) => r.json()),
       // audit arus kas hanya untuk Manufaktur & F&B
-      isUmkm ? Promise.resolve({ success: false }) : fetch('/api/piutang/audit').then((r) => r.json()),
+      isUmkm || isSewa ? Promise.resolve({ success: false }) : fetch('/api/piutang/audit').then((r) => r.json()),
     ])
       .then(([list, aud]) => {
         if (batal) return;
@@ -166,7 +166,7 @@ export default function Piutang() {
     return () => {
       batal = true;
     };
-  }, [cari, semua, versi, notify, division, isUmkm]);
+  }, [cari, semua, versi, notify, division, isUmkm, isSewa]);
 
   const muatUlang = () => {
     setLoading(true);
@@ -230,7 +230,7 @@ export default function Piutang() {
             <HandCoins className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Piutang Pelanggan</h1>
+            <h1 className="text-xl font-bold text-gray-900">{isSewa ? 'Tagihan' : 'Piutang Pelanggan'}</h1>
             <p className="text-sm text-gray-500">
               Tagihan Faktur Penjualan yang dihutangkan. Terima pelunasan penuh atau cicilan, dan mundurkan jatuh tempo.
             </p>
@@ -934,7 +934,7 @@ function ModalRiwayat({ faktur, onClose, onChanged, notify }: { faktur: Faktur; 
                   </div>
                 )}
                 {m.catatan && <div className="text-xs text-gray-600 italic">“{m.catatan}”</div>}
-                {faktur.divisi === 'UMKM' && m.jenis === 'bayar' && !mutasi.some((x) => x.pembalikDari === m.id) && (
+                {['UMKM', 'SEWA'].includes(faktur.divisi) && m.jenis === 'bayar' && !mutasi.some((x) => x.pembalikDari === m.id) && (
                   <button
                     type="button"
                     disabled={membatalkan}

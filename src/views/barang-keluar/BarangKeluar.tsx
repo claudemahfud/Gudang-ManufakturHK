@@ -56,7 +56,8 @@ export default function BarangKeluar() {
   // ============================================================
   // SECTION: State & Hooks
   // ============================================================
-  const { division, isUmkm } = useDivision();
+  const { division, isUmkm, isSewa } = useDivision();
+  const [ambilDari, setAmbilDari] = useState<string | null>(null); // Persewaan: rak asal barang faktur terakhir
   const [data, setData] = useState<ItemKeluar[]>([]);
   const [inventoryList, setInventoryList] = useState<InventoryOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -412,8 +413,15 @@ export default function BarangKeluar() {
         </AksiHeader>
       </header>
 
+      {ambilDari && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
+          <p><strong>Ambil dari:</strong> {ambilDari}</p>
+          <button type="button" onClick={() => setAmbilDari(null)} className="h-11 shrink-0 rounded-xl px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Tutup</button>
+        </div>
+      )}
+
       {/* 2. Channel Switcher Tabs (Semantic <nav>) */}
-      <nav aria-label="Tab Saluran Distribusi" className={isUmkm ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
+      <nav aria-label="Tab Saluran Distribusi" className={isUmkm || isSewa ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
         <button
           type="button"
           onClick={() => setSelectedChannel('GROSIR')}
@@ -607,7 +615,7 @@ export default function BarangKeluar() {
         {/* Semantic table footer summary */}
         <footer className="px-4 py-3 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
           <span>Menampilkan <strong>{data.length}</strong> transaksi pengeluaran barang</span>
-          <span className="text-[11px] text-gray-400">Jalur Grosir (Muatan Bal) & POS Kasir Terpisah Otomatis</span>
+          {!isSewa && <span className="text-[11px] text-gray-400">Jalur Grosir (Muatan Bal) & POS Kasir Terpisah Otomatis</span>}
         </footer>
       </section>
 
@@ -617,8 +625,9 @@ export default function BarangKeluar() {
           inventoryList={inventoryList}
           onClose={() => setIsModalOpen(false)}
           notify={showToast}
-          onSaved={(noFaktur) => {
+          onSaved={(noFaktur, ambil) => {
             setIsModalOpen(false);
+            setAmbilDari(ambil?.length ? ambil.map((a) => `${a.namaBarang}: ${a.kode} (${a.qty.toLocaleString('id-ID')})`).join(', ') : null);
             fetchData();
             fetchInventory();
             viewInvoice(noFaktur);

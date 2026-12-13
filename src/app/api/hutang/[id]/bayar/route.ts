@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { hutangSupplier } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN, denganUmkm } from '@/shared/lib/auth/rbac';
-import { bolehDiUsaha } from '@/shared/lib/auth/roles';
+import { bolehUang, requireAuthRole, ROLES_UANG_SEWA, denganUmkm } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { batalBayarHutang, bayarHutang } from '@/shared/lib/hutang';
-import { modeDiizinkan } from '@/shared/lib/mode';
+import { modeDari, modeDiizinkan } from '@/shared/lib/mode';
 
 // POST /api/hutang/[id]/bayar {jumlah, metode: tunai|transfer, tanggal, catatan} | {batalkan: bayarId} (UMKM)
 // Kas keluar + jurnal Dr Hutang Usaha / Cr Kas; sisa hutang berkurang.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await requireAuthRole([...denganUmkm(ROLES_PEMBUKUAN), 'Administrator']);
+    const auth = await requireAuthRole([...denganUmkm(ROLES_UANG_SEWA), 'Administrator']);
     if (!auth.authorized) return auth.response;
     const user = auth.user?.name || auth.user?.username || 'System';
     const { id } = await params;
@@ -20,7 +19,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BusinessError('Hutang tidak ditemukan', 404);
     // Hutang milik Mode yang bukan hak akun diperlakukan seperti tidak ada
     const [pemilik] = await db.select({ divisi: hutangSupplier.divisi }).from(hutangSupplier).where(eq(hutangSupplier.id, id)).limit(1);
-    if (!pemilik || !modeDiizinkan(auth.user, pemilik.divisi) || !bolehDiUsaha(auth.user, pemilik.divisi, ROLES_PEMBUKUAN)) throw new BusinessError('Hutang tidak ditemukan', 404);
+    if (!pemilik || !modeDiizinkan(auth.user, pemilik.divisi) || !bolehUang(auth.user, modeDari(pemilik.divisi))) throw new BusinessError('Hutang tidak ditemukan', 404);
     const pelaku = { nama: user, username: auth.user?.username ?? user };
 
     if (body.batalkan) {

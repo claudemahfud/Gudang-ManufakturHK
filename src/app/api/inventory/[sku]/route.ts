@@ -7,6 +7,7 @@ import { BusinessError } from '@/shared/lib/stock';
 import { canViewCostPrice, requireAuthRole, ROLES_EXECUTIVE, ROLES_STOCK_ADJUST, ROLES_WAREHOUSE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { modeDiizinkan } from '@/shared/lib/mode';
+import { beratGramDari } from '@/shared/lib/utils';
 
 // ============================================================
 // API ROUTE: Detail Item Inventory (Update & Delete)
@@ -108,6 +109,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         ...(namaBarang !== undefined && { namaBarang: namaBarang.trim() }),
         ...(brand !== undefined && { brand: brand?.trim() || null }),
         ...(gramasi !== undefined && { gramasi: gramasi?.trim() || null }),
+        ...(body.beratGram !== undefined && { beratGram: beratGramDari(body.beratGram) }),
         ...(varian !== undefined && { varian: varian?.trim() || null }),
         ...(hargaBeliBaru !== undefined && { hargaBeli: String(hargaBeliBaru) }),
         ...(hargaKartonBaru !== undefined && { hargaBeliKarton: String(hargaKartonBaru) }),

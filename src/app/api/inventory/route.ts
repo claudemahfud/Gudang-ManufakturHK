@@ -9,6 +9,7 @@ import { kontakDalamMode } from '@/shared/lib/kontak-mode';
 import { skuUmkmBaru, BusinessError, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
 import { pemakaianDanPesanan } from '@/shared/lib/restok-server';
 import { isiKartonOf } from '@/shared/lib/satuan';
+import { beratGramDari } from '@/shared/lib/utils';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -272,6 +273,7 @@ export async function POST(req: NextRequest) {
         namaBarang: namaBarang.trim(),
         brand: brand?.trim() || null,
         gramasi: gramasi?.trim() || null,
+        beratGram: beratGramDari(body.beratGram),
         varian: varian?.trim() || null,
         stok: 0,
         hargaBeli: hargaBeli !== undefined && hargaBeli !== '' ? String(hargaBeli) : '0',

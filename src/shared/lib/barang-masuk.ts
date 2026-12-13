@@ -4,6 +4,7 @@ import { barangMasuk, hutangSupplier, inventory, keuangan } from '@/shared/lib/d
 import { BusinessError, incrementStock, wajibSatuUsaha, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
 import { AKUN, akunKas, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
+import { hargaUntukSatuan, isiKartonOf, normalizeSatuan } from '@/shared/lib/satuan';
 
 // ============================================================
 // Pencatatan Barang Masuk (dipakai Barang Masuk manual & Faktur Pembelian dari PO)
@@ -92,6 +93,18 @@ export function konversiKePcs(
     return { qtyPcs: qty * isi, hargaPcs: hargaBeli / isi, isi, label: 'karton' };
   }
   throw new BusinessError(`Satuan "${satuan}" belum punya konversi ke pcs. Gunakan pcs atau karton.`);
+}
+
+/**
+ * Harga pembelian yang dicatat oleh role yang tidak boleh melihat harga modal: diambil dari Master Barang,
+ * karena formulir mereka hanya menerima harga Rp 0. Barang tanpa harga di master memakai harga kiriman.
+ */
+export async function hargaDariMaster(tx: Tx, b: { sku: string; satuan: string; harga: number; isiKarton?: number | null }) {
+  const [inv] = await tx.select().from(inventory).where(eq(inventory.sku, b.sku)).limit(1);
+  const satuan = normalizeSatuan(b.satuan);
+  // Isi karton dari formulir hanya untuk barang yang belum punya isi karton di master
+  const pengali = satuan === 'karton' && !isiKartonOf(inv) ? Math.floor(Number(b.isiKarton) || 1) : 1;
+  return hargaUntukSatuan(inv, satuan, 'beli') * pengali || b.harga;
 }
 
 /** Catat satu baris barang masuk, perbarui HPP rata-rata tertimbang, tambah stok cabang. */

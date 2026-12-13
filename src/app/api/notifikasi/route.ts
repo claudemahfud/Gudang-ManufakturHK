@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { requireAuthRole, ROLES_FINANCE, ROLES_PEMBUKUAN, ROLES_PENYETOR, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_FINANCE, ROLES_PEMBUKUAN, ROLES_PENYETOR, ROLES_UANG_SEWA, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { saldoSales } from '@/shared/lib/setoran';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
 import { daftarTransferSales } from '@/shared/lib/verifikasi-transfer';
@@ -9,6 +9,7 @@ import { punyaRole } from '@/shared/lib/auth/roles';
 import { PO_STATUS } from '@/shared/lib/po-status';
 import { ROUTES } from '@/router/routes';
 import { modeDiizinkan } from '@/shared/lib/mode';
+import { susutkanBilaPerlu } from '@/shared/lib/penyusutan-alat';
 
 // ============================================================
 // API: Notifikasi lonceng header
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
 
   const divisi = modeDiizinkan(auth.user, new URL(req.url).searchParams.get('divisi'));
   if (!divisi) return tolakMode();
+  await susutkanBilaPerlu(divisi);
   const daftar: Notif[] = [];
 
   try {
@@ -98,8 +100,26 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Hutang suplier dikelola pembukuan (Direktur Utama & Manager)
-    if (punyaRole(user, ROLES_PEMBUKUAN)) {
+    if (divisi === 'SEWA' && punyaRole(user, ROLES_UANG_SEWA)) {
+      const [ag] = (await db.execute(sql`
+        SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE jatuh_tempo < hari)::int AS lewat, COALESCE(SUM(pokok + bunga), 0) AS total
+        FROM angsuran_alat, (SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date AS hari) h
+        WHERE dibayar_pada IS NULL AND jatuh_tempo <= hari + 7
+      `)) as unknown as Baris[];
+      if (Number(ag?.n) > 0) {
+        daftar.push({
+          id: `angsuran:${ag.n}:${ag.lewat}:${ag.total}`,
+          tipe: Number(ag.lewat) > 0 ? 'error' : 'warning',
+          judul: `${ag.n} angsuran alat jatuh tempo`,
+          pesan: `${Number(ag.lewat) > 0 ? `${ag.lewat} sudah terlambat. ` : ''}Total ${rp(ag.total)}`,
+          href: '/hutang?tab=angsuran',
+          waktu: null,
+        });
+      }
+    }
+
+    // Hutang suplier dikelola pembukuan (Direktur Utama & Manager); di Persewaan juga Finance
+    if (punyaRole(user, divisi === 'SEWA' ? ROLES_UANG_SEWA : ROLES_PEMBUKUAN)) {
       const [ht] = (await db.execute(sql`
         SELECT COUNT(*)::int AS n,
                COUNT(*) FILTER (WHERE jatuh_tempo < now())::int AS lewat,

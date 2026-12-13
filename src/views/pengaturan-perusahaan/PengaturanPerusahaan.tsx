@@ -227,7 +227,7 @@ export default function PengaturanPerusahaanView() {
               </div>
             )}
             <div className="flex-1 min-w-[200px] space-y-1.5">
-              <div className="text-xs font-bold text-gray-800">Logo Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})</div>
+              <div className="text-xs font-bold text-gray-800">Logo Perusahaan ({MODE_LABEL[division]})</div>
               <p className="text-[11px] text-gray-500">Format JPG, PNG, atau WebP. Otomatis disimpan sebagai WebP untuk semua KOP dokumen.</p>
               <div className="flex flex-wrap gap-2 pt-0.5">
                 <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-100 cursor-pointer">
@@ -364,7 +364,7 @@ export default function PengaturanPerusahaanView() {
               disabled={savingIdentitas}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
             >
-              {savingIdentitas ? 'Menyimpan...' : `Simpan Profil & KOP (${isManufaktur ? 'Manufaktur' : 'F&B'})`}
+              {savingIdentitas ? 'Menyimpan...' : `Simpan Profil & KOP (${MODE_LABEL[division]})`}
             </button>
           )}
         </fieldset>

@@ -292,7 +292,9 @@ export default function CameraBarcodeScanner({
         {/* Footer / Manual Input Barcode Fallback */}
         <div className="p-4 bg-slate-900 border-t border-slate-800">
           <div className="text-[11px] text-slate-400 mb-2 text-center">
-            Arahkan kamera ke barcode kemasan atau masukkan kode manual:
+            {'BarcodeDetector' in window
+              ? 'Arahkan kamera ke barcode kemasan atau masukkan kode manual:'
+              : 'Browser ini belum bisa membaca kode. Buka kamera ponsel lalu arahkan ke QR, atau ketik kodenya:'}
           </div>
           <form onSubmit={handleManualSubmit} className="flex gap-2">
             <input

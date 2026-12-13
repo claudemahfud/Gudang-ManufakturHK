@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
+import { tombolKedua } from '@/views/sewa/bersama';
+import ProyekKontak from './ProyekKontak';
 
 // ============================================================
 // PAGE: Manajemen Kontak Mitra & Pelanggan
@@ -21,7 +23,8 @@ interface KontakItem {
 }
 
 export default function Kontak() {
-  const { division } = useDivision();
+  const { division, isSewa } = useDivision();
+  const [proyek, setProyek] = useState<KontakItem | null>(null);
   const [data, setData] = useState<KontakItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -118,7 +121,7 @@ export default function Kontak() {
       if (json.success) {
         showToast('Kontak dihapus', 'success');
         fetchData();
-      }
+      } else showToast(json.message || 'Gagal menghapus', 'error');
     } catch {
       showToast('Gagal menghapus', 'error');
     }
@@ -233,6 +236,7 @@ export default function Kontak() {
                     <td className="py-3.5 px-4 text-gray-600 text-xs max-w-xs">{row.alamat || '-'}</td>
                     <td className="py-3.5 px-4 text-gray-500 text-xs">{row.keterangan || '-'}</td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      {isSewa && row.tipe !== 'supplier' && <button type="button" onClick={() => setProyek(row)} className={`${tombolKedua} mr-2`}>Proyek</button>}
                       <button
                         onClick={() => handleDelete(row.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50 transition"
@@ -248,6 +252,7 @@ export default function Kontak() {
         </div>
       </div>
 
+      {proyek && <ProyekKontak kontak={proyek} tutup={() => setProyek(null)} />}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
           <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg lg:max-w-4xl max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">

@@ -1,15 +1,18 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, logs, kontak } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq, desc, and, gte, lte, or, inArray } from 'drizzle-orm';
-import { catatBarangMasuk, catatPembayaranPembelian, resolveJatuhTempo, asalPembelian, labelAsal } from '@/shared/lib/barang-masuk';
+import { catatBarangMasuk, catatPembayaranPembelian, hargaDariMaster, resolveJatuhTempo, asalPembelian, labelAsal } from '@/shared/lib/barang-masuk';
 import { catatReturPelanggan } from '@/shared/lib/retur-pelanggan';
 import { BusinessError, errorResponse, normalizeSku, parsePositiveInt, resolveRequestCabang, skuUmkmBaru } from '@/shared/lib/stock';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { keWebp } from '@/shared/lib/webp';
 import { modeDiizinkan, modeModulUmum, modeSaringan } from '@/shared/lib/mode';
+
+/** Harga modal hanya dikirim ke role yang boleh melihatnya. */
+const tanpaModal = (baris: typeof barangMasuk.$inferSelect) => ({ ...baris, hargaBeli: null, totalBeli: null });
 
 // ============================================================
 // API: /api/barang-masuk
@@ -84,7 +87,7 @@ export async function GET(req: Request) {
         )
       : results;
 
-    return NextResponse.json({ success: true, data: filtered });
+    return NextResponse.json({ success: true, data: canViewCostPrice(authResult.user) ? filtered : filtered.map(tanpaModal) });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }
@@ -146,8 +149,7 @@ export async function POST(req: Request) {
     }
 
     const parsedQty = parseInt(qty, 10);
-    const unitPrice = parseFloat(hargaBeli) || 0;
-    const totalBeli = parsedQty * unitPrice;
+    const lihatModal = canViewCostPrice(authResult.user);
     const paymentScheme = (skemaBayar || 'lunas').toLowerCase() === 'hutang' ? 'hutang' : 'lunas';
     const asal = asalPembelian(divisiToSave, { sumberBeli: body.sumberBeli, supplier, namaPasar: body.namaPasar, skemaBayar: paymentScheme });
     const metodeBayar = umkm && body.metodeBayar === 'transfer' ? 'transfer' : 'tunai';
@@ -180,6 +182,11 @@ export async function POST(req: Request) {
       // Semua penerimaan barang selalu memiliki nomor faktur otomatis (BM...) bila kosong
       const noFakturFinal = noFaktur?.trim() || (await nomorUrut(tx, 'BM', parsedTanggal));
       const skuNorm = String(sku ?? '').trim().toUpperCase() || (await skuUmkmBaru(tx));
+      const hargaKiriman = parseFloat(hargaBeli) || 0;
+      const unitPrice = lihatModal
+        ? hargaKiriman
+        : await hargaDariMaster(tx, { sku: skuNorm, satuan: satuan || 'pcs', harga: hargaKiriman, isiKarton: body.isiKarton });
+      const totalBeli = parsedQty * unitPrice;
 
       // 1-2. Catat barang masuk, HPP rata-rata, dan stok cabang
       const { row } = await catatBarangMasuk(tx, {
@@ -231,7 +238,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: true,
-        data: insertedRecord,
+        data: lihatModal ? insertedRecord : tanpaModal(insertedRecord),
         message: `Barang masuk ${insertedRecord?.sku} berhasil dicatat dengan skema bayar ${paymentScheme.toUpperCase()}`,
       },
       { status: 201 }

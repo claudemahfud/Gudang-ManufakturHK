@@ -104,6 +104,15 @@ body {
 html:not([data-tema="terang"]) body {
   text-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
 }
+/* Warna di atas menang atas tema-neon.css (dimuat lebih dulu), jadi tema gelap ditimpa di sini */
+@media screen {
+  html:not([data-tema="terang"]) :is(.judul-utama, .judul-sub) {
+    color: #eff2fc;
+  }
+  html:not([data-tema="terang"]) :is(thead[class~="bg-slate-900"], tbody):not(.palet-asli *) {
+    color: #dce2f3;
+  }
+}
 /* Title, sub-title, sub-sub-title: selalu bold */
 h1, h2, h3, h4, h5, h6 {
   font-weight: 700;

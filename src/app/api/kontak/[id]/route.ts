@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { kontak, logs } from '@/shared/lib/db/schema';
+import { kontak, logs, proyek } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
 import { bolehKontak } from '@/shared/lib/kontak-mode';
@@ -66,6 +66,10 @@ export async function DELETE(
 
     if (!item || !bolehKontak(authResult.user, item.divisi)) {
       return NextResponse.json({ success: false, message: 'Kontak tidak ditemukan' }, { status: 404 });
+    }
+    const [punyaProyek] = await db.select({ nama: proyek.nama }).from(proyek).where(eq(proyek.kontakId, id)).limit(1);
+    if (punyaProyek) {
+      return NextResponse.json({ success: false, message: `${item.nama} masih punya proyek (${punyaProyek.nama}), jadi tidak bisa dihapus` }, { status: 409 });
     }
 
     await db.delete(kontak).where(eq(kontak.id, id));

@@ -5,7 +5,7 @@ import { BusinessError } from '@/shared/lib/stock';
 import { AKUN, akunKas, balikSatuJurnal, posting } from '@/shared/lib/jurnal';
 
 // ============================================================
-// Hutang Suplier: bayar (lunas / cicil) dan batal satu pembayaran (Mode UMKM).
+// Hutang Suplier: bayar (lunas / cicil) dan batal satu pembayaran (Mode UMKM & Persewaan).
 // Fungsi wajib dipanggil di dalam db.transaction.
 // ============================================================
 
@@ -66,7 +66,7 @@ export async function bayarHutang(
 
 export async function batalBayarHutang(tx: Tx, hutangId: string, bayarId: string, user: { nama: string; username: string }) {
   const h = await kunciHutang(tx, hutangId);
-  if (h.divisi !== 'UMKM') throw new BusinessError('Pembatalan pembayaran hanya tersedia di Mode UMKM');
+  if (h.divisi !== 'UMKM' && h.divisi !== 'SEWA') throw new BusinessError('Pembatalan pembayaran hanya tersedia di Mode UMKM dan Persewaan');
   const [b] = await tx.select().from(hutangBayar).where(and(eq(hutangBayar.id, bayarId), eq(hutangBayar.hutangId, hutangId))).limit(1);
   if (!b) throw new BusinessError('Pembayaran tidak ditemukan', 404);
   if (b.dibatalkanPada) throw new BusinessError('Pembayaran ini sudah dibatalkan', 409);
