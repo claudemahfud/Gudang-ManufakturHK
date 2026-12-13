@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { inventory, logs, poLoading, poLoadingItems } from '@/shared/lib/db/schema';
 import { catatBarangMasuk, catatPembayaranPembelian } from '@/shared/lib/barang-masuk';
@@ -36,7 +36,7 @@ export interface FakturInput {
 
 export async function terimaFakturPo(tx: Tx, poId: string, f: FakturInput) {
   // Kunci header PO: dua faktur bersamaan untuk PO yang sama antre
-  const [po] = await tx.select().from(poLoading).where(eq(poLoading.id, poId)).for('update').limit(1);
+  const [po] = await tx.select().from(poLoading).where(and(eq(poLoading.id, poId), ne(poLoading.divisi, 'SEWA'))).for('update').limit(1);
   if (!po) throw new BusinessError('PO tidak ditemukan', 404);
   if (po.status === PO_STATUS.SELESAI) throw new BusinessError('Semua barang PO ini sudah diterima.');
   if (po.status === PO_STATUS.BATAL) throw new BusinessError('PO ini sudah dibatalkan.');

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { diskonRequest, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 
 // ============================================================
 // API: /api/pengajuan-diskon/[id]
@@ -28,8 +28,9 @@ export async function PUT(
         approvedBy: user,
         updatedAt: new Date(),
       })
-      .where(eq(diskonRequest.id, id))
+      .where(and(eq(diskonRequest.id, id), ne(diskonRequest.divisi, 'SEWA')))
       .returning();
+    if (!updated) return NextResponse.json({ success: false, message: 'Pengajuan tidak ditemukan' }, { status: 404 });
 
     await db.insert(logs).values({
       user,
@@ -52,7 +53,7 @@ export async function DELETE(
     if (!authResult.authorized) return authResult.response;
 
     const { id } = await params;
-    await db.delete(diskonRequest).where(eq(diskonRequest.id, id));
+    await db.delete(diskonRequest).where(and(eq(diskonRequest.id, id), ne(diskonRequest.divisi, 'SEWA')));
 
     return NextResponse.json({ success: true, message: 'Pengajuan dihapus' });
   } catch (err: any) {

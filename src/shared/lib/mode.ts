@@ -157,6 +157,7 @@ const IZIN_MEKANIK: readonly string[] = [
 ];
 const IZIN_SEWA: readonly string[] = [
   ...IZIN_MEKANIK,
+  '/api/material', '/pengajuan-diskon', '/api/retur-pelanggan',
   '/rak', '/api/rak', '/templat', '/api/templat', '/api/proyek',
   '/inventory', '/api/inventory',
   '/barang-masuk', '/api/barang-masuk', '/barang-keluar', '/api/barang-keluar', '/barang-rusak', '/api/barang-rusak',

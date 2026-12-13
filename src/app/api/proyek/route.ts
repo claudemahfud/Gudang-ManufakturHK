@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { kontak, logs, proyek } from '@/shared/lib/db/schema';
-import { ROLES_PEMBUKUAN } from '@/shared/lib/auth/rbac';
+import { ROLES_PEMBUKUAN, ROLES_STOCK_OUT } from '@/shared/lib/auth/rbac';
 import { daftarProyek, simpanProyek } from '@/shared/lib/pindai';
 import { badan, ruteSewa, teks, wajibUuid } from '@/shared/lib/sewa-api';
 import { BusinessError } from '@/shared/lib/stock';
@@ -10,7 +10,7 @@ import type { UserRole } from '@/shared/types';
 // Proyek pelanggan Mode Persewaan. GET ?kontak=<id> | POST {kontakId, nama, alamat} | PATCH {id, aktif}
 const BOLEH: UserRole[] = [...ROLES_PEMBUKUAN, 'Finance & Accounting', 'Kepala Gudang', 'Salesman', 'Admin Salesman'];
 
-export const GET = ruteSewa('PROYEK_GET', BOLEH, async ({ req }) => {
+export const GET = ruteSewa('PROYEK_GET', [...ROLES_STOCK_OUT, 'Finance & Accounting'], async ({ req }) => {
   const k = new URL(req.url).searchParams.get('kontak');
   return daftarProyek(db, k ? { kontakId: wajibUuid(k, 'Pelanggan') } : {});
 });

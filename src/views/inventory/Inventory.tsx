@@ -16,6 +16,7 @@ import { exportToCsv } from '@/shared/lib/export';
 import { ToastFloater, ToastData } from '@/shared/components/ui/ToastFloater';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import AturHarga from '@/views/material/AturHarga';
 
 // ============================================================
 // SECTION: Interfaces & Initial State
@@ -96,6 +97,7 @@ function parseSatuanMaster(raw: string): { angka: string; unit: string } {
 
 export default function Inventory() {
   const { division, isManufaktur, isFnb, isUmkm, isSewa } = useDivision();
+  const [aturHarga, setAturHarga] = useState<InventoryItem | null>(null); // Persewaan: satuan, harga bertingkat, harga pabrik
 
   // State Data & Query
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -764,10 +766,10 @@ export default function Inventory() {
                     {/* Stok (karton/pcs) */}
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="font-bold text-gray-900">
-                        {formatStok(item.stok, item.pakaiKarton, item.settingPcs)}
+                        {formatStok(item.stok, item.pakaiKarton, item.settingPcs, item.satuanDasar || 'pcs')}
                       </div>
                       <div className="text-[11px] text-gray-400">
-                        Total {item.stok.toLocaleString('id-ID')} pcs
+                        Total {item.stok.toLocaleString('id-ID')} {item.satuanDasar || 'pcs'}
                         {item.pakaiKarton && item.settingPcs > 1 && (
                           <span> (@{item.settingPcs}/krt)</span>
                         )}
@@ -776,12 +778,13 @@ export default function Inventory() {
 
                     {/* Harga Jual */}
                     <td className="py-3 px-4 whitespace-nowrap font-semibold text-gray-800">
-                      {formatRupiah(item.hargaJual)}
+                      {formatRupiah(item.hargaJual)}{isSewa && <span className="font-normal text-gray-600"> / {item.satuanDasar || 'pcs'}</span>}
                     </td>
 
                     {/* Aksi */}
                     <td className="py-3 px-4 whitespace-nowrap text-center">
                       <div className="inline-flex items-center gap-1.5">
+                        {isSewa && <button type="button" onClick={() => setAturHarga(item)} className="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-semibold transition">Satuan &amp; Harga</button>}
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
@@ -870,6 +873,8 @@ export default function Inventory() {
                       </div>
                     </div>
 
+                    {isSewa && <button type="button" onClick={() => setAturHarga(item)} className="mt-3 h-11 w-full rounded-xl bg-emerald-700 text-sm font-bold text-white hover:bg-emerald-800">Satuan &amp; Harga</button>}
+
                     {(habis || kritis) && (
                       <span
                         className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -885,10 +890,10 @@ export default function Inventory() {
                       <div>
                         <dt className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">Stok</dt>
                         <dd className="mt-0.5 text-sm font-bold text-gray-900">
-                          {formatStok(item.stok, item.pakaiKarton, item.settingPcs)}
+                          {formatStok(item.stok, item.pakaiKarton, item.settingPcs, item.satuanDasar || 'pcs')}
                         </dd>
                         <dd className="text-[11px] text-gray-500">
-                          {item.stok.toLocaleString('id-ID')} pcs
+                          {item.stok.toLocaleString('id-ID')} {item.satuanDasar || 'pcs'}
                           {item.pakaiKarton && item.settingPcs > 1 && <> · @{item.settingPcs}/krt</>}
                         </dd>
                       </div>
@@ -1254,7 +1259,7 @@ export default function Inventory() {
                     <div className="grid grid-cols-2 gap-3.5 items-end">
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
-                          Stok Fisik (pcs)
+                          Stok Fisik{isSewa ? '' : ' (pcs)'}
                         </label>
                         <input
                           type="number"
@@ -1300,7 +1305,7 @@ export default function Inventory() {
                     <div className="grid grid-cols-2 gap-3.5 items-end">
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
-                          Harga Beli per Pcs (Rp)
+                          {isSewa ? 'Harga Beli per satuan terkecil (Rp)' : 'Harga Beli per Pcs (Rp)'}
                         </label>
                         <input
                           type="number"
@@ -1317,18 +1322,18 @@ export default function Inventory() {
 
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">
-                          Harga Jual (Rp)
+                          {isSewa ? 'Harga Jual per satuan terkecil (Rp)' : 'Harga Jual (Rp)'}
                         </label>
                         <input
                           type="number"
                           min={0}
-                          disabled={submitting}
+                          disabled={submitting || (isSewa && modalMode === 'edit')}
                           value={form.hargaJual}
                           onChange={(e) => setForm((p) => ({ ...p, hargaJual: e.target.value }))}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm font-semibold text-emerald-800"
                         />
                         <p className="text-[10px] text-gray-500 mt-1">
-                          Dijual kembali ke <strong>Pelanggan / Pasar</strong>
+                          {isSewa ? 'Diubah lewat tombol Satuan & Harga di daftar barang.' : <>Dijual kembali ke <strong>Pelanggan / Pasar</strong></>}
                         </p>
                       </div>
                     </div>
@@ -1361,7 +1366,7 @@ export default function Inventory() {
                     )}
 
                     {/* Pengaturan Karton (Setting Pcs & Pakai Karton) */}
-                    <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
+                    <div className={isSewa ? 'hidden' : 'p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5'}>
                       <div className="flex items-center gap-3">
                         <input
                           type="checkbox"
@@ -1530,6 +1535,7 @@ export default function Inventory() {
           </div>
         </div>
       )}
+      {aturHarga && <AturHarga sku={aturHarga.sku} nama={aturHarga.namaBarang} tutup={() => setAturHarga(null)} berubah={() => setRefreshKey((k) => k + 1)} />}
     </div>
   );
 }

@@ -140,6 +140,12 @@ Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan 
 * **Angsuran Alat** (`/hutang?tab=angsuran`): `angsuran-alat.ts`. **Penyusutan** dibukukan otomatis per bulan: `penyusutan-alat.ts`.
 * **Rak** (`/rak`): bangunan, alamat rak, penempatan, opname. Jumlah di rak selalu bagian dari `stok_cabang`; perubahan stok tetap hanya lewat `stock.ts`, urutan kunci `stok_cabang` lalu `stok_rak`.
 * **Pindai QR** (`/pindai`, `/pindai/[kode]`) dan **Label QR** 50 x 30 mm (`LabelQr.tsx`). **Templat Jenis Alat** (`/templat`). **Proyek pelanggan** lewat Kontak.
+* **Material** (`src/shared/lib/material*.ts`, API `/api/material/*`, tampilan `src/views/material/`, migrasi 040): memakai halaman lama (Barang Keluar, Barang Masuk, Master Barang, Kontak, Stok Kritis, Pengajuan Diskon) yang menampilkan versi Persewaan.
+  * Stok, HPP, dan harga disimpan per **satuan dasar** (bilangan bulat). Satuan lain menyimpan isinya; satuan tanpa isi tetap (rit) diketik setiap kiriman. Konversi dan harga dihitung di `material-hitung.ts`, server selalu menghitung ulang.
+  * Urutan harga: khusus proyek, khusus pelanggan, tingkat jumlah, ecer. Harga di bawah itu perlu persetujuan sekali pakai (`diskon_request`) atau pimpinan. Selain pimpinan selalu memakai harga hari ini.
+  * Pesanan mengunci harga tanpa menyentuh stok. Faktur dan surat jalan terbit per kiriman. Batas kredit diperiksa saat barang dikirim.
+  * Kirim langsung dari pabrik mencatat pembelian dan penjualan sekaligus, tanpa mengubah stok dan HPP rata-rata. Returnya masuk gudang dengan harga pabriknya.
+  * Retur Persewaan dibatalkan lewat Barang Masuk (layak) atau Barang Rusak (rusak), bukan menu Retur Barang.
 * **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
 * Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
 * Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.

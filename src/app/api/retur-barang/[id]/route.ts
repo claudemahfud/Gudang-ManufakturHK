@@ -35,7 +35,7 @@ export async function PUT(
 
     const updatedResult = await db.transaction(async (tx) => {
       const [current] = await tx.select().from(returBarang).where(eq(returBarang.id, id)).for('update').limit(1);
-      if (!current) throw new BusinessError('Data tidak ditemukan', 404);
+      if (!current || current.divisi === 'SEWA') throw new BusinessError('Data tidak ditemukan', 404);
       if (returTerkelola(current)) {
         throw new BusinessError('Retur pelanggan dari Barang Masuk sudah final; hapus retur untuk membatalkannya.');
       }
@@ -92,6 +92,7 @@ export async function DELETE(
 
     await db.transaction(async (tx) => {
       const [cek] = await tx.select().from(returBarang).where(eq(returBarang.id, id)).for('update').limit(1);
+      if (cek?.divisi === 'SEWA') throw new BusinessError('Data tidak ditemukan', 404);
       if (cek && returTerkelola(cek)) {
         await batalkanReturPelanggan(tx, id, user);
         return;

@@ -11,17 +11,18 @@ export { hariIni, input, kartu, kirim, label, tombolUtama, usePesan } from '@/vi
 export const tombolKedua =
   'h-11 px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-400 outline-none';
 
-/** Memuat satu alamat API; `muat` dipanggil ulang sesudah menyimpan. */
+/** Memuat satu alamat API; `muat` dipanggil ulang sesudah menyimpan. Alamat kosong = belum ada yang dimuat. */
 export function useMuat<T>(url: string) {
   const [hasil, setHasil] = useState<{ url: string; data: T | null; galat: string | null }>({ url: '', data: null, galat: null });
   const muat = useCallback(async () => {
+    if (!url) return;
     const h = await ambil<T>(url);
     setHasil((lama) => (h.ok ? { url, data: h.data, galat: null } : { url, data: lama.url === url ? lama.data : null, galat: h.pesan }));
   }, [url]);
   useEffect(() => {
     void Promise.resolve().then(muat);
   }, [muat]);
-  return { data: hasil.data, galat: hasil.galat, memuat: hasil.url !== url, muat };
+  return { data: url ? hasil.data : null, galat: hasil.galat, memuat: hasil.url !== url, muat };
 }
 
 /** Tab tersimpan di alamat (?tab=), agar tautan dari Beranda dan lonceng langsung ke bagiannya. */

@@ -5,6 +5,7 @@ import { requireAuthRole, ROLES_WAREHOUSE, denganUmkm } from '@/shared/lib/auth/
 import { eq } from 'drizzle-orm';
 import { BusinessError, errorResponse, incrementStock } from '@/shared/lib/stock';
 import { balikJurnal } from '@/shared/lib/jurnal';
+import { batalkanReturPelanggan } from '@/shared/lib/retur-pelanggan';
 import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
@@ -26,7 +27,12 @@ export async function DELETE(
 
     await db.transaction(async (tx) => {
       // Hapus & ambil barisnya dalam satu langkah (aman dari klik ganda)
-      const [retur] = await tx.select({ id: returBarang.id }).from(returBarang).where(eq(returBarang.barangRusakId, id)).limit(1);
+      const [retur] = await tx.select({ id: returBarang.id, divisi: returBarang.divisi }).from(returBarang).where(eq(returBarang.barangRusakId, id)).limit(1);
+      if (retur?.divisi === 'SEWA' && modeDiizinkan(authResult.user, 'SEWA')) {
+        // Persewaan tidak punya menu Retur Barang: returnya dibatalkan utuh dari sini
+        await batalkanReturPelanggan(tx, retur.id, user);
+        return;
+      }
       if (retur) throw new BusinessError('Catatan rusak ini berasal dari retur pelanggan. Batalkan lewat menu Retur Barang.');
 
       const [item] = await tx.delete(barangRusak).where(eq(barangRusak.id, id)).returning();

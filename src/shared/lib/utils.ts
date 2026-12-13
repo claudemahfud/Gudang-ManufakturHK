@@ -64,8 +64,8 @@ export function formatTanggalWaktu(date: Date | string | null | undefined): stri
 /**
  * Format stok dengan satuan karton/pcs
  */
-export function formatStok(stok: number, pakaiKarton: boolean, settingPcs: number): string {
-  if (!pakaiKarton || settingPcs <= 1) return `${stok} pcs`;
+export function formatStok(stok: number, pakaiKarton: boolean, settingPcs: number, satuan = 'pcs'): string {
+  if (!pakaiKarton || settingPcs <= 1) return `${satuan === 'pcs' ? stok : stok.toLocaleString('id-ID')} ${satuan}`;
   const karton = Math.floor(stok / settingPcs);
   const sisa = stok % settingPcs;
   if (sisa === 0) return `${karton} krt`;

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { kontak, logs, proyek } from '@/shared/lib/db/schema';
+import { hargaKhusus, kontak, logs, pesananJual, proyek } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { eq } from 'drizzle-orm';
-import { bolehKontak } from '@/shared/lib/kontak-mode';
+import { bolehKontak, gantiNamaSuplier } from '@/shared/lib/kontak-mode';
 
 export async function PUT(
   req: Request,
@@ -16,7 +16,7 @@ export async function PUT(
     const { id } = await params;
     const body = await req.json();
 
-    const [lama] = await db.select({ divisi: kontak.divisi }).from(kontak).where(eq(kontak.id, id)).limit(1);
+    const [lama] = await db.select({ divisi: kontak.divisi, nama: kontak.nama, tipe: kontak.tipe }).from(kontak).where(eq(kontak.id, id)).limit(1);
     if (!lama || !bolehKontak(authResult.user, lama.divisi)) {
       return NextResponse.json({ success: false, message: 'Kontak tidak ditemukan' }, { status: 404 });
     }
@@ -26,14 +26,11 @@ export async function PUT(
       if (body[k] !== undefined) Object.assign(ubah, { [k]: body[k] });
     }
 
-    const [updated] = await db
-      .update(kontak)
-      .set({
-        ...ubah,
-        updatedAt: new Date(),
-      })
-      .where(eq(kontak.id, id))
-      .returning();
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx.update(kontak).set({ ...ubah, updatedAt: new Date() }).where(eq(kontak.id, id)).returning();
+      if (lama.tipe !== 'pelanggan' && row.nama !== lama.nama) await gantiNamaSuplier(tx, lama.nama, row.nama, lama.divisi);
+      return row;
+    });
 
     const user = authResult.user?.name || authResult.user?.username || 'System';
     await db.insert(logs).values({
@@ -70,6 +67,12 @@ export async function DELETE(
     const [punyaProyek] = await db.select({ nama: proyek.nama }).from(proyek).where(eq(proyek.kontakId, id)).limit(1);
     if (punyaProyek) {
       return NextResponse.json({ success: false, message: `${item.nama} masih punya proyek (${punyaProyek.nama}), jadi tidak bisa dihapus` }, { status: 409 });
+    }
+
+    const [punyaPesanan] = await db.select({ no: pesananJual.noPesanan }).from(pesananJual).where(eq(pesananJual.kontakId, id)).limit(1);
+    const [punyaHarga] = await db.select({ id: hargaKhusus.id }).from(hargaKhusus).where(eq(hargaKhusus.kontakId, id)).limit(1);
+    if (punyaPesanan || punyaHarga) {
+      return NextResponse.json({ success: false, message: `${item.nama} masih punya ${punyaPesanan ? `pesanan (${punyaPesanan.no})` : 'harga khusus di Master Barang'}, jadi tidak bisa dihapus` }, { status: 409 });
     }
 
     await db.delete(kontak).where(eq(kontak.id, id));

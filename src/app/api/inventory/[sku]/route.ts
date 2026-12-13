@@ -76,7 +76,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
 
     // --- Harga jual: hanya pimpinan / Kepala Gudang ---
-    const hargaJualBaru = hargaJual !== undefined ? Number(hargaJual) : undefined;
+    // Persewaan: harga jual punya tingkat dan satuan, jadi hanya berubah lewat /api/material/barang
+    const hargaJualBaru = hargaJual !== undefined && existing.divisi !== 'SEWA' ? Number(hargaJual) : undefined;
     if (hargaJualBaru !== undefined && (!Number.isFinite(hargaJualBaru) || hargaJualBaru < 0)) {
       return NextResponse.json({ success: false, error: 'Harga jual tidak valid' }, { status: 400 });
     }

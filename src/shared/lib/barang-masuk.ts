@@ -36,6 +36,11 @@ export interface BarangMasukInput {
   user: string;
   /** Isi per karton dari form, dipakai (dan disimpan ke master) bila master belum punya */
   isiKarton?: number | null;
+  /** Nilai pembelian tanpa PPN bila tidak sama dengan qty x harga (harga per satuan dasar dibulatkan). */
+  totalBeli?: number;
+  /** Dikirim pabrik ke proyek: tercatat, tetapi stok dan HPP rata-rata tidak berubah. */
+  langsung?: boolean;
+  ekstra?: Partial<typeof barangMasuk.$inferInsert>;
 }
 
 export type MetodeBeli = 'tunai' | 'transfer';
@@ -110,7 +115,7 @@ export async function hargaDariMaster(tx: Tx, b: { sku: string; satuan: string; 
 /** Catat satu baris barang masuk, perbarui HPP rata-rata tertimbang, tambah stok cabang. */
 export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
   // Nilai pembelian mengikuti satuan input (mis. 1 karton x Rp 15.000)
-  const totalBeli = input.qty * input.hargaBeli;
+  const totalBeli = input.totalBeli ?? input.qty * input.hargaBeli;
 
   // FOR UPDATE: dua penerimaan bersamaan antre, sehingga rata-rata HPP
   // dihitung dari stok & harga terbaru, bukan nilai basi.
@@ -164,8 +169,11 @@ export async function catatBarangMasuk(tx: Tx, input: BarangMasukInput) {
       diterimaOleh: it.diterimaOleh || it.user.slice(0, 100),
       fotoPenerimaan: it.fotoPenerimaan || null,
       createdBy: it.user,
+      ...it.ekstra,
+      langsung: Boolean(it.langsung),
     })
     .returning();
+  if (it.langsung) return { row, totalBeli };
 
   if (existingInv) {
     // Moving Weighted Average Cost (rata-rata tertimbang)
@@ -225,6 +233,8 @@ export interface PembayaranPembelianInput {
   namaPasar?: string | null;
   metodeBayar?: MetodeBeli;
   user: string;
+  /** Bagian `total` yang berupa PPN masukan (bisa dikreditkan), bukan nilai barang. */
+  ppn?: number;
 }
 
 /**
@@ -273,7 +283,8 @@ export async function catatPembayaranPembelian(tx: Tx, p: PembayaranPembelianInp
     keterangan: `Pembelian ${p.skemaBayar === 'lunas' ? p.metodeBayar ?? 'tunai' : 'kredit'} dari ${asal}: ${p.uraian}`,
     user: p.user,
     baris: [
-      { akun: AKUN.PERSEDIAAN, debit: p.total },
+      { akun: AKUN.PERSEDIAAN, debit: p.total - (p.ppn ?? 0) },
+      { akun: AKUN.PPN_MASUKAN, debit: p.ppn ?? 0 },
       { akun: p.skemaBayar === 'lunas' ? akunBayar : AKUN.HUTANG_USAHA, kredit: p.total },
     ],
   });

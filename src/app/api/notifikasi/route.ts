@@ -62,10 +62,10 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      // PO Loading & diskon tidak punya kolom Mode dan bukan menu Persewaan
-      const [po] = divisi === 'SEWA' ? [] : (await db.execute(sql`
+      // PO lama tidak mencatat Mode-nya, jadi Mode selain Persewaan melihat daftar yang sama
+      const [po] = (await db.execute(sql`
         SELECT COUNT(*)::int AS n, MIN(tanggal) AS tertua
-        FROM po_loading WHERE status IN (${PO_STATUS.PROSES}, ${PO_STATUS.SEBAGIAN})
+        FROM po_loading WHERE status IN (${PO_STATUS.PROSES}, ${PO_STATUS.SEBAGIAN}) AND (divisi = 'SEWA') = ${divisi === 'SEWA'}
       `)) as unknown as Baris[];
       if (Number(po?.n) > 0) {
         daftar.push({
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
           tipe: 'info',
           judul: `${po.n} PO menunggu barang datang`,
           pesan: 'Terima barang lewat Barang Masuk saat armada tiba.',
-          href: ROUTES.PO_LOADING,
+          href: divisi === 'SEWA' ? '/barang-masuk?tab=po' : ROUTES.PO_LOADING,
           waktu: po.tertua ? new Date(String(po.tertua)).toISOString() : null,
         });
       }
@@ -207,16 +207,16 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (divisi !== 'SEWA' && punyaRole(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Admin Salesman'])) {
+    if (punyaRole(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', ...(divisi === 'SEWA' ? [] : ['Admin Salesman' as const])])) {
       const [dk] = (await db.execute(sql`
         SELECT COUNT(*)::int AS n, MAX(created_at) AS terbaru
-        FROM diskon_request WHERE status = 'pending'
+        FROM diskon_request WHERE status = 'pending' AND (divisi = 'SEWA') = ${divisi === 'SEWA'}
       `)) as unknown as Baris[];
       if (Number(dk?.n) > 0) {
         daftar.push({
           id: `diskon:${dk.n}:${dk.terbaru}`,
           tipe: 'info',
-          judul: `${dk.n} pengajuan diskon menunggu`,
+          judul: `${dk.n} pengajuan ${divisi === 'SEWA' ? 'harga' : 'diskon'} menunggu`,
           pesan: 'Setujui atau tolak pengajuan dari salesman.',
           href: ROUTES.PENGAJUAN_DISKON,
           waktu: dk.terbaru ? new Date(String(dk.terbaru)).toISOString() : null,

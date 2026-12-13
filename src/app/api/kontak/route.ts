@@ -26,7 +26,9 @@ export async function GET(req: Request) {
       .where(kontakDalamMode(mode))
       .orderBy(desc(kontak.createdAt));
 
-    return NextResponse.json({ success: true, data: items });
+    // Batas dan catatan kredit hanya lewat /api/material/kredit
+    const data = items.map(({ batasPiutang: _b, statusKredit: _s, catatanKredit: _c, ...k }) => k);
+    return NextResponse.json({ success: true, data });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err.message }, { status: 500 });
   }

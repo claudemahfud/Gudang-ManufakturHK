@@ -10,6 +10,7 @@ import KartuStat from '@/shared/components/ui/KartuStat';
 import { exportToCsv } from '@/shared/lib/export';
 import { isiKartonOf } from '@/shared/lib/satuan';
 import { useDivision } from '@/shared/context/DivisionContext';
+import StokTua from '@/views/material/StokTua';
 import { saranRestok, pesanRestok, HARI_RIWAYAT, type StatusStok } from '@/shared/lib/restok';
 
 // ============================================================
@@ -28,6 +29,7 @@ interface Barang {
   pakaiKarton: boolean;
   hargaBeli: string | null;
   metodeStok: string | null;
+  satuanDasar?: string | null;
   keluar30: number;
   dalamPesanan: number;
 }
@@ -115,6 +117,8 @@ export default function StokKritis() {
         </Link>
       </div>
 
+      {isSewa && <StokTua />}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KartuStat ikon={PackageX} warna="red" label="Stok habis" nilai={`${perlu.filter((b) => b.status === 'habis').length} SKU`} nada="buruk" memuat={loading} />
         <KartuStat ikon={AlertTriangle} warna="amber" label="Di bawah minimum" nilai={`${perlu.filter((b) => b.status === 'kritis').length} SKU`} nada="waspada" memuat={loading} />
@@ -185,14 +189,14 @@ export default function StokKritis() {
                     </td>
                     <td className="py-3.5 px-4 text-gray-700">{row.supplier || '-'}</td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className={`font-bold ${STATUS[row.status].teks}`}>{formatStok(row.stok, row.pakaiKarton, row.settingPcs)}</div>
-                      <div className="text-xs text-gray-400">min {row.stokMinimum ?? 10} pcs</div>
+                      <div className={`font-bold ${STATUS[row.status].teks}`}>{formatStok(row.stok, row.pakaiKarton, row.settingPcs, row.satuanDasar || 'pcs')}</div>
+                      <div className="text-xs text-gray-400">min {row.stokMinimum ?? 10} {row.satuanDasar || 'pcs'}</div>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{row.keluar30} pcs</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{row.keluar30} {row.satuanDasar || 'pcs'}</td>
                     <td className="py-3.5 px-4 whitespace-nowrap">{row.sisaHari === null ? '-' : `${row.sisaHari} hari`}</td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">{row.dalamPesanan ? `${row.dalamPesanan} pcs` : '-'}</td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">{row.dalamPesanan ? `${row.dalamPesanan} ${row.satuanDasar || 'pcs'}` : '-'}</td>
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-gray-900">
-                      {row.saran ? formatStok(row.saran, row.pakaiKarton, row.settingPcs) : 'Sudah dipesan'}
+                      {row.saran ? formatStok(row.saran, row.pakaiKarton, row.settingPcs, row.satuanDasar || 'pcs') : 'Sudah dipesan'}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <Link href={ROUTES.BARANG_MASUK} className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition inline-block">

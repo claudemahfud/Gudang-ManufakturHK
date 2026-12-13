@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangMasuk, hutangSupplier, inventory, keuangan, logs, returBarang } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE, denganUmkm } from '@/shared/lib/auth/rbac';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { BusinessError, decrementStock, errorResponse } from '@/shared/lib/stock';
 import { batalkanReturPelanggan } from '@/shared/lib/retur-pelanggan';
 import { AKUN, akunKas, cabangFranchise, posting } from '@/shared/lib/jurnal';
 import { labelAsal } from '@/shared/lib/barang-masuk';
-import { ROLE_UMKM, modeDiizinkan } from '@/shared/lib/mode';
+import { kurangiTerimaPo } from '@/shared/lib/material-beli';
+import { modeModulUmum, modeDiizinkan } from '@/shared/lib/mode';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -30,10 +31,10 @@ export async function DELETE(
 
     await db.transaction(async (tx) => {
       // Retur pelanggan: batalkan returnya utuh (stok, piutang, refund, catatan retur)
-      const [retur] = await tx.select({ id: returBarang.id }).from(returBarang).where(eq(returBarang.barangMasukId, id)).limit(1);
+      const [retur] = await tx.select({ id: returBarang.id, divisi: returBarang.divisi }).from(returBarang).where(eq(returBarang.barangMasukId, id)).limit(1);
       if (retur) {
-        // Retur Pelanggan bukan menu UMKM
-        if (authResult.userRole === ROLE_UMKM) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
+        // Retur Pelanggan bukan menu UMKM, dan retur Mode yang bukan hak akun diperlakukan seperti tidak ada
+        if (!modeModulUmum(authResult.user, retur.divisi)) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
         await batalkanReturPelanggan(tx, retur.id, user);
         return;
       }
@@ -41,7 +42,11 @@ export async function DELETE(
       const [item] = await tx.delete(barangMasuk).where(eq(barangMasuk.id, id)).returning();
       // Catatan milik Mode yang bukan hak akun diperlakukan seperti tidak ada (transaksi dibatalkan)
       if (!item || !modeDiizinkan(authResult.user, item.divisi)) throw new BusinessError('Data barang masuk tidak ditemukan', 404);
+      if (item.langsung) throw new BusinessError(`Barang ini dikirim pabrik langsung ke proyek. Batalkan faktur penjualannya (${item.fakturJual}).`);
       const asal = labelAsal(item.supplier, item.namaPasar);
+
+      // PO dikunci sebelum stok, sama dengan urutan saat menerima barang
+      if (item.poItemId) await kurangiTerimaPo(tx, item.poItemId, item.qty);
 
       // Rollback stok; ditolak bila barangnya sudah terjual/terpakai
       try {
@@ -57,14 +62,14 @@ export async function DELETE(
 
       // Pembelian dibatalkan: kas lunas kembali / hutang suplier berkurang, persediaan keluar.
       // Cabang franchise: barang kiriman Dapur Pusat, bukan pembelian perusahaan.
-      const nilaiBeli = rp(Number(item.totalBeli) || 0);
+      const nilaiBeli = rp((Number(item.totalBeli) || 0) + item.ppn);
       if (nilaiBeli > 0 && !(await cabangFranchise(tx, item.cabang))) {
         let akunLawan: string = akunKas(item.metodeBayar);
         if (item.skemaBayar === 'hutang') {
           const [h] = await tx
             .select()
             .from(hutangSupplier)
-            .where(and(eq(hutangSupplier.supplier, item.supplier), eq(hutangSupplier.noFaktur, item.noFaktur ?? ''), eq(hutangSupplier.divisi, item.divisi)))
+            .where(and(eq(hutangSupplier.supplier, item.supplier), eq(hutangSupplier.noFaktur, item.noFaktur ?? ''), eq(hutangSupplier.divisi, item.divisi), gt(hutangSupplier.totalHutang, '0')))
             .for('update')
             .limit(1);
           if (!h || Number(h.sisaHutang) + 0.009 < nilaiBeli) {
@@ -95,7 +100,7 @@ export async function DELETE(
         // Persediaan keluar senilai HPP rata-rata saat ini; bedanya dengan harga beli = selisih persediaan
         const [inv] = await tx.select({ hargaBeli: inventory.hargaBeli }).from(inventory).where(eq(inventory.sku, item.sku)).limit(1);
         const nilaiKeluar = rp(item.qty * Number(inv?.hargaBeli ?? item.hargaBeli ?? 0));
-        const selisih = rp(nilaiKeluar - nilaiBeli);
+        const selisih = rp(nilaiKeluar + item.ppn - nilaiBeli);
         await posting(tx, {
           tanggal: new Date(),
           divisi: item.divisi,
@@ -107,6 +112,7 @@ export async function DELETE(
           baris: [
             { akun: akunLawan, debit: nilaiBeli },
             { akun: AKUN.PERSEDIAAN, kredit: nilaiKeluar },
+            { akun: AKUN.PPN_MASUKAN, kredit: item.ppn },
             { akun: AKUN.SELISIH_PERSEDIAAN, debit: selisih > 0 ? selisih : 0, kredit: selisih < 0 ? -selisih : 0 },
           ],
         });

@@ -3,9 +3,8 @@ import { db } from '@/shared/lib/db';
 import { kontak, logs, hutangSupplier, inventory, barangMasuk, poLoading } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { and, desc, eq, ne, sql, inArray } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { bolehKontak, kontakDalamMode } from '@/shared/lib/kontak-mode';
-import { divisiKelompok, kelompokUsaha } from '@/shared/lib/mode';
+import { bolehKontak, gantiNamaSuplier, kontakDalamMode } from '@/shared/lib/kontak-mode';
+import { divisiKelompok } from '@/shared/lib/mode';
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -73,12 +72,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
       // Barang, hutang & riwayat terhubung ke suplier lewat nama: ikut diganti
       if (ganti) {
-        const match = (col: AnyPgColumn) => sql`LOWER(TRIM(${col})) = LOWER(TRIM(${ganti}))`;
-        await tx.update(inventory).set({ supplier: namaBaru }).where(and(match(inventory.supplier), inArray(inventory.divisi, divisiData)));
-        await tx.update(hutangSupplier).set({ supplier: namaBaru }).where(and(match(hutangSupplier.supplier), inArray(hutangSupplier.divisi, divisiData)));
-        await tx.update(barangMasuk).set({ supplier: namaBaru }).where(and(match(barangMasuk.supplier), inArray(barangMasuk.divisi, divisiData)));
-        // PO tidak punya kolom Mode dan hanya menu Manufaktur & F&B
-        if (kelompokUsaha(lama.divisi) === 'UTAMA') await tx.update(poLoading).set({ supplier: namaBaru }).where(match(poLoading.supplier));
+        await gantiNamaSuplier(tx, ganti, namaBaru, lama.divisi);
       }
       return row;
     });

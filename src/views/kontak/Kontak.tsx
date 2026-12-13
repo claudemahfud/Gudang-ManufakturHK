@@ -5,6 +5,7 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { tombolKedua } from '@/views/sewa/bersama';
 import ProyekKontak from './ProyekKontak';
+import KreditKontak from '@/views/material/KreditKontak';
 
 // ============================================================
 // PAGE: Manajemen Kontak Mitra & Pelanggan
@@ -25,6 +26,7 @@ interface KontakItem {
 export default function Kontak() {
   const { division, isSewa } = useDivision();
   const [proyek, setProyek] = useState<KontakItem | null>(null);
+  const [kredit, setKredit] = useState<KontakItem | null>(null);
   const [data, setData] = useState<KontakItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -237,6 +239,7 @@ export default function Kontak() {
                     <td className="py-3.5 px-4 text-gray-500 text-xs">{row.keterangan || '-'}</td>
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       {isSewa && row.tipe !== 'supplier' && <button type="button" onClick={() => setProyek(row)} className={`${tombolKedua} mr-2`}>Proyek</button>}
+                      {isSewa && row.tipe !== 'supplier' && <button type="button" onClick={() => setKredit(row)} className={`${tombolKedua} mr-2`}>Kredit</button>}
                       <button
                         onClick={() => handleDelete(row.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50 transition"
@@ -252,6 +255,7 @@ export default function Kontak() {
         </div>
       </div>
 
+      {kredit && <KreditKontak kontak={kredit} tutup={() => setKredit(null)} />}
       {proyek && <ProyekKontak kontak={proyek} tutup={() => setProyek(null)} />}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-x-hidden">
