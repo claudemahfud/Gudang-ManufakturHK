@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { hargaKhusus, kontak, logs, pesananJual, proyek } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
-import { eq } from 'drizzle-orm';
-import { bolehKontak, gantiNamaSuplier } from '@/shared/lib/kontak-mode';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { bolehKontak, gantiNamaSuplier, kontakDalamMode } from '@/shared/lib/kontak-mode';
+import { divisiKelompok } from '@/shared/lib/mode';
 
 export async function PUT(
   req: Request,
@@ -26,9 +27,19 @@ export async function PUT(
       if (body[k] !== undefined) Object.assign(ubah, { [k]: body[k] });
     }
 
+    const ganti = typeof ubah.nama === 'string' && lama.tipe !== 'pelanggan' && ubah.nama.trim() !== lama.nama;
+    if (ganti) {
+      // Nama suplier menghubungkan barang, hutang, dan PO: nama kosong atau kembar akan mencampur catatan dua suplier
+      ubah.nama = ubah.nama!.trim();
+      const [kembar] = ubah.nama ? await db.select({ id: kontak.id }).from(kontak)
+        .where(and(sql`LOWER(TRIM(${kontak.nama})) = LOWER(${ubah.nama})`, ne(kontak.id, id), kontakDalamMode(divisiKelompok(lama.divisi)[0]))).limit(1) : [null];
+      if (kembar !== undefined) {
+        return NextResponse.json({ success: false, message: ubah.nama ? `Nama suplier "${ubah.nama}" sudah dipakai kontak lain` : 'Nama kontak wajib diisi' }, { status: 400 });
+      }
+    }
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx.update(kontak).set({ ...ubah, updatedAt: new Date() }).where(eq(kontak.id, id)).returning();
-      if (lama.tipe !== 'pelanggan' && row.nama !== lama.nama) await gantiNamaSuplier(tx, lama.nama, row.nama, lama.divisi);
+      if (ganti) await gantiNamaSuplier(tx, lama.nama, row.nama, lama.divisi);
       return row;
     });
 
