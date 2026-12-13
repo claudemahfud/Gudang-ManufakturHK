@@ -22,6 +22,7 @@ import {
   Download,
   FileText,
 } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah, formatTanggal, formatTanggalWaktu } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { exportToCsv } from '@/shared/lib/export';
@@ -277,7 +278,7 @@ export default function LaporanRusakReturView() {
 
       await exportRekapToPdfA4Landscape({
         title: 'Rekapitulasi Laporan Barang Terbuang & Rusak',
-        divisi: isFnb ? 'Divisi Food & Beverage (F&B)' : 'Divisi Manufaktur & Distribusi',
+        divisi: isFnb ? 'Divisi Food & Beverage (F&B)' : isManufaktur ? 'Divisi Manufaktur & Distribusi' : MODE_LABEL[division],
         cabang: 'Gudang Pusat',
         periodeFilter: filterLabel || 'Semua Waktu',
         operator: 'Super Administrator',
@@ -335,7 +336,7 @@ export default function LaporanRusakReturView() {
 
       await exportRekapToPdfA4Landscape({
         title: 'Rekapitulasi Laporan Pengembalian Barang Retur Pelanggan',
-        divisi: isFnb ? 'Divisi Food & Beverage (F&B)' : 'Divisi Manufaktur & Distribusi',
+        divisi: isFnb ? 'Divisi Food & Beverage (F&B)' : isManufaktur ? 'Divisi Manufaktur & Distribusi' : MODE_LABEL[division],
         cabang: 'Gudang Pusat',
         periodeFilter: filterLabel || 'Semua Waktu',
         operator: 'Super Administrator',

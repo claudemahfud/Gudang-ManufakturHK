@@ -3,7 +3,7 @@ import { authConfig } from '@/shared/lib/auth/auth.config';
 import { NextResponse } from 'next/server';
 import { ROUTES } from '@/router/routes';
 import { punyaRole } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ROLE_UMKM, ruteSewaDiizinkan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 import { ruteAdminDiizinkan, uraiJalur } from '@/shared/lib/langganan';
 import { HEADER_TENANT, tandaiSlug } from '@/shared/lib/tenant-tanda';
 
@@ -40,7 +40,10 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/laporan-keuangan': PEMBUKUAN,
   '/setoran': SETORAN,
   '/jurnal': PEMBUKUAN,
-  '/hutang': PEMBUKUAN,
+  // Finance membuka hutang & uang hanya di Mode Persewaan (dijaga API: bolehUang)
+  '/hutang': [...PEMBUKUAN, 'Finance & Accounting'],
+  '/uang': [...PEMBUKUAN, 'Finance & Accounting'],
+  '/templat': PEMBUKUAN,
   [ROUTES.PIUTANG]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   [ROUTES.MONITOR_FRANCHISE]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   [ROUTES.PRODUKSI_DAPUR]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Kepala Gudang'],
@@ -58,7 +61,8 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/api/akuntansi': PEMBUKUAN,
   '/api/setoran': SETORAN,
   '/api/verifikasi-transfer': ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'],
-  '/api/hutang': PEMBUKUAN,
+  '/api/hutang': [...PEMBUKUAN, 'Finance & Accounting'],
+  '/api/uang': [...PEMBUKUAN, 'Finance & Accounting'],
   '/api/piutang': ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   '/api/franchise/monitor': ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   '/api/target-komisi': ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Admin Salesman'],
@@ -141,6 +145,14 @@ export default auth(async (req: any) => {
       );
     }
     return ke(`${awalan}${ROUTES.ADMIN}`);
+  }
+
+  // Akun Persewaan: ditolak secara bawaan di luar daftar izinnya; hak per role tetap diperiksa di bawah
+  if ((session.user as { divisiAssigned?: string }).divisiAssigned === 'SEWA' && !ruteSewaDiizinkan(pathname, userRole)) {
+    if (isApiRoute) {
+      return NextResponse.json({ success: false, message: 'Akses ditolak. Menu ini tidak ada di Mode Persewaan.' }, { status: 403 });
+    }
+    return ke(`${awalan}${ROUTES.DASHBOARD}`);
   }
 
   const matchedRoute = Object.keys(ROUTE_ROLES).find(

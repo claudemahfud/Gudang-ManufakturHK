@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useJalur } from '@/shared/lib/tenant-klien';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
-import { ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ruteSewaDiizinkan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 import { ditolakPaket } from '@/shared/lib/langganan';
 import { useKunci } from '@/shared/lib/pakai-kunci';
 import { SessionProvider } from 'next-auth/react';
@@ -81,7 +81,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   }, [adaSesi, namaSesi, update]);
   const pathname = useJalur();
   const router = useRouter();
-  const { isUmkm, siap, division } = useDivision();
+  const { isUmkm, isSewa, siap, division } = useDivision();
   const kunci = useKunci();
   const terkunciPaket = ditolakPaket(kunci, pathname, null, division);
   const segera = kunci.find((k) => k.startsWith(`SEGERA:${division}:`))?.split(':')[2];
@@ -90,8 +90,13 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
     : segera !== undefined
       ? segera === '0' ? 'Masa langganan berakhir hari ini.' : `Masa langganan berakhir ${segera} hari lagi.`
       : null;
-  // Halaman di luar menu UMKM tidak dibuka dalam Mode UMKM (server tetap penjaga utamanya)
-  const diLuarMenu = siap && isUmkm && !ruteUmkmDiizinkan(pathname);
+  // Halaman di luar menu UMKM / Persewaan tidak dibuka dalam Mode itu (server tetap penjaga utamanya).
+  // Log dan pengguna milik semua Mode: tetap terbuka untuk pimpinan ber-divisi ALL.
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  const diLuarMenu = siap && (
+    (isUmkm && !ruteUmkmDiizinkan(pathname)) ||
+    (isSewa && !ruteSewaDiizinkan(pathname, role) && !['/logs', '/users'].includes(pathname))
+  );
   useEffect(() => {
     if (diLuarMenu) router.replace('/dashboard');
   }, [diLuarMenu, router]);

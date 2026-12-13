@@ -31,6 +31,7 @@ import {
   Minimize2,
   Pencil,
 } from 'lucide-react';
+import type { PilihanMode } from '@/shared/lib/langganan';
 import { PENENTU_MULTI_ROLE, punyaRole } from '@/shared/lib/auth/roles';
 import EditAkunModal from './EditAkunModal';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
@@ -44,7 +45,7 @@ interface UserItem {
   rolesTambahan?: UserRole[];
   email: string | null;
   aktif: boolean;
-  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM';
+  divisiAssigned?: PilihanMode;
   cabang?: string;
   createdAt: string;
 }
@@ -75,6 +76,7 @@ const ROLES: UserRole[] = [
   'Sales Agent',
   'Admin Agen',
   'Staff Admin Agen',
+  'Mekanik',
   'Pengelola UMKM',
 ];
 
@@ -99,7 +101,7 @@ export default function Users() {
     role: 'Staff Gudang' as UserRole,
     email: '',
     password: '',
-    divisiAssigned: 'MANUFAKTUR' as 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM',
+    divisiAssigned: 'MANUFAKTUR' as PilihanMode,
     cabang: 'Pusat',
   });
 
@@ -142,7 +144,7 @@ export default function Users() {
       ...prev,
       role: selectedRole,
       // Pengelola UMKM selalu terkunci di Gudang UMKM tanpa cabang
-      divisiAssigned: selectedRole === 'Pengelola UMKM' ? 'UMKM' : isExec ? 'ALL' : 'MANUFAKTUR',
+      divisiAssigned: selectedRole === 'Pengelola UMKM' ? 'UMKM' : selectedRole === 'Mekanik' ? 'SEWA' : isExec ? 'ALL' : 'MANUFAKTUR',
       cabang: isExec || selectedRole === 'Pengelola UMKM' ? 'Pusat' : prev.cabang || 'Pusat',
     }));
   };
@@ -577,6 +579,7 @@ export default function Users() {
                         >
                           <option value="MANUFAKTUR">Divisi Manufaktur</option>
                           <option value="FNB">Divisi F&B</option>
+                          <option value="SEWA">Persewaan Alat &amp; Material</option>
                           <option value="ALL">Pimpinan (Semua Divisi)</option>
                           {form.role === 'Pengelola UMKM' && <option value="UMKM">Gudang UMKM</option>}
                         </select>

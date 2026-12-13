@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Ban, ListTree, Plus, RefreshCw, Search, Trash2, Undo2, Library } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
@@ -632,7 +633,7 @@ export default function Jurnal() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Jurnal & Buku Besar</h1>
-          <p className="mt-1 text-sm text-gray-500">Pembukuan berpasangan perusahaan {division === 'FNB' ? 'F&B' : 'Manufaktur'}</p>
+          <p className="mt-1 text-sm text-gray-500">Pembukuan berpasangan perusahaan {MODE_LABEL[division]}</p>
         </div>
         <AksiHeader>
           <GrupIkon>

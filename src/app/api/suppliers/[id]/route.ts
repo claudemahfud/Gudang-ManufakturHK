@@ -5,6 +5,7 @@ import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/
 import { and, desc, eq, ne, sql, inArray } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { bolehKontak, kontakDalamMode } from '@/shared/lib/kontak-mode';
+import { divisiKelompok, kelompokUsaha } from '@/shared/lib/mode';
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -39,9 +40,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     }
 
     // Nama dipakai sebagai penghubung: perubahan & pemeriksaan hanya berlaku di usaha pemilik kontak
-    const umkm = lama.divisi === 'UMKM';
-    const divisiData = umkm ? ['UMKM'] : ['MANUFAKTUR', 'FNB'];
-    const mode = umkm ? 'UMKM' : 'MANUFAKTUR';
+    const divisiData = divisiKelompok(lama.divisi);
+    const mode = divisiData[0];
     const ganti = sameName(lama.nama, namaBaru) ? null : lama.nama;
     if (ganti) {
       const [dupe] = await db
@@ -77,8 +77,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
         await tx.update(inventory).set({ supplier: namaBaru }).where(and(match(inventory.supplier), inArray(inventory.divisi, divisiData)));
         await tx.update(hutangSupplier).set({ supplier: namaBaru }).where(and(match(hutangSupplier.supplier), inArray(hutangSupplier.divisi, divisiData)));
         await tx.update(barangMasuk).set({ supplier: namaBaru }).where(and(match(barangMasuk.supplier), inArray(barangMasuk.divisi, divisiData)));
-        // PO tidak punya kolom Mode dan bukan menu UMKM
-        if (!umkm) await tx.update(poLoading).set({ supplier: namaBaru }).where(match(poLoading.supplier));
+        // PO tidak punya kolom Mode dan hanya menu Manufaktur & F&B
+        if (kelompokUsaha(lama.divisi) === 'UTAMA') await tx.update(poLoading).set({ supplier: namaBaru }).where(match(poLoading.supplier));
       }
       return row;
     });
@@ -121,7 +121,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const divisiData = supplier.divisi === 'UMKM' ? ['UMKM'] : ['MANUFAKTUR', 'FNB'];
+    const divisiData = divisiKelompok(supplier.divisi);
 
     // 1. Cek apakah ada hutang supplier yang belum lunas
     const [unpaidDebt] = await db

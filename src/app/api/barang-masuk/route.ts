@@ -9,7 +9,7 @@ import { BusinessError, errorResponse, normalizeSku, parsePositiveInt, resolveRe
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { keWebp } from '@/shared/lib/webp';
-import { modeDiizinkan, modeNonUmkm, modeSaringan } from '@/shared/lib/mode';
+import { modeDiizinkan, modeModulUmum, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/barang-masuk
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
 
     // Jenis Retur Pelanggan: stok/rusak, piutang, refund & retur tercatat dalam satu transaksi
     if (body?.jenis === 'RETUR_PELANGGAN') {
-      if (!modeNonUmkm(divisiToSave)) return tolakMode();
+      if (!modeModulUmum(authResult.user, divisiToSave)) return tolakMode();
       return await postReturPelanggan(body, authResult.user);
     }
 

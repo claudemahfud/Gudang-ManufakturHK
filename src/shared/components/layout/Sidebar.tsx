@@ -15,6 +15,9 @@ import type { UserRole } from '@/shared/types';
 import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
 import {
   LayoutDashboard,
+  Construction,
+  QrCode,
+  Warehouse,
   HandCoins,
   Package,
   ArrowDownToLine,
@@ -355,6 +358,71 @@ const MENU_UMKM: ParentMenuItem[] = [
   { id: 'u-profil', title: 'Profil Usaha', icon: Store, href: '/profil-usaha' },
 ];
 
+const R_PIMPINAN: UserRole[] = ['Direktur Utama', 'Manager', 'Manager Umum'];
+const R_UANG: UserRole[] = [...R_PIMPINAN, 'Finance & Accounting'];
+const R_GUDANG: UserRole[] = [...R_PIMPINAN, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang'];
+const R_JUAL: UserRole[] = [...R_GUDANG, 'Salesman', 'Admin Salesman'];
+
+/** Menu Persewaan Alat & Material: dikelompokkan seperti PRD 13B, tiap role hanya melihat pekerjaannya. */
+const MENU_SEWA: ParentMenuItem[] = [
+  { id: 's-beranda', title: 'Beranda', icon: LayoutDashboard, href: ROUTES.DASHBOARD },
+  { id: 's-pindai', title: 'Pindai QR', icon: QrCode, href: ROUTES.PINDAI },
+  { id: 's-alat', title: 'Alat', icon: Construction, href: ROUTES.ALAT, roles: [...R_UANG, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Mekanik'] },
+  {
+    id: 's-material', title: 'Material', icon: Package, roles: R_JUAL,
+    items: [
+      { label: 'Penjualan', icon: ShoppingBag, href: ROUTES.BARANG_KELUAR, roles: R_JUAL },
+      { label: 'Barang Masuk', icon: ArrowDownToLine, href: ROUTES.BARANG_MASUK, roles: R_GUDANG },
+      { label: 'Master Barang', icon: Boxes, href: ROUTES.INVENTORY, roles: R_JUAL },
+      { label: 'Barang Rusak', icon: AlertTriangle, href: ROUTES.BARANG_RUSAK, roles: R_GUDANG },
+    ],
+  },
+  {
+    id: 's-gudang', title: 'Gudang', icon: Warehouse, roles: R_GUDANG,
+    items: [
+      { label: 'Rak', icon: Warehouse, href: ROUTES.RAK, roles: R_GUDANG },
+      { label: 'Mutasi Barang', icon: ArrowLeftRight, href: ROUTES.MUTASI_BARANG, roles: R_GUDANG },
+      { label: 'Stok Kritis', icon: AlertTriangle, href: ROUTES.STOK_KRITIS, roles: R_GUDANG },
+    ],
+  },
+  {
+    id: 's-kontak', title: 'Kontak', icon: BookUser, roles: [...R_UANG, 'Kepala Gudang', 'Salesman', 'Admin Salesman'],
+    items: [
+      { label: 'Pelanggan & Proyek', icon: BookUser, href: ROUTES.KONTAK },
+      { label: 'Suplier', icon: Building2, href: ROUTES.SUPLIER, roles: [...R_UANG, 'Kepala Gudang'] },
+    ],
+  },
+  {
+    id: 's-keuangan', title: 'Keuangan', icon: Wallet,
+    items: [
+      { label: 'Uang', icon: Wallet, href: ROUTES.UANG, roles: R_UANG },
+      { label: 'Tagihan', icon: HandCoins, href: ROUTES.PIUTANG, roles: R_UANG },
+      { label: 'Hutang', icon: Receipt, href: ROUTES.HUTANG, roles: R_UANG },
+      { label: 'Setoran', icon: HandCoins, href: ROUTES.SETORAN, roles: [...R_JUAL, 'Finance & Accounting'] },
+      { label: 'Biaya', icon: Receipt, href: ROUTES.BIAYA_OPERASIONAL, roles: [...R_JUAL, 'Finance & Accounting'] },
+      { label: 'Biaya Karyawan', icon: ClipboardList, href: ROUTES.LAPORAN_OPERASIONAL, roles: R_UANG },
+      { label: 'Akuntansi', icon: BookOpen, href: ROUTES.JURNAL, roles: R_PIMPINAN },
+      { label: 'Laporan Keuangan', icon: Scale, href: ROUTES.LAPORAN_KEUANGAN, roles: R_PIMPINAN },
+    ],
+  },
+  {
+    id: 's-laporan', title: 'Laporan', icon: BarChart3, roles: R_UANG,
+    items: [
+      { label: 'Penjualan & Laba', icon: TrendingUp, href: ROUTES.LAPORAN_PENJUALAN, roles: R_UANG },
+      { label: 'Rusak & Retur', icon: ShieldAlert, href: ROUTES.LAPORAN_RUSAK_RETUR, roles: R_UANG },
+    ],
+  },
+  {
+    id: 's-atur', title: 'Pengaturan', icon: Users, roles: R_PIMPINAN,
+    items: [
+      { label: 'Templat Jenis Alat', icon: ClipboardList, href: ROUTES.TEMPLAT, roles: R_PIMPINAN },
+      { label: 'Pengaturan Perusahaan', icon: Building2, href: ROUTES.PENGATURAN_PERUSAHAAN, roles: ['Direktur Utama'] },
+      { label: 'Cabang', icon: Store, href: ROUTES.CABANG, roles: R_PIMPINAN },
+      { label: 'Log Audit', icon: History, href: ROUTES.LOGS, roles: R_PIMPINAN },
+    ],
+  },
+];
+
 interface SidebarProps {
   /** Semua role pengguna (utama + tambahan); kosong = belum dimuat. */
   userRoles?: string[];
@@ -371,9 +439,11 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
     isManufaktur,
     isFnb,
     isUmkm,
+    isSewa,
     cabang,
     isCabangLocked,
   } = useDivision();
+  const menu = isSewa ? MENU_SEWA : isUmkm ? MENU_UMKM : MENU_HIERARCHY;
 
   // Logo dan nama usaha dari pengaturan perusahaan (diubah Owner / Direktur Utama)
   const [identitas, setIdentitas] = useState<IdentitasPerusahaan | null>(null);
@@ -405,7 +475,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
   // Otomatis buka dropdown jika URL saat ini ada di dalam sub-menunya
   useEffect(() => {
-    MENU_HIERARCHY.forEach((parent) => {
+    menu.forEach((parent) => {
       if (parent.items) {
         const isChildActive = parent.items.some(
           (sub) => pathname === sub.href || pathname.startsWith(sub.href + '/')
@@ -415,7 +485,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
         }
       }
     });
-  }, [pathname]);
+  }, [pathname, menu]);
 
   const toggleMenu = (id: string) => {
     setOpenMenus((prev) => ({
@@ -468,7 +538,7 @@ export default function Sidebar({ userRoles = [], onClose }: SidebarProps) {
 
       {/* Navigation Tree (Accordion Dropdown) */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-        {(isUmkm ? MENU_UMKM : MENU_HIERARCHY).map((parent) => {
+        {menu.map((parent) => {
           // Otorisasi role parent
           if (!bolehLihat(parent.roles)) {
             return null;

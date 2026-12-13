@@ -4,7 +4,7 @@ import { requireAuthRole, ROLES_FINANCE_SETORAN, ROLES_PENYETOR, tolakMode } fro
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { errorResponse } from '@/shared/lib/stock';
 import { rincianKasSales } from '@/shared/lib/setoran';
-import { modeNonUmkm } from '@/shared/lib/mode';
+import { modeModulUmum } from '@/shared/lib/mode';
 
 // GET /api/setoran/rincian?divisi=&sales= : mutasi kas di tangan sales. Sales hanya miliknya sendiri.
 export async function GET(req: Request) {
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     if (sales !== username && !punyaRole(auth.user, ROLES_FINANCE_SETORAN)) {
       return NextResponse.json({ success: false, message: 'Anda hanya bisa melihat rincian kas sendiri' }, { status: 403 });
     }
-    const divisi = modeNonUmkm(q.get('divisi'));
+    const divisi = modeModulUmum(auth.user, q.get('divisi'));
     if (!divisi) return tolakMode();
     const data = await rincianKasSales(db, divisi, sales);
     return NextResponse.json({ success: true, data });

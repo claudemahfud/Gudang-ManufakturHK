@@ -6,11 +6,12 @@ import { hashPassword } from '@/shared/lib/auth/password';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { SEMUA_ROLE } from '@/shared/lib/auth/roles';
 import { punyaRiwayatKas } from '@/shared/lib/setoran';
-import { ROLE_UMKM } from '@/shared/lib/mode';
+import { ROLE_MEKANIK, ROLE_UMKM } from '@/shared/lib/mode';
+import { galatRoleSewa, PILIHAN_MODE } from '@/shared/lib/langganan';
 import { kuotaPenuh } from '@/shared/lib/langganan-server';
 
 const POLA_USERNAME = /^[a-z0-9._-]{3,50}$/;
-const DIVISI = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM'];
+const DIVISI: readonly string[] = PILIHAN_MODE;
 
 // Kolom teks yang menyimpan username pelaku/salesman (tanpa foreign key). Saat username diganti,
 // nilai yang sama persis ikut diganti agar riwayat & filter "data sendiri" tetap tersambung.
@@ -61,6 +62,8 @@ export async function PUT(
     if (!pengelolaUmkm && !(SEMUA_ROLE as string[]).includes(role)) return gagal('Role tidak dikenal');
     if (!pengelolaUmkm && divisi === 'UMKM') return gagal('Divisi Gudang UMKM hanya untuk role Pengelola UMKM');
     if (!DIVISI.includes(divisi)) return gagal('Divisi tidak dikenal');
+    const galatSewa = galatRoleSewa(role, divisi);
+    if (galatSewa) return gagal(galatSewa);
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return gagal('Format email tidak valid');
 
     // Akun sendiri: jangan sampai Administrator mengunci dirinya keluar
@@ -93,7 +96,7 @@ export async function PUT(
       namaLengkap,
       role,
       // Role utama yang baru tidak perlu tercatat lagi sebagai role tambahan
-      rolesTambahan: pengelolaUmkm ? [] : sql`array_remove(${users.rolesTambahan}, ${role})`,
+      rolesTambahan: pengelolaUmkm || role === ROLE_MEKANIK ? [] : sql`array_remove(${users.rolesTambahan}, ${role})`,
       email,
       aktif,
       divisiAssigned: divisi,

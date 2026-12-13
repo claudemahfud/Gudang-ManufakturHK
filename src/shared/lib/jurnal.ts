@@ -8,7 +8,7 @@ import { modeDari, type ModeUsaha } from '@/shared/lib/mode';
 // ============================================================
 // Jurnal akuntansi berpasangan (double-entry). Wajib dipanggil di dalam db.transaction
 // bersama transaksi asalnya, sehingga buku besar selalu sama dengan transaksi operasional.
-// - Entitas MANUFAKTUR, FNB, dan UMKM adalah usaha terpisah (diambil dari divisi).
+// - Entitas MANUFAKTUR, FNB, UMKM, dan SEWA adalah usaha terpisah (diambil dari divisi).
 // - Transaksi di cabang FRANCHISE milik pewaralaba, bukan buku perusahaan: tidak dijurnal.
 // - Jurnal tidak diubah/dihapus; pembatalan = jurnal pembalik (balikJurnal).
 // ============================================================
@@ -45,6 +45,22 @@ export const AKUN = {
   PEMAKAIAN_SENDIRI: '5-1500',
   OVERHEAD_DIBEBANKAN: '5-1400',
   SELISIH_KAS: '6-2100',
+  // Mode Persewaan (migrasi 036)
+  PPN_MASUKAN: '1-1600',
+  PPH23_DIMUKA: '1-1750',
+  ALAT_DISEWAKAN: '1-2150',
+  AKUMULASI_SUSUT: '1-2900',
+  TITIPAN_PENYEWA: '2-1600',
+  SEWA_DIMUKA: '2-1650',
+  HUTANG_BANK: '2-2100',
+  HUTANG_ALAT: '2-2200',
+  PENDAPATAN_SEWA: '4-1600',
+  PENDAPATAN_MOBILISASI: '4-1650',
+  PENDAPATAN_DENDA: '4-1700',
+  LABA_LEPAS_ALAT: '4-9100',
+  BEBAN_SUSUT: '6-1800',
+  ADMIN_BANK: '6-2200',
+  BEBAN_BUNGA: '6-2300',
 } as const;
 
 export const AKUN_KAS: readonly string[] = [AKUN.KAS_TUNAI, AKUN.BANK, AKUN.KAS_QRIS];
@@ -74,6 +90,12 @@ export const LABEL_SUMBER: Record<string, string> = {
   PRODUKSI: 'Produksi Dapur',
   REVALUASI: 'Revaluasi HPP',
   KAS_OPNAME: 'Selisih Kas Opname',
+  BELI_ALAT: 'Pembelian Alat',
+  BIAYA_PINJAMAN: 'Biaya Pinjaman Alat',
+  ANGSURAN_ALAT: 'Angsuran Alat',
+  SUSUT_ALAT: 'Penyusutan Alat',
+  LEPAS_ALAT: 'Pelepasan Alat',
+  OPNAME_RAK: 'Opname Rak',
   MANUAL: 'Jurnal Manual',
   PEMBALIK: 'Jurnal Pembalik',
 };

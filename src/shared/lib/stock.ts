@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { db } from '@/shared/lib/db';
 import { inventory, stokCabang } from '@/shared/lib/db/schema';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { kelompokUsaha } from '@/shared/lib/mode';
 
 // ============================================================
 // STOCK HELPERS — mutasi stok atomik (server only)
@@ -30,7 +31,7 @@ export function normalizeSku(sku: unknown): string {
 
 /**
  * Stok tidak mengenal Mode, jadi setiap jalur tulis yang menerima SKU dari klien wajib memanggil ini:
- * barang UMKM tidak boleh disentuh Mode lain, dan sebaliknya. SKU yang belum ada diloloskan.
+ * barang UMKM dan SEWA tidak boleh disentuh Mode lain, dan sebaliknya. SKU yang belum ada diloloskan.
  * Silang MANUFAKTUR - FNB sengaja dibiarkan seperti sebelumnya.
  */
 export async function wajibSkuMode(ex: Executor, sku: string, mode: string) {
@@ -39,14 +40,14 @@ export async function wajibSkuMode(ex: Executor, sku: string, mode: string) {
 }
 
 export function wajibSatuUsaha(sku: string, divisiBarang: string, mode: string) {
-  if ((divisiBarang === 'UMKM') !== (mode === 'UMKM')) {
+  if (kelompokUsaha(divisiBarang) !== kelompokUsaha(mode)) {
     throw new BusinessError(`SKU ${sku} sudah dipakai usaha lain. Pakai SKU lain.`);
   }
 }
 
 /**
  * Pembatalan transaksi lama mengembalikan stok lewat SKU saja. Karena itu SKU yang pernah dipakai
- * satu usaha tidak boleh didaftarkan ulang di seberang batas UMKM, walaupun barangnya sudah dihapus.
+ * satu kelompok usaha tidak boleh didaftarkan ulang di kelompok lain, walaupun barangnya sudah dihapus.
  * Wajib dipanggil di setiap jalur yang MEMBUAT barang baru.
  */
 export async function wajibSkuBebasRiwayat(ex: Executor, sku: string, mode: string) {
@@ -56,13 +57,12 @@ export async function wajibSkuBebasRiwayat(ex: Executor, sku: string, mode: stri
 }
 
 async function pernahDipakaiUsahaLain(ex: Executor, sku: string, mode: string) {
-  const umkm = mode === 'UMKM';
   const rows = (await ex.execute(sql`
     SELECT 1 FROM (
       SELECT divisi FROM barang_masuk WHERE sku = ${sku}
       UNION ALL SELECT divisi FROM barang_keluar WHERE sku = ${sku}
       UNION ALL SELECT divisi FROM barang_rusak WHERE sku = ${sku}
-    ) r WHERE (r.divisi = 'UMKM') <> ${umkm}::boolean LIMIT 1
+    ) r WHERE (CASE WHEN r.divisi IN ('UMKM', 'SEWA') THEN r.divisi ELSE 'UTAMA' END) <> ${kelompokUsaha(mode)} LIMIT 1
   `)) as unknown as unknown[];
   return rows.length > 0;
 }

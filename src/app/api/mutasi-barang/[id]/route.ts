@@ -4,6 +4,7 @@ import { mutasiBarang, masterCabang, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
 import { eq, inArray } from 'drizzle-orm';
 import { BusinessError, decrementStock, errorResponse, incrementStock } from '@/shared/lib/stock';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/mutasi-barang/[id]
@@ -25,7 +26,7 @@ export async function DELETE(
     await db.transaction(async (tx) => {
       // Hapus & ambil barisnya dalam satu langkah (aman dari klik ganda)
       const [item] = await tx.delete(mutasiBarang).where(eq(mutasiBarang.id, id)).returning();
-      if (!item) throw new BusinessError('Data tidak ditemukan', 404);
+      if (!item || !modeDiizinkan(authResult.user, item.divisi)) throw new BusinessError('Data tidak ditemukan', 404);
 
       // Riwayat lama (lokasi rak, sebelum stok per cabang) tidak memindahkan stok
       const cabang = await tx

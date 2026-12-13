@@ -6,6 +6,7 @@ import { jalurLogin } from '@/shared/lib/tenant-klien';
 import type { UserRole } from '@/shared/types';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 import { ROLE_UMKM, modeDiizinkan, type ModeUsaha } from '@/shared/lib/mode';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 
 export type DivisionMode = ModeUsaha;
 
@@ -27,6 +28,7 @@ interface DivisionContextType {
   isManufaktur: boolean;
   isFnb: boolean;
   isUmkm: boolean;
+  isSewa: boolean;
   divisionLabel: string;
   /** false selama pilihan Mode belum dibaca; layar yang bercabang per Mode menunggu ini. */
   siap: boolean;
@@ -48,6 +50,7 @@ const DivisionContext = createContext<DivisionContextType>({
   isManufaktur: true,
   isFnb: false,
   isUmkm: false,
+  isSewa: false,
   divisionLabel: 'Manufaktur',
   siap: false,
   cabang: 'Pusat',
@@ -72,11 +75,12 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
   // Hak atas Gudang UMKM mengikuti aturan server (mode.ts): Pengelola UMKM, Direktur Utama, atau superuser
   const isPengelolaUmkm = user?.role === ROLE_UMKM;
   const bolehUmkm = modeDiizinkan(user, 'UMKM') === 'UMKM';
+  const bolehSewa = modeDiizinkan(user, 'SEWA') === 'SEWA';
   const userCabang = user?.cabang || 'Pusat';
 
   // Hanya Pimpinan (Admin, Direktur Utama, Manager) yang punya izin ganti mode & multi-cabang
   const isExecutive = roleUtamaDi(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting']);
-  const canSwitchDivision = !isPengelolaUmkm && (isExecutive || divisiAssigned === 'ALL');
+  const canSwitchDivision = !isPengelolaUmkm && divisiAssigned !== 'SEWA' && (isExecutive || divisiAssigned === 'ALL');
   const isBawahan = !canSwitchDivision;
 
   // Karyawan Cabang: Jika bukan eksekutif dan cabang bukan 'Pusat' / 'ALL', terkunci ke cabangnya sendiri!
@@ -139,6 +143,10 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
       setDivisionState('UMKM');
       localStorage.setItem('app_active_division', 'UMKM');
       document.cookie = `${COOKIE_NAME}=UMKM; path=/; max-age=31536000`;
+    } else if (divisiAssigned === 'SEWA') {
+      setDivisionState('SEWA');
+      localStorage.setItem('app_active_division', 'SEWA');
+      document.cookie = `${COOKIE_NAME}=SEWA; path=/; max-age=31536000`;
     } else if (divisiAssigned === 'MANUFAKTUR') {
       setDivisionState('MANUFAKTUR');
       localStorage.setItem('app_active_division', 'MANUFAKTUR');
@@ -149,10 +157,10 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
       document.cookie = `${COOKIE_NAME}=FNB; path=/; max-age=31536000`;
     } else {
       const saved = localStorage.getItem('app_active_division') as DivisionMode | null;
-      if (saved === 'MANUFAKTUR' || saved === 'FNB' || (saved === 'UMKM' && bolehUmkm)) {
+      if (saved === 'MANUFAKTUR' || saved === 'FNB' || (saved === 'UMKM' && bolehUmkm) || (saved === 'SEWA' && bolehSewa)) {
         setDivisionState(saved);
         document.cookie = `${COOKIE_NAME}=${saved}; path=/; max-age=31536000`;
-      } else if (saved === 'UMKM' && statusSesi === 'authenticated') {
+      } else if ((saved === 'UMKM' || saved === 'SEWA') && statusSesi === 'authenticated') {
         // sisa pilihan akun sebelumnya di perangkat ini
         setDivisionState('MANUFAKTUR');
         localStorage.setItem('app_active_division', 'MANUFAKTUR');
@@ -173,10 +181,10 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
     } else {
       refetchCabang();
     }
-  }, [session, statusSesi, divisiAssigned, isPengelolaUmkm, bolehUmkm, isBranchEmployee, userCabang, refetchCabang]);
+  }, [session, statusSesi, divisiAssigned, isPengelolaUmkm, bolehUmkm, bolehSewa, isBranchEmployee, userCabang, refetchCabang]);
 
   const setDivision = (mode: DivisionMode) => {
-    if (isBawahan || (mode === 'UMKM' && !bolehUmkm)) return;
+    if (isBawahan || (mode === 'UMKM' && !bolehUmkm) || (mode === 'SEWA' && !bolehSewa)) return;
     setDivisionState(mode);
     localStorage.setItem('app_active_division', mode);
     document.cookie = `${COOKIE_NAME}=${mode}; path=/; max-age=31536000`;
@@ -203,7 +211,8 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
   const isManufaktur = division === 'MANUFAKTUR';
   const isFnb = division === 'FNB';
   const isUmkm = division === 'UMKM';
-  const divisionLabel = isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur & Distribusi' : 'Food & Beverages (F&B)';
+  const isSewa = division === 'SEWA';
+  const divisionLabel = isUmkm || isSewa ? MODE_LABEL[division] : isManufaktur ? 'Manufaktur & Distribusi' : 'Food & Beverages (F&B)';
 
   // canSwitchCabang: hanya aktif jika bukan karyawan cabang DAN ada lebih dari 1 cabang di sistem
   const canSwitchCabang = !isBranchEmployee && !isUmkm && availableCabang.length > 1;
@@ -217,6 +226,7 @@ export function DivisionProvider({ children }: { children: React.ReactNode }) {
         isManufaktur,
         isFnb,
         isUmkm,
+        isSewa,
         divisionLabel,
         siap,
         cabang,

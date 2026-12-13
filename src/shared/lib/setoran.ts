@@ -4,6 +4,7 @@ import { logs, setoranSales, users } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, entitasDari, LABEL_SUMBER, posting } from '@/shared/lib/jurnal';
+import { modeModulUmum, type PemilikRole } from '@/shared/lib/mode';
 
 // ============================================================
 // Setoran sales ke Finance.
@@ -111,6 +112,13 @@ export async function ajukanSetoran(tx: Tx, p: AjukanInput) {
     detail: `Setoran ${noSetoran}: Rp ${jumlah.toLocaleString('id-ID')} (${p.metode}) dari ${p.nama}`,
   });
   return row;
+}
+
+/** Akses lewat id: hanya setoran Mode yang boleh dibuka akun ini. */
+export async function wajibSetoranMode(pengguna: PemilikRole, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BusinessError('Setoran tidak ditemukan', 404);
+  const [r] = await db.select({ divisi: setoranSales.divisi }).from(setoranSales).where(eq(setoranSales.id, id)).limit(1);
+  if (!r || !modeModulUmum(pengguna, r.divisi)) throw new BusinessError('Setoran tidak ditemukan', 404);
 }
 
 async function kunci(tx: Tx, id: string) {

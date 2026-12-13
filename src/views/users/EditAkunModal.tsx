@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import Bingkai from '@/shared/components/ui/Bingkai';
-import { SEMUA_ROLE } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM } from '@/shared/lib/mode';
+import { bolehRoleTambahan, SEMUA_ROLE } from '@/shared/lib/auth/roles';
+import { ROLE_MEKANIK, ROLE_UMKM } from '@/shared/lib/mode';
+import type { PilihanMode } from '@/shared/lib/langganan';
 
 export interface AkunDiedit {
   username: string;
@@ -13,7 +14,7 @@ export interface AkunDiedit {
   rolesTambahan?: string[];
   email: string | null;
   aktif: boolean;
-  divisiAssigned?: 'ALL' | 'MANUFAKTUR' | 'FNB' | 'UMKM';
+  divisiAssigned?: PilihanMode;
   cabang?: string;
 }
 
@@ -67,10 +68,10 @@ export default function EditAkunModal({
     setForm((p) => ({
       ...p,
       role,
-      divisiAssigned: umkm ? 'UMKM' : exec ? 'ALL' : p.divisiAssigned === 'ALL' || p.divisiAssigned === 'UMKM' ? 'MANUFAKTUR' : p.divisiAssigned,
+      divisiAssigned: umkm ? 'UMKM' : role === ROLE_MEKANIK ? 'SEWA' : exec ? 'ALL' : p.divisiAssigned === 'ALL' || p.divisiAssigned === 'UMKM' ? 'MANUFAKTUR' : p.divisiAssigned,
       cabang: exec || umkm ? 'Pusat' : p.cabang,
     }));
-    setTambahan((t) => (umkm ? [] : t.filter((r) => r !== role)));
+    setTambahan((t) => (umkm || role === ROLE_MEKANIK ? [] : t.filter((r) => r !== role)));
   };
   const toggleTambahan = (r: string) => setTambahan((p) => (p.includes(r) ? p.filter((x) => x !== r) : [...p, r]));
 
@@ -204,6 +205,7 @@ export default function EditAkunModal({
                 <select className={`${kelasInput} mt-1`} disabled={form.role === ROLE_UMKM} value={form.divisiAssigned} onChange={(e) => ubah('divisiAssigned', e.target.value as typeof form.divisiAssigned)}>
                   <option value="MANUFAKTUR">Manufaktur</option>
                   <option value="FNB">F&amp;B</option>
+                  <option value="SEWA">Persewaan Alat &amp; Material</option>
                   <option value="ALL">Semua Divisi</option>
                   {form.role === ROLE_UMKM && <option value="UMKM">Gudang UMKM</option>}
                 </select>
@@ -258,7 +260,7 @@ export default function EditAkunModal({
             {!bolehAturRole && <span className="normal-case font-normal text-gray-500">diatur Direktur Utama</span>}
           </legend>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
-            {SEMUA_ROLE.filter((r) => r !== form.role).map((r) => (
+            {SEMUA_ROLE.filter((r) => r !== form.role && bolehRoleTambahan(r)).map((r) => (
               <label key={r} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs transition ${bolehAturRole ? 'cursor-pointer' : 'opacity-60'} ${tambahan.includes(r) ? 'border-slate-900 bg-slate-900/5 font-semibold' : 'border-gray-200 hover:bg-gray-50'}`}>
                 <input type="checkbox" checked={tambahan.includes(r)} onChange={() => toggleTambahan(r)} className="w-3.5 h-3.5 accent-slate-900" />
                 {r}

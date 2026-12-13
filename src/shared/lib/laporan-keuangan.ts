@@ -7,7 +7,7 @@ import { AKUN, LABEL_SUMBER, type Entitas } from '@/shared/lib/jurnal';
 // Neraca, Laba Rugi, Arus Kas metode langsung, Jurnal Umum, Buku Besar, Ringkasan kesehatan.
 // ============================================================
 
-type Executor = typeof db;
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 const rp = (n: number) => Math.round(n * 100) / 100;
 const nol = (n: number) => Math.abs(n) < 0.005;
 

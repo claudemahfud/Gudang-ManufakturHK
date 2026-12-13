@@ -11,6 +11,7 @@ import {
   type DivisiPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
 import { ROLE_UMKM, modeDiizinkan } from '@/shared/lib/mode';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { bolehDiUsaha } from '@/shared/lib/auth/roles';
 
 // ============================================================
@@ -21,9 +22,9 @@ import { bolehDiUsaha } from '@/shared/lib/auth/roles';
 function resolveAuthorizedDivisi(user: any, requestedRaw: unknown): DivisiPerusahaan {
   const assigned = String(user?.divisiAssigned || 'ALL').toUpperCase();
   // Hak atas profil usaha mengikuti hak atas Mode-nya
-  const requested = modeDiizinkan(user, user?.role === ROLE_UMKM ? 'UMKM' : normalizeDivisiPerusahaan(requestedRaw));
+  const requested = modeDiizinkan(user, user?.role === ROLE_UMKM ? 'UMKM' : assigned === 'SEWA' ? 'SEWA' : normalizeDivisiPerusahaan(requestedRaw));
   if (!requested) throw new BusinessError('Akses ditolak. Mode usaha ini tidak tersedia untuk akun Anda.', 403);
-  if (requested === 'UMKM') return requested;
+  if (requested === 'UMKM' || requested === 'SEWA') return requested;
   if (assigned === 'MANUFAKTUR' || assigned === 'FNB') {
     if (requestedRaw && requested !== assigned) {
       throw new BusinessError(
@@ -135,7 +136,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({
       success: true,
       data: saved,
-      message: `Pengaturan perusahaan mode ${divisi === 'FNB' ? 'Food & Beverages' : divisi === 'UMKM' ? 'Gudang UMKM' : 'Manufaktur'} disimpan.`,
+      message: `Pengaturan perusahaan mode ${MODE_LABEL[divisi]} disimpan.`,
     });
   } catch (err) {
     return errorResponse(err, 'IDENTITAS_PUT');

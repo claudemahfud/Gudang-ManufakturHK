@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { kontak, logs, hutangSupplier, inventory } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, or, eq, sql, and, inArray } from 'drizzle-orm';
-import { modeDiizinkan } from '@/shared/lib/mode';
+import { divisiKelompok, modeDiizinkan } from '@/shared/lib/mode';
 import { divisiKontak, kontakDalamMode } from '@/shared/lib/kontak-mode';
 
 // ============================================================
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
     const mode = modeDiizinkan(authResult.user, new URL(req.url).searchParams.get('divisi'));
     if (!mode) return tolakMode();
-    const divisiData = mode === 'UMKM' ? ['UMKM'] : ['MANUFAKTUR', 'FNB'];
+    const divisiData = divisiKelompok(mode);
 
     // Ambil data supplier dari tabel kontak
     const suppliers = await db

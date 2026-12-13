@@ -1,5 +1,5 @@
 import type { UserRole } from '@/shared/types';
-import { ROLE_UMKM } from '@/shared/lib/mode';
+import { ROLE_MEKANIK, ROLE_UMKM } from '@/shared/lib/mode';
 
 // ============================================================
 // Multi-role: satu akun punya satu role utama (users.role) dan
@@ -27,7 +27,11 @@ export const SEMUA_ROLE: UserRole[] = [
   'Sales Agent',
   'Admin Agen',
   'Staff Admin Agen',
+  ROLE_MEKANIK,
 ];
+
+/** Hanya sah sebagai role utama: pengelola akun, dan Mekanik yang terikat Mode Persewaan. */
+export const bolehRoleTambahan = (r: string) => r !== 'Administrator' && r !== ROLE_MEKANIK;
 
 /** Penentu role tambahan. */
 export const PENENTU_MULTI_ROLE: UserRole = 'Direktur Utama';
@@ -77,7 +81,7 @@ export function rapikanRoleTambahan(input: unknown, roleUtama: string): UserRole
   if (!Array.isArray(input)) return [];
   const sah = new Set<UserRole>();
   for (const r of input) {
-    if (typeof r === 'string' && (SEMUA_ROLE as string[]).includes(r) && r !== roleUtama && r !== 'Administrator') sah.add(r as UserRole);
+    if (typeof r === 'string' && (SEMUA_ROLE as string[]).includes(r) && r !== roleUtama && bolehRoleTambahan(r)) sah.add(r as UserRole);
   }
   return SEMUA_ROLE.filter((r) => sah.has(r));
 }

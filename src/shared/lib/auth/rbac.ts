@@ -9,7 +9,7 @@ import { dbPusat } from '@/shared/lib/db/pusat';
 import { kunciTenant, slugAktif } from '@/shared/lib/tenant';
 import { users } from '@/shared/lib/db/schema';
 import { punyaRole, rolesOf } from './roles';
-import { modeDiizinkan, peranUmkmBerubah } from '@/shared/lib/mode';
+import { modeDiizinkan, peranUmkmBerubah, ROLE_MEKANIK, sesiModeBerubah } from '@/shared/lib/mode';
 
 // ============================================================
 // RBAC: Role-Based Access Control Definitions & Privacy Bounds
@@ -37,6 +37,11 @@ export const ROLES_FINANCE: UserRole[] = [
 // Pembukuan (jurnal, buku besar, kas & bank, biaya, hutang, laporan keuangan):
 // hanya dikerjakan Direktur Utama & Manager (perintah pemilik 24/11/2026)
 export const ROLES_PEMBUKUAN: UserRole[] = ['Direktur Utama', 'Manager', 'Manager Umum'];
+
+// Uang, tagihan, hutang, dan harga alat di Mode Persewaan
+export const ROLES_UANG_SEWA: UserRole[] = ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'];
+/** Boleh melihat harga beli, nilai buku, dan hutang alat. */
+export const bolehHargaAlat = (u: Parameters<typeof punyaRole>[0]) => punyaRole(u, ROLES_UANG_SEWA);
 
 // Setoran sales ke Finance: sales menyetor kas yang dipegang; Finance mengonfirmasi
 export const ROLES_SALES_SETORAN: UserRole[] = [
@@ -182,6 +187,14 @@ export async function requireUmkm() {
   return hasil;
 }
 
+/** Rute khusus Mode Persewaan; `roles` kosong = semua role yang berhak atas Mode ini. */
+export async function requireSewa(roles?: UserRole[]) {
+  const hasil = await requireAuthRole(roles);
+  if (!hasil.authorized) return hasil;
+  if (!modeDiizinkan(hasil.user, 'SEWA')) return { ...hasil, authorized: false as const, response: tolakMode() };
+  return hasil;
+}
+
 /** 403 baku bila akun meminta Mode usaha yang bukan haknya (lihat mode.ts). */
 export function tolakMode() {
   return NextResponse.json({ success: false, message: 'Akses ditolak. Mode usaha ini tidak tersedia untuk akun Anda.' }, { status: 403 });
@@ -241,7 +254,9 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
         ),
       };
     }
-    if (peranUmkmBerubah(user.role, segar.role)) {
+    // Middleware membatasi akun UMKM, Persewaan, dan Mekanik memakai isi token: token lama wajib diganti
+    const divisiKini = segar.divisi || 'ALL';
+    if (peranUmkmBerubah(user.role, segar.role) || sesiModeBerubah(user.divisiAssigned || 'ALL', divisiKini) || (user.role === ROLE_MEKANIK) !== (segar.role === ROLE_MEKANIK)) {
       return {
         authorized: false as const,
         user: null,
@@ -250,6 +265,7 @@ export async function requireAuthRole(allowedRoles?: UserRole[]) {
       };
     }
     user.role = segar.role;
+    user.divisiAssigned = divisiKini;
     // Nama segar: log aktivitas tidak memakai nama lama yang tersimpan di token
     user.name = segar.namaLengkap;
     user.roles = rolesOf({ role: segar.role, roles: segar.rolesTambahan });

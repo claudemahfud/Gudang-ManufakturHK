@@ -598,6 +598,9 @@ export const pengaturanPerusahaan = pgTable('pengaturan_perusahaan', {
   // Poin pelanggan (migrasi 030); 0 = mati
   poinBelanja: integer('poin_belanja').notNull().default(0),
   poinNilai: integer('poin_nilai').notNull().default(0),
+  // Sakelar pajak Mode Persewaan (migrasi 036); hanya memengaruhi transaksi baru
+  sewaPpn: boolean('sewa_ppn').notNull().default(false),
+  sewaPph23: boolean('sewa_pph23').notNull().default(false),
   updatedBy: varchar('updated_by', { length: 50 }),
   updatedAt: timestamp('updated_at').defaultNow(),
 });

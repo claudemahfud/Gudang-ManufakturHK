@@ -18,6 +18,7 @@ import {
   type IdentitasPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
 import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 
 async function kecilkanLogo(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -47,6 +48,8 @@ interface PengaturanPin {
   kasirPajakPersen: number;
   kasirLayananPersen: number;
   kasirPembulatan: number;
+  sewaPpn: boolean;
+  sewaPph23: boolean;
   updatedBy: string | null;
   updatedAt: string | null;
 }
@@ -126,6 +129,26 @@ export default function PengaturanPerusahaanView() {
     }
   };
 
+  const ubahSakelar = async (kunci: 'sewaPpn' | 'sewaPph23') => {
+    if (!data || saving) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      const j = await (await fetch('/api/pengaturan', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sewaPpn: data.sewaPpn, sewaPph23: data.sewaPph23, [kunci]: !data[kunci] }),
+      })).json();
+      if (!j.success) throw new Error(j.message || 'Gagal menyimpan');
+      setData((d) => (d ? { ...d, sewaPpn: j.data.sewaPpn, sewaPph23: j.data.sewaPph23 } : d));
+      setMessage({ type: 'success', text: j.message });
+    } catch (err) {
+      setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Gagal menyimpan' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const set = <K extends keyof PengaturanPin>(key: K, value: PengaturanPin[K]) =>
     setData((d) => (d ? { ...d, [key]: value } : d));
 
@@ -148,13 +171,13 @@ export default function PengaturanPerusahaanView() {
               : 'bg-emerald-50 border-emerald-200 text-emerald-900'
           }`}
         >
-          {isManufaktur ? <Factory className="w-3.5 h-3.5 text-blue-600" /> : <Coffee className="w-3.5 h-3.5 text-emerald-600" />}
-          Mode Aktif: {isManufaktur ? 'Manufaktur' : 'Food & Beverages (F&B)'}
+          {isManufaktur ? <Factory className="w-3.5 h-3.5 text-blue-600" /> : division === 'FNB' ? <Coffee className="w-3.5 h-3.5 text-emerald-600" /> : <Building2 className="w-3.5 h-3.5 text-emerald-600" />}
+          Mode Aktif: {MODE_LABEL[division]}
         </span>
       </header>
 
       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-        Pengaturan Identitas, Logo, dan KOP Surat di bawah ini <strong>khusus untuk mode {isManufaktur ? 'Manufaktur' : 'F&B'}</strong> dan otomatis diterapkan ke seluruh dokumen KOP (PDF A4 &amp; Formulir A5). Untuk mengatur perusahaan mode {isManufaktur ? 'F&B' : 'Manufaktur'}, silakan login ke mode tersebut.
+        Pengaturan Identitas, Logo, dan KOP Surat di bawah ini <strong>khusus untuk mode {MODE_LABEL[division]}</strong> dan otomatis diterapkan ke seluruh dokumen KOP (PDF A4 &amp; Formulir A5). Untuk mengatur perusahaan mode lain, silakan login ke mode tersebut.
       </div>
 
       {!bolehUbah && (
@@ -168,7 +191,7 @@ export default function PengaturanPerusahaanView() {
         <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
           <div>
             <h2 className="text-sm font-extrabold text-gray-900">
-              Profil, Logo &amp; KOP Perusahaan ({isManufaktur ? 'Manufaktur' : 'F&B'})
+              Profil, Logo &amp; KOP Perusahaan ({MODE_LABEL[division]})
             </h2>
             <p className="text-[11px] text-gray-500">Otomatis terhubung ke semua KOP Surat PDF &amp; Formulir A5</p>
           </div>
@@ -346,6 +369,40 @@ export default function PengaturanPerusahaanView() {
           )}
         </fieldset>
       </form>
+
+      {division === 'SEWA' && data && (
+        <section className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3" aria-labelledby="judul-pajak">
+          <div>
+            <h2 id="judul-pajak" className="text-sm font-extrabold text-gray-900">Pajak &amp; Aturan</h2>
+            <p className="text-xs text-gray-500">Berlaku untuk transaksi baru. Mematikan sakelar hanya mematikan pemeriksaan di aplikasi.</p>
+          </div>
+          {([
+            ['sewaPpn', 'PPN', 'Usaha Anda Pengusaha Kena Pajak dan memungut PPN.'],
+            ['sewaPph23', 'PPh 23', 'Penyewa berbadan usaha memotong PPh 23 dari tagihan sewa.'],
+          ] as const).map(([k, judul, ket]) => (
+            <button
+              key={k}
+              type="button"
+              role="switch"
+              aria-checked={data[k]}
+              disabled={!bolehUbah || saving}
+              onClick={() => ubahSakelar(k)}
+              className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-2.5 text-left disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-violet-500 outline-none"
+            >
+              <span>
+                <span className="block text-sm font-semibold text-gray-900">{judul}</span>
+                <span className="block text-xs text-gray-500">{ket}</span>
+              </span>
+              <span className={`flex shrink-0 items-center gap-2 text-xs font-bold ${data[k] ? 'text-emerald-700' : 'text-gray-600'}`}>
+                {data[k] ? 'Aktif' : 'Mati'}
+                <span aria-hidden="true" className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors ${data[k] ? 'bg-emerald-600' : 'bg-gray-400'}`}>
+                  <span className={`h-5 w-5 rounded-full bg-white transition-transform ${data[k] ? 'translate-x-5' : ''}`} />
+                </span>
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
 
       {/* 2. PENGATURAN PIN SUPERVISOR */}
       <div className="flex items-center gap-2 pt-2">

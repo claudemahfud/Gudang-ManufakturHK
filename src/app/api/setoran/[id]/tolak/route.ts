@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { requireAuthRole, ROLES_FINANCE_SETORAN } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
-import { tolakSetoran } from '@/shared/lib/setoran';
+import { tolakSetoran, wajibSetoranMode } from '@/shared/lib/setoran';
 
 // POST /api/setoran/[id]/tolak {alasan}
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +16,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
     const username = String(auth.user?.username ?? '');
+    await wajibSetoranMode(auth.user, id);
     const hasil = await db.transaction((tx) => tolakSetoran(tx, id, String(body?.alasan ?? ''), { username, nama: String(auth.user?.name || username) }));
     return NextResponse.json({ success: true, data: hasil });
   } catch (err) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeftRight, CheckCircle2, Printer, RefreshCw, Scale, TrendingUp, XCircle } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { AksiHeader, GrupIkon, TombolIkon } from '@/shared/components/ui/AksiHeader';
@@ -86,7 +87,7 @@ interface DataArusKas {
   perAkun: { kode: string; nama: string; saldoAwal: number; saldoAkhir: number }[];
 }
 
-const namaEntitas = (e: string) => (e === 'FNB' ? 'F&B' : 'Manufaktur');
+const namaEntitas = (e: string) => (e === 'FNB' ? 'F&B' : e === 'SEWA' ? MODE_LABEL.SEWA : 'Manufaktur');
 
 // ---------- Baris laporan ----------
 

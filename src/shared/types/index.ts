@@ -23,6 +23,7 @@ export type UserRole =
   | 'Sales Agent'
   | 'Admin Agen'
   | 'Staff Admin Agen'
+  | 'Mekanik'
   | 'Pengelola UMKM';
 
 export interface SessionUser {

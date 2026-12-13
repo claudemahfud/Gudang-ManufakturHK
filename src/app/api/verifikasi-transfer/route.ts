@@ -4,7 +4,7 @@ import { requireAuthRole, ROLES_FINANCE_SETORAN, tolakMode } from '@/shared/lib/
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { daftarTransferSales, verifikasiTransfer } from '@/shared/lib/verifikasi-transfer';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
-import { modeNonUmkm } from '@/shared/lib/mode';
+import { modeModulUmum } from '@/shared/lib/mode';
 
 // GET  /api/verifikasi-transfer?divisi=&status=belum|semua : penerimaan Bank/QRIS yang dicatat sales
 // POST {divisi, referensi, akun, sales, hasil: cocok|tidak_ditemukan, catatan}
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
     const auth = await requireAuthRole(ROLES_FINANCE_SETORAN);
     if (!auth.authorized) return auth.response;
     const q = new URL(req.url).searchParams;
-    const divisi = modeNonUmkm(q.get('divisi'));
+    const divisi = modeModulUmum(auth.user, q.get('divisi'));
     if (!divisi) return tolakMode();
     const data = await daftarTransferSales(db, divisi, { status: q.get('status') === 'semua' ? 'semua' : 'belum' });
     return NextResponse.json({ success: true, data });
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     if (b.hasil !== 'cocok' && b.hasil !== 'tidak_ditemukan') throw new BusinessError('Hasil verifikasi tidak valid');
     if (!b.referensi || !b.akun || !b.sales) throw new BusinessError('Data transfer tidak lengkap');
     const username = String(auth.user?.username ?? '');
-    const divisi = modeNonUmkm(b.divisi);
+    const divisi = modeModulUmum(auth.user, b.divisi);
     if (!divisi) return tolakMode();
     const data = await db.transaction((tx) =>
       verifikasiTransfer(

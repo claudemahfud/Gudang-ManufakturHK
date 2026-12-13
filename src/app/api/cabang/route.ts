@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { masterCabang, logs } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_EXECUTIVE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_EXECUTIVE, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, eq, and, or } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { modeDiizinkan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/cabang
@@ -45,7 +46,9 @@ export async function GET(req: Request) {
     let list = await query;
 
     // Filter berdasarkan divisi jika diminta
-    if (divisiParam && divisiParam !== 'ALL') {
+    if (user?.divisiAssigned === 'SEWA') {
+      list = list.filter((c) => c.divisi === 'ALL' || c.divisi === 'SEWA');
+    } else if (divisiParam && divisiParam !== 'ALL') {
       list = list.filter((c) => c.divisi === 'ALL' || c.divisi === divisiParam);
     }
 
@@ -84,6 +87,11 @@ export async function POST(req: Request) {
     const { kodeCabang, namaCabang, divisi = 'ALL', alamat, telepon } = body;
     // Franchise = outlet F&B milik mitra yang membeli produk dari Dapur Pusat
     const tipe = body?.tipe === 'FRANCHISE' ? 'FRANCHISE' : 'CABANG';
+    if (divisi !== 'ALL' && !modeDiizinkan(user, divisi)) return tolakMode();
+    // posting() tidak menjurnal cabang franchise: Mode Persewaan selalu milik perusahaan sendiri
+    if (tipe === 'FRANCHISE' && (divisi === 'SEWA' || user?.divisiAssigned === 'SEWA')) {
+      return NextResponse.json({ success: false, message: 'Mode Persewaan tidak memakai cabang franchise' }, { status: 400 });
+    }
 
     if (!kodeCabang || !namaCabang) {
       return NextResponse.json(
@@ -114,7 +122,7 @@ export async function POST(req: Request) {
       .values({
         kodeCabang: cleanKode,
         namaCabang: cleanNama,
-        divisi: tipe === 'FRANCHISE' ? 'FNB' : divisi || 'ALL',
+        divisi: tipe === 'FRANCHISE' ? 'FNB' : user?.divisiAssigned === 'SEWA' ? 'SEWA' : divisi || 'ALL',
         tipe,
         alamat: alamat || null,
         telepon: telepon || null,

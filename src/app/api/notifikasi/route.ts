@@ -60,7 +60,8 @@ export async function GET(req: NextRequest) {
         });
       }
 
-      const [po] = (await db.execute(sql`
+      // PO Loading & diskon tidak punya kolom Mode dan bukan menu Persewaan
+      const [po] = divisi === 'SEWA' ? [] : (await db.execute(sql`
         SELECT COUNT(*)::int AS n, MIN(tanggal) AS tertua
         FROM po_loading WHERE status IN (${PO_STATUS.PROSES}, ${PO_STATUS.SEBAGIAN})
       `)) as unknown as Baris[];
@@ -186,7 +187,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    if (punyaRole(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Admin Salesman'])) {
+    if (divisi !== 'SEWA' && punyaRole(user, ['Administrator', 'Direktur Utama', 'Manager', 'Manager Umum', 'Admin Salesman'])) {
       const [dk] = (await db.execute(sql`
         SELECT COUNT(*)::int AS n, MAX(created_at) AS terbaru
         FROM diskon_request WHERE status = 'pending'

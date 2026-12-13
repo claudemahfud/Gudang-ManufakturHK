@@ -2,12 +2,13 @@
 // PAKET LANGGANAN & BATAS ADMINISTRATOR — tanpa impor server,
 // dipakai middleware (Edge), API, dan tampilan.
 // ============================================================
-import type { ModeUsaha } from './mode';
+import { ROLE_MEKANIK, type ModeUsaha } from './mode';
 
 export const MODE_LABEL: Record<ModeUsaha, string> = {
   MANUFAKTUR: 'Manufaktur',
   FNB: 'Food & Beverages',
   UMKM: 'Gudang UMKM',
+  SEWA: 'Persewaan Alat & Material',
 };
 
 export const MODES = Object.keys(MODE_LABEL) as ModeUsaha[];
@@ -23,6 +24,7 @@ export interface Fitur {
 const M: ModeUsaha = 'MANUFAKTUR';
 const F: ModeUsaha = 'FNB';
 const U: ModeUsaha = 'UMKM';
+const S: ModeUsaha = 'SEWA';
 
 export const FITUR: Fitur[] = [
   { id: 'promo', label: 'Promo, Kupon & Poin', mode: [F], jalur: ['/promo', '/api/fnb/promo', '/api/pos/promo'] },
@@ -35,11 +37,13 @@ export const FITUR: Fitur[] = [
     id: 'salesman', label: 'Salesman (Diskon, Monitor, Target)', mode: [M],
     jalur: ['/pengajuan-diskon', '/monitor-salesman', '/target-komisi', '/api/pengajuan-diskon', '/api/target-komisi'],
   },
-  { id: 'mutasi', label: 'Mutasi Antar Cabang', mode: [M, F], jalur: ['/mutasi-barang', '/api/mutasi-barang'] },
-  { id: 'akuntansi', label: 'Akuntansi (Jurnal, Neraca, Laporan)', mode: [M, F], jalur: ['/jurnal', '/neraca', '/laporan-keuangan', '/api/akuntansi'] },
-  { id: 'hutang-piutang', label: 'Hutang & Piutang', mode: [M, F, U], jalur: ['/hutang', '/piutang', '/api/hutang', '/api/piutang'] },
-  { id: 'laporan', label: 'Laporan Penjualan', mode: [M, F, U], jalur: ['/laporan-penjualan', '/api/laporan/penjualan', '/api/laporan-umkm'] },
-  { id: 'kas', label: 'Uang & Pengeluaran', mode: [U], jalur: ['/uang', '/pengeluaran', '/api/uang', '/api/pengeluaran'] },
+  { id: 'alat', label: 'Alat Sewa (Unit, Rencana Beli, Angsuran)', mode: [S], jalur: ['/alat', '/templat', '/api/alat', '/api/templat'] },
+  { id: 'rak', label: 'Rak, Opname Rak & QR', mode: [S], jalur: ['/rak', '/api/rak'] },
+  { id: 'mutasi', label: 'Mutasi Antar Cabang', mode: [M, F, S], jalur: ['/mutasi-barang', '/api/mutasi-barang'] },
+  { id: 'akuntansi', label: 'Akuntansi (Jurnal, Neraca, Laporan)', mode: [M, F, S], jalur: ['/jurnal', '/neraca', '/laporan-keuangan', '/api/akuntansi'] },
+  { id: 'hutang-piutang', label: 'Hutang & Piutang', mode: [M, F, U, S], jalur: ['/hutang', '/piutang', '/api/hutang', '/api/piutang'] },
+  { id: 'laporan', label: 'Laporan Penjualan', mode: [M, F, U, S], jalur: ['/laporan-penjualan', '/api/laporan/penjualan', '/api/laporan-umkm'] },
+  { id: 'kas', label: 'Uang & Pengeluaran', mode: [U, S], jalur: ['/uang', '/pengeluaran', '/api/uang', '/api/pengeluaran'] },
   { id: 'balancing', label: 'Stock Balancing', mode: [U], jalur: ['/stock-balancing', '/api/stock-balancing'] },
 ];
 
@@ -154,6 +158,7 @@ const SLUG_TERLARANG = new Set([
   'monitor-franchise', 'monitor-salesman', 'mutasi-barang', 'neraca', 'order-franchise', 'pengajuan-diskon', 'pengaturan-perusahaan',
   'pengeluaran', 'penjualan', 'piutang', 'po-loading', 'produk-terjual', 'produksi-dapur', 'profil-usaha', 'promo', 'retur-barang',
   'saldo-awal', 'setoran', 'stock-balancing', 'stok-kritis', 'suplier', 'supplier', 'surat-jalan', 'target-komisi', 'uang',
+  'sewa', 'alat', 'servis', 'rak', 'jadwal-kirim', 'templat', 'pindai', 'proyek',
   '_next', 'static', 'public', 'favicon.ico', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest',
 ]);
 
@@ -263,12 +268,22 @@ const OPERASIONAL = [
   'Agen', 'Sales Agent', 'Admin Agen', 'Staff Admin Agen',
 ];
 
-export const PILIHAN_MODE = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM'] as const;
+const PERSEWAAN = [...PIMPINAN, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', ROLE_MEKANIK, 'Salesman', 'Admin Salesman'];
+
+export const PILIHAN_MODE = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM', 'SEWA'] as const;
 export type PilihanMode = (typeof PILIHAN_MODE)[number];
 
 export function rolePerMode(mode: PilihanMode): string[] {
   if (mode === 'UMKM') return ['Pengelola UMKM'];
+  if (mode === 'SEWA') return PERSEWAAN;
   return mode === 'ALL' ? PIMPINAN : OPERASIONAL;
+}
+
+/** Alasan role dan divisi tidak cocok untuk Mode Persewaan, atau null bila cocok. */
+export function galatRoleSewa(role: string, divisi: string): string | null {
+  if (role === ROLE_MEKANIK && divisi !== 'SEWA') return 'Role Mekanik hanya untuk Mode Persewaan';
+  if (divisi === 'SEWA' && !PERSEWAAN.includes(role)) return `Role ${role} tidak dipakai di Mode Persewaan`;
+  return null;
 }
 
 // ---------- Administrator ----------

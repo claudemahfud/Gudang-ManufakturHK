@@ -1,11 +1,24 @@
 // ============================================================
 // MODE USAHA — satu-satunya penentu Mode (divisi / entitas).
 // Tanpa impor server, agar bisa dipakai middleware (Edge), API, dan tampilan.
-// MANUFAKTUR, FNB, dan UMKM adalah usaha terpisah: data & pembukuannya tidak bercampur.
+// MANUFAKTUR, FNB, UMKM, dan SEWA adalah usaha terpisah: data & pembukuannya tidak bercampur.
 // ============================================================
 
-export const MODE = ['MANUFAKTUR', 'FNB', 'UMKM'] as const;
+export const MODE = ['MANUFAKTUR', 'FNB', 'UMKM', 'SEWA'] as const;
 export type ModeUsaha = (typeof MODE)[number];
+
+
+/**
+ * Batas pemakaian barang & kontak bersama. MANUFAKTUR dan FNB berbagi master (UTAMA);
+ * UMKM dan SEWA masing-masing punya daftar sendiri.
+ */
+export type KelompokUsaha = 'UTAMA' | 'UMKM' | 'SEWA';
+export const kelompokUsaha = (mode: unknown): KelompokUsaha => (mode === 'UMKM' || mode === 'SEWA' ? mode : 'UTAMA');
+/** Nilai kolom divisi milik satu kelompok usaha. */
+export const divisiKelompok = (mode: unknown): ModeUsaha[] => {
+  const k = kelompokUsaha(mode);
+  return k === 'UTAMA' ? ['MANUFAKTUR', 'FNB'] : [k];
+};
 
 /** Pengelola usaha rumahan: hanya Mode UMKM, ditolak secara bawaan di luar daftar izinnya. */
 export const ROLE_UMKM = 'Pengelola UMKM';
@@ -13,9 +26,22 @@ export const ROLE_UMKM = 'Pengelola UMKM';
 /** Selain Pengelola UMKM, hanya role UTAMA ini (superuser, Direktur) yang boleh membuka Mode UMKM. */
 const ROLE_BOLEH_UMKM: readonly string[] = ['Administrator', 'Direktur Utama', ROLE_UMKM];
 
-/** Nilai kosong / tak dikenal dianggap MANUFAKTUR (perilaku data & klien lama). */
+/** Role UTAMA ber-divisi ALL yang boleh membuka Mode Persewaan. Administrator tidak membuka data usaha. */
+const ROLE_BOLEH_SEWA: readonly string[] = ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting'];
+
+/** Nilai yang dulu dipakai data & klien lama dan berarti MANUFAKTUR. */
+const NILAI_LAMA: readonly unknown[] = [undefined, null, '', 'ALL', 'SEMUA', 'HOLDING'];
+
+function kenaliMode(nilai: unknown): ModeUsaha | null {
+  if (NILAI_LAMA.includes(nilai)) return 'MANUFAKTUR';
+  return (MODE as readonly unknown[]).includes(nilai) ? (nilai as ModeUsaha) : null;
+}
+
+/** Nilai kosong / lama dianggap MANUFAKTUR. Nilai tak dikenal adalah kesalahan program: jangan masuk buku usaha lain. */
 export function modeDari(nilai: unknown): ModeUsaha {
-  return nilai === 'FNB' || nilai === 'UMKM' ? nilai : 'MANUFAKTUR';
+  const mode = kenaliMode(nilai);
+  if (!mode) throw new Error(`Mode usaha tidak dikenal: ${String(nilai)}`);
+  return mode;
 }
 
 /**
@@ -27,7 +53,18 @@ export function peranUmkmBerubah(peranToken: unknown, peranSekarang: unknown): b
   return peranToken !== peranSekarang && (terbatas.includes(peranToken) || terbatas.includes(peranSekarang));
 }
 
-type PemilikRole = { role?: string | null; roles?: readonly string[] | null } | null | undefined;
+/**
+ * Akun Persewaan dibatasi middleware memakai divisi di token. Bila divisi berpindah dari atau ke SEWA,
+ * token lama tidak boleh dipakai: wajib login ulang.
+ */
+export function sesiModeBerubah(divisiToken: unknown, divisiKini: unknown): boolean {
+  return divisiToken !== divisiKini && (divisiToken === 'SEWA' || divisiKini === 'SEWA');
+}
+
+export type PemilikRole =
+  | { role?: string | null; roles?: readonly string[] | null; divisiAssigned?: string | null }
+  | null
+  | undefined;
 
 /**
  * Mode yang boleh dipakai akun untuk sebuah permintaan; null = ditolak (403).
@@ -37,26 +74,40 @@ export function modeDiizinkan(user: PemilikRole, diminta: unknown): ModeUsaha | 
   if (user?.role === ROLE_UMKM) {
     return diminta === undefined || diminta === null || diminta === '' || diminta === 'UMKM' ? 'UMKM' : null;
   }
+  if (user?.divisiAssigned === 'SEWA') {
+    return diminta === undefined || diminta === null || diminta === '' || diminta === 'SEWA' ? 'SEWA' : null;
+  }
   if (diminta === 'UMKM') return user?.role && ROLE_BOLEH_UMKM.includes(user.role) ? 'UMKM' : null;
-  return modeDari(diminta);
+  if (diminta === 'SEWA') return user?.divisiAssigned === 'ALL' && ROLE_BOLEH_SEWA.includes(user.role ?? '') ? 'SEWA' : null;
+  return kenaliMode(diminta);
 }
 
 /**
  * Saringan untuk daftar data; null = ditolak (403). Tanpa pilihan Mode ('SEMUA' / 'ALL' / kosong)
- * berarti gabungan MANUFAKTUR + FNB: pembukuan UMKM tidak pernah ikut tercampur, untuk siapa pun.
+ * berarti gabungan MANUFAKTUR + FNB: pembukuan UMKM dan SEWA tidak pernah ikut tercampur, untuk siapa pun.
  */
 export function modeSaringan(user: PemilikRole, diminta: unknown): ModeUsaha[] | null {
   if (!diminta || diminta === 'SEMUA' || diminta === 'ALL') {
-    return user?.role === ROLE_UMKM ? ['UMKM'] : ['MANUFAKTUR', 'FNB'];
+    if (user?.role === ROLE_UMKM) return ['UMKM'];
+    return user?.divisiAssigned === 'SEWA' ? ['SEWA'] : ['MANUFAKTUR', 'FNB'];
   }
   const mode = modeDiizinkan(user, diminta);
   return mode ? [mode] : null;
 }
 
-/** Untuk modul yang tidak ada di menu UMKM (POS, mutasi, setoran, dst.); null = ditolak. */
+/**
+ * Untuk modul yang tidak ada di menu UMKM (POS, mutasi, setoran, dst.); null = ditolak.
+ * SEWA tertutup secara bawaan: modul yang juga dipakai Persewaan memakai modeModulUmum.
+ */
 export function modeNonUmkm(nilai: unknown): 'MANUFAKTUR' | 'FNB' | null {
-  if (nilai === 'UMKM') return null;
-  return nilai === 'FNB' ? 'FNB' : 'MANUFAKTUR';
+  const mode = kenaliMode(nilai);
+  return mode === 'MANUFAKTUR' || mode === 'FNB' ? mode : null;
+}
+
+/** Modul bersama Manufaktur, F&B, dan Persewaan (mutasi, biaya, setoran, verifikasi); null = ditolak. */
+export function modeModulUmum(user: PemilikRole, nilai: unknown): 'MANUFAKTUR' | 'FNB' | 'SEWA' | null {
+  const mode = modeDiizinkan(user, nilai);
+  return mode === 'UMKM' ? null : mode;
 }
 
 /**
@@ -83,9 +134,41 @@ const IZIN_UMKM: readonly string[] = [
   '/saldo-awal', '/api/saldo-awal',
 ];
 
-export function ruteUmkmDiizinkan(pathname: string): boolean {
+function dalamDaftar(pathname: string, daftar: readonly string[]): boolean {
   if (pathname === '/') return true; // hanya mengalihkan ke Beranda
   // berkas statis (ikon, manifest, service worker): bukan data
   if (!pathname.startsWith('/api/') && /\.(png|jpe?g|svg|webp|ico|json|webmanifest|js|css|txt|woff2?)$/i.test(pathname)) return true;
-  return IZIN_UMKM.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+  return daftar.some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }
+
+export const ruteUmkmDiizinkan = (pathname: string) => dalamDaftar(pathname, IZIN_UMKM);
+
+/** Role khusus Mode Persewaan. */
+export const ROLE_MEKANIK = 'Mekanik';
+
+// Rute yang boleh dipakai akun Persewaan; hak per role tetap dijaga ROUTE_ROLES (middleware) dan API.
+// Sama seperti IZIN_UMKM: rute baru masuk daftar hanya setelah server-nya menyaring Mode.
+const IZIN_MEKANIK: readonly string[] = [
+  '/profile', '/api/profile', '/select-mode',
+  '/dashboard', '/api/sewa/beranda',
+  '/alat', '/api/alat',
+  '/pindai', '/api/pindai',
+  '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang',
+];
+const IZIN_SEWA: readonly string[] = [
+  ...IZIN_MEKANIK,
+  '/rak', '/api/rak', '/templat', '/api/templat', '/api/proyek',
+  '/inventory', '/api/inventory',
+  '/barang-masuk', '/api/barang-masuk', '/barang-keluar', '/api/barang-keluar', '/barang-rusak', '/api/barang-rusak',
+  '/mutasi-barang', '/api/mutasi-barang', '/stok-kritis',
+  '/suplier', '/kontak', '/api/suppliers', '/api/kontak',
+  '/setoran', '/api/setoran', '/api/verifikasi-transfer',
+  '/biaya-operasional', '/api/biaya-operasional', '/laporan-operasional', '/api/laporan-operasional',
+  '/uang', '/api/uang', '/piutang', '/api/piutang', '/hutang', '/api/hutang',
+  '/jurnal', '/neraca', '/laporan-keuangan', '/api/akuntansi',
+  '/laporan-penjualan', '/api/laporan/penjualan', '/laporan-rusak-retur', '/api/laporan/rusak-retur',
+  '/cabang', '/pengaturan-perusahaan', '/api/pengaturan',
+];
+
+export const ruteSewaDiizinkan = (pathname: string, role: string | null | undefined) =>
+  dalamDaftar(pathname, role === ROLE_MEKANIK ? IZIN_MEKANIK : IZIN_SEWA);
