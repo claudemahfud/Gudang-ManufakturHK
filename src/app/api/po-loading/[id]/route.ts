@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { poLoading, poLoadingItems, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { PO_STATUS } from '@/shared/lib/po-status';
 
@@ -25,7 +25,7 @@ export async function GET(
     const [header] = await db
       .select()
       .from(poLoading)
-      .where(eq(poLoading.id, id))
+      .where(and(eq(poLoading.id, id), ne(poLoading.divisi, 'SEWA')))
       .limit(1);
 
     if (!header) {
@@ -69,7 +69,7 @@ export async function PUT(
     }
 
     const updated = await db.transaction(async (tx) => {
-      const [current] = await tx.select().from(poLoading).where(eq(poLoading.id, id)).for('update').limit(1);
+      const [current] = await tx.select().from(poLoading).where(and(eq(poLoading.id, id), ne(poLoading.divisi, 'SEWA'))).for('update').limit(1);
       if (!current) throw new BusinessError('PO tidak ditemukan', 404);
       if (current.status === PO_STATUS.SELESAI) throw new BusinessError('PO sudah selesai diterima dan tidak bisa dibatalkan.');
       if (current.status === PO_STATUS.BATAL) return current;
@@ -106,7 +106,7 @@ export async function DELETE(
     const user = authResult.user?.name || authResult.user?.username || 'System';
 
     await db.transaction(async (tx) => {
-      const [po] = await tx.select().from(poLoading).where(eq(poLoading.id, id)).for('update').limit(1);
+      const [po] = await tx.select().from(poLoading).where(and(eq(poLoading.id, id), ne(poLoading.divisi, 'SEWA'))).for('update').limit(1);
       if (!po) throw new BusinessError('PO tidak ditemukan', 404);
 
       // Barang PO yang sudah diterima tercatat di Barang Masuk & stok: PO-nya wajib tetap ada

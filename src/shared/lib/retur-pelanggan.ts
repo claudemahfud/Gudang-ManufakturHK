@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import {
   barangKeluar,
@@ -16,7 +16,7 @@ import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/s
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { AKUN, akunKas, balikJurnal, entitasDari, posting } from '@/shared/lib/jurnal';
 import { saldoSales } from '@/shared/lib/setoran';
-import { modeNonUmkm } from '@/shared/lib/mode';
+import { divisiKelompok, kelompokUsaha, type KelompokUsaha } from '@/shared/lib/mode';
 import { dibuatSaatDipesan } from '@/shared/lib/menu-fnb';
 
 // ============================================================
@@ -58,10 +58,10 @@ function faktorFaktur(f: { subtotal: string; grandTotal: string; ongkir: string 
 }
 
 /** Baris faktur yang masih bisa diretur (qty dalam pcs). */
-export async function barisReturFaktur(ex: Executor, noFaktur: string) {
+export async function barisReturFaktur(ex: Executor, noFaktur: string, kelompok: Exclude<KelompokUsaha, 'UMKM'> = 'UTAMA') {
   const [f] = await ex.select().from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);
-  // Mode UMKM dan SEWA tidak punya Retur Pelanggan: fakturnya tidak boleh tersentuh dari modul ini
-  if (!f || !modeNonUmkm(f.divisi)) throw new BusinessError('Faktur tidak ditemukan', 404);
+  // Faktur kelompok usaha lain diperlakukan seperti tidak ada; UMKM tidak punya Retur Pelanggan
+  if (!f || kelompokUsaha(f.divisi) !== kelompok) throw new BusinessError('Faktur tidak ditemukan', 404);
   const faktor = faktorFaktur(f);
 
   const jual = await ex
@@ -91,7 +91,8 @@ export async function barisReturFaktur(ex: Executor, noFaktur: string) {
       qtyTerjual,
       qtySudahRetur,
       qtyBisaRetur: Math.max(0, qtyTerjual - qtySudahRetur),
-      nilaiPerPcs: qtyTerjual > 0 ? rp(((Number(j.total) || 0) / qtyTerjual) * faktor) : 0,
+      // Persewaan: satuan dasar bisa sangat kecil (liter, kg), jadi pembulatan hanya di nilai akhirnya
+      nilaiPerPcs: qtyTerjual > 0 ? (kelompok === 'SEWA' ? (n: number) => n : rp)(((Number(j.total) || 0) / qtyTerjual) * faktor) : 0,
     };
   });
   return { faktur: f, baris };
@@ -119,11 +120,11 @@ export async function pemegangKasFaktur(ex: Executor, noFaktur: string, divisi: 
 }
 
 /** Faktur terbaru untuk dipilih sebagai asal retur (bukan faktur order franchise). */
-export async function daftarFakturRetur(ex: Executor, cari: string | null, limit = 50) {
+export async function daftarFakturRetur(ex: Executor, cari: string | null, limit = 50, kelompok: Exclude<KelompokUsaha, 'UMKM'> = 'UTAMA') {
   const q = cari?.trim();
   const syarat = [
     sql`NOT EXISTS (SELECT 1 FROM ${orderFranchise} o WHERE o.no_faktur = ${fakturPenjualan.noFaktur})`,
-    sql`${fakturPenjualan.divisi} NOT IN ('UMKM', 'SEWA')`,
+    inArray(fakturPenjualan.divisi, divisiKelompok(kelompok)),
     q ? sql`(${fakturPenjualan.noFaktur} ILIKE ${'%' + q + '%'} OR ${fakturPenjualan.pelanggan} ILIKE ${'%' + q + '%'})` : undefined,
   ].filter(Boolean);
   return ex
@@ -167,7 +168,7 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
   if (p.kondisi !== 'layak' && p.kondisi !== 'rusak') throw new BusinessError('Kondisi barang retur tidak valid');
 
   const [inv] = await tx
-    .select({ namaBarang: inventory.namaBarang, hargaBeli: inventory.hargaBeli, divisi: inventory.divisi, metodeStok: inventory.metodeStok })
+    .select({ namaBarang: inventory.namaBarang, hargaBeli: inventory.hargaBeli, divisi: inventory.divisi, metodeStok: inventory.metodeStok, satuanDasar: inventory.satuanDasar })
     .from(inventory)
     .where(eq(inventory.sku, p.sku))
     .limit(1);
@@ -176,6 +177,8 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
     throw new BusinessError('Menu yang dibuat saat dipesan tidak bisa masuk stok lagi. Pilih kondisi rusak.');
   }
 
+  const kelompok = kelompokUsaha(p.divisi) === 'SEWA' ? 'SEWA' : 'UTAMA';
+  const satuan = inv.satuanDasar || 'pcs';
   let pelanggan = p.pelanggan?.trim() || '';
   let cabang = p.cabang;
   let divisi = p.divisi || inv.divisi;
@@ -193,12 +196,12 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
     const [ord] = await tx.select({ id: orderFranchise.id }).from(orderFranchise).where(eq(orderFranchise.noFaktur, p.noFaktur)).limit(1);
     if (ord) throw new BusinessError('Retur dari outlet franchise belum didukung lewat Barang Masuk');
 
-    const { baris } = await barisReturFaktur(tx, p.noFaktur);
+    const { baris } = await barisReturFaktur(tx, p.noFaktur, kelompok);
     const b = baris.find((x) => x.sku === p.sku);
     if (!b) throw new BusinessError(`SKU ${p.sku} tidak ada di faktur ${p.noFaktur}`);
     if (p.qty > b.qtyBisaRetur) {
       throw new BusinessError(
-        `Qty retur ${p.qty} melebihi sisa yang bisa diretur (${b.qtyBisaRetur} dari ${b.qtyTerjual} pcs terjual)`
+        `Qty retur ${p.qty} melebihi sisa yang bisa diretur (${b.qtyBisaRetur} dari ${b.qtyTerjual} ${satuan} terjual)`
       );
     }
 
@@ -238,7 +241,7 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
       })
       .where(eq(fakturPenjualan.noFaktur, p.noFaktur));
 
-    const catatan = `Retur ${p.qty} pcs ${p.sku}${p.alasan ? `: ${p.alasan}` : ''}`;
+    const catatan = `Retur ${p.qty} ${satuan} ${p.sku}${p.alasan ? `: ${p.alasan}` : ''}`;
     if (potong > 0) {
       await tx.insert(piutangMutasi).values({
         noFaktur: p.noFaktur, jenis: 'retur', tanggal: p.tanggal, jumlah: String(potong),
@@ -271,19 +274,22 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
     }
   }
 
-  await wajibSkuMode(tx, p.sku, 'MANUFAKTUR'); // retur pelanggan bukan menu UMKM
+  await wajibSkuMode(tx, p.sku, kelompok === 'SEWA' ? 'SEWA' : 'MANUFAKTUR'); // retur pelanggan bukan menu UMKM
 
   const keterangan = `Retur pelanggan ${pelanggan}${p.noFaktur ? ` faktur ${p.noFaktur}` : ''}${p.alasan ? `: ${p.alasan}` : ''}`;
   let barangMasukId: string | null = null;
   let barangRusakId: string | null = null;
 
+  const langsung = p.kondisi === 'layak' ? await hppLangsung(tx, p.noFaktur, p.sku) : null;
+  const hppSatuan = langsung ?? (Number(inv.hargaBeli) || 0);
   if (p.kondisi === 'layak') {
+    if (langsung !== null) await campurHpp(tx, p.sku, p.qty, langsung);
     // Barang kembali dengan HPP yang sama: harga rata-rata tidak berubah, bukan hutang/kas pembelian
-    const hpp = rp(Number(inv.hargaBeli) || 0);
+    const hpp = rp(hppSatuan);
     const [bm] = await tx
       .insert(barangMasuk)
       .values({
-        tanggal: p.tanggal, sku: p.sku, namaBarang: inv.namaBarang, qty: p.qty, satuan: 'pcs',
+        tanggal: p.tanggal, sku: p.sku, namaBarang: inv.namaBarang, qty: p.qty, satuan,
         hargaBeli: String(hpp), totalBeli: String(rp(hpp * p.qty)), supplier: pelanggan,
         noFaktur: p.noFaktur, skemaBayar: 'retur', jenis: 'RETUR_PELANGGAN', divisi, cabang, keterangan, createdBy: user,
       })
@@ -301,7 +307,7 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
   const noRetur = await nomorUrut(tx, 'RTRN');
   // Jurnal: retur penjualan (+ PPN keluaran berkurang) = potong piutang + uang dikembalikan;
   // barang layak kembali ke persediaan senilai HPP. Barang rusak: HPP-nya tetap jadi biaya.
-  const hppKembali = p.kondisi === 'layak' ? rp((Number(inv.hargaBeli) || 0) * p.qty) : 0;
+  const hppKembali = p.kondisi === 'layak' ? rp(hppSatuan * p.qty) : 0;
   await posting(tx, {
     tanggal: p.tanggal,
     divisi,
@@ -335,7 +341,7 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
     user,
     aksi: 'RETUR_PELANGGAN',
     detail:
-      `Retur ${p.sku} x${p.qty} pcs dari ${pelanggan}${p.noFaktur ? ` (faktur ${p.noFaktur})` : ''}, ` +
+      `Retur ${p.sku} x${p.qty} ${satuan} dari ${pelanggan}${p.noFaktur ? ` (faktur ${p.noFaktur})` : ''}, ` +
       `${p.kondisi === 'layak' ? `masuk stok ${cabang}` : 'dicatat rusak'}` +
       (potong > 0 ? `, potong piutang ${rupiah(potong)}` : '') +
       (refund > 0 ? `, refund ${rupiah(refund)} (${p.metodeRefund}${pemegang ? `, uang ${pemegang.nama}` : ''})` : ''),
@@ -356,6 +362,8 @@ export async function batalkanReturPelanggan(tx: Tx, returId: string, user: stri
   if (!returTerkelola(r)) throw new BusinessError('Retur ini bukan retur pelanggan dari Barang Masuk');
 
   if (r.barangMasukId) {
+    const langsung = await hppLangsung(tx, r.noFaktur, r.sku);
+    if (langsung !== null) await campurHpp(tx, r.sku, -r.qty, langsung);
     await tx.delete(barangMasuk).where(eq(barangMasuk.id, r.barangMasukId));
     try {
       await decrementStock(tx, r.sku, r.qty, r.cabang);
@@ -417,6 +425,23 @@ export async function batalkanReturPelanggan(tx: Tx, returId: string, user: stri
       (refund > 0 ? `, refund ${rupiah(refund)} dibalik` : ''),
   });
   return r;
+}
+
+/** Harga pokok per satuan bila barang ini dikirim pabrik langsung (Persewaan): HPP rata-rata gudang tidak pernah memuatnya. */
+async function hppLangsung(tx: Tx, noFaktur: string | null, sku: string): Promise<number | null> {
+  if (!noFaktur) return null;
+  const [k] = await tx.select({ hpp: sql<number>`SUM(${barangKeluar.hpp})::float8`, qty: sql<number>`SUM(${barangKeluar.qty})::float8` }).from(barangKeluar)
+    .where(and(eq(barangKeluar.trxId, noFaktur), eq(barangKeluar.sku, sku), eq(barangKeluar.langsung, true)));
+  return k?.qty ? (Number(k.hpp) || 0) / Number(k.qty) : null;
+}
+
+/** Barang kiriman langsung masuk (+) atau keluar (-) gudang: HPP rata-rata ikut harga pabriknya. Dipanggil sebelum stok berubah. */
+async function campurHpp(tx: Tx, sku: string, qty: number, hpp: number) {
+  const [i] = await tx.select({ stok: inventory.stok, hargaBeli: inventory.hargaBeli }).from(inventory).where(eq(inventory.sku, sku)).for('update').limit(1);
+  const stok = Math.max(0, i?.stok ?? 0);
+  if (!i || stok + qty <= 0) return;
+  const baru = (stok * (Number(i.hargaBeli) || 0) + qty * hpp) / (stok + qty);
+  await tx.update(inventory).set({ hargaBeli: String(rp(Math.max(0, baru))) }).where(eq(inventory.sku, sku));
 }
 
 /** Faktur yang punya retur tidak boleh dibatalkan utuh (stok & uang retur akan terhitung dua kali). */

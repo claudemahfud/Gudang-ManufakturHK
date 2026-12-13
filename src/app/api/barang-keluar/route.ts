@@ -108,6 +108,8 @@ export async function POST(req: Request) {
     const body = await req.json();
     const divisi = modeDiizinkan(authResult.user, body.divisi);
     if (!divisi) return tolakMode();
+    // Persewaan memeriksa harga bertingkat dan batas kredit: penjualan hanya lewat /api/material/jual
+    if (divisi === 'SEWA') throw new BusinessError('Muat ulang halaman, lalu buat faktur lewat formulir penjualan yang baru');
     const { items } = body;
     const pelanggan = typeof body.pelanggan === 'string' ? body.pelanggan.trim() : '';
     const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);

@@ -28,6 +28,9 @@ import { LABEL_METODE, LABEL_STATUS, type MetodeBayar, type StatusFaktur } from 
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { useDivision } from '@/shared/context/DivisionContext';
+import FormJual, { type HasilJual } from '@/views/material/FormJual';
+import { HasilKirim } from '@/views/material/PenjualanMaterial';
+import { tulisJumlah } from '@/shared/lib/material-hitung';
 import { kirimWhatsApp, unduhStruk } from '@/views/penjualan/struk';
 
 // ============================================================
@@ -43,6 +46,9 @@ interface ItemKeluar {
   namaBarang: string;
   qty: number;
   satuan: string;
+  /** Jumlah dan satuan yang diketik (Persewaan); kosong untuk Mode lain. */
+  qtyInput?: number | null;
+  satuanInput?: string | null;
   hargaJual: string | null;
   total: string | null;
   pelanggan: string | null;
@@ -57,7 +63,7 @@ export default function BarangKeluar() {
   // SECTION: State & Hooks
   // ============================================================
   const { division, isUmkm, isSewa } = useDivision();
-  const [ambilDari, setAmbilDari] = useState<string | null>(null); // Persewaan: rak asal barang faktur terakhir
+  const [hasilJual, setHasilJual] = useState<HasilJual | null>(null); // Persewaan: nomor dokumen dan rak asal
   const [data, setData] = useState<ItemKeluar[]>([]);
   const [inventoryList, setInventoryList] = useState<InventoryOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,7 +190,7 @@ export default function BarangKeluar() {
     }
   };
 
-  const viewInvoice = async (trxId: string) => {
+  const viewInvoice = async (trxId: string, suratJalan = false) => {
     try {
       const res = await fetch(`/api/barang-keluar/invoice/${trxId}`);
       const json = await res.json();
@@ -202,6 +208,7 @@ export default function BarangKeluar() {
           ppn: string;
           ongkir: string;
           grandTotal: string;
+          noSj: string | null;
           metodeBayar: MetodeBayar;
           dibayar: string;
           sisaPiutang: string;
@@ -210,16 +217,17 @@ export default function BarangKeluar() {
         } | null;
         const n = (v: string | null | undefined) => Number(v) || 0;
         setSelectedDocument({
-          type: 'faktur_penjualan',
-          nomor: f?.noFaktur || json.data.trxId || `INV-${trxId}`,
+          type: suratJalan ? 'surat_jalan' : 'faktur_penjualan',
+          ...(isSewa ? { divisi: 'SEWA', noFakturRef: suratJalan ? f?.noFaktur : f?.noSj, ...(suratJalan ? {} : { judul: 'FAKTUR PENJUALAN', subjudul: 'TAGIHAN PENJUALAN MATERIAL' }) } : {}),
+          nomor: (suratJalan && f?.noSj) || f?.noFaktur || json.data.trxId || `INV-${trxId}`,
           tanggal: json.data.tanggal,
           pihakTerkaitLabel: 'Pelanggan / Toko:',
           pihakTerkaitNama: json.data.pelanggan || 'Pelanggan Grosir B2B',
           kontakInfo: f ? [f.alamat, f.telepon].filter(Boolean).join(' · ') || null : 'Penjualan Saluran B2B / Grosir',
           petugasLabel: 'Salesman / Sales:',
           petugasNama: json.data.salesman || json.data.createdBy || 'Admin Penjualan',
-          skemaBayar: f ? LABEL_METODE[f.metodeBayar] : null,
-          jatuhTempo: f && n(f.sisaPiutang) > 0 ? f.jatuhTempo : null,
+          skemaBayar: f && !suratJalan ? LABEL_METODE[f.metodeBayar] : null,
+          jatuhTempo: f && !suratJalan && n(f.sisaPiutang) > 0 ? f.jatuhTempo : null,
           ringkasan: f
             ? [
                 { label: 'Subtotal', nilai: n(f.subtotal) },
@@ -234,24 +242,24 @@ export default function BarangKeluar() {
           items: (json.data.items || []).map((it: any) => ({
             sku: it.sku,
             namaBarang: it.namaBarang,
-            qty: it.qty,
+            qty: it.qtyInput ?? it.qty,
             satuan: it.satuan || 'pcs',
-            harga: Number(it.hargaJual) || 0,
+            harga: it.qtyInput ? Number(it.total) / it.qtyInput : Number(it.hargaJual) || 0,
             total: Number(it.total) || (Number(it.qty) * Number(it.hargaJual || 0)),
             keterangan:
               [
                 // Rincian karton dari isi per karton di master barang (qty tersimpan dalam pcs)
                 (() => {
                   const isi = isiKarton(inventoryList.find((p) => p.sku === it.sku));
-                  return isi && it.qty >= isi ? `= ${formatStok(it.qty, true, isi)}` : '';
+                  return !isSewa && isi && it.qty >= isi ? `= ${formatStok(it.qty, true, isi)}` : '';
                 })(),
                 it.diskon && Number(it.diskon) > 0 ? `Diskon: ${it.diskon}%` : '',
               ]
                 .filter(Boolean)
                 .join(' · ') || undefined,
           })),
-          totalNilai: f ? n(f.grandTotal) : Number(json.data.total) || 0,
-          catatan: f?.catatan || 'Barang telah diperiksa dan diserahkan dalam kondisi baik & lengkap. Faktur sah B2B.',
+          totalNilai: suratJalan ? null : f ? n(f.grandTotal) : Number(json.data.total) || 0,
+          catatan: f?.catatan || (isSewa ? 'Barang diterima dalam kondisi baik dan jumlahnya sesuai.' : 'Barang telah diperiksa dan diserahkan dalam kondisi baik & lengkap. Faktur sah B2B.'),
         });
       } else {
         showToast('Faktur tidak ditemukan', 'error');
@@ -396,9 +404,9 @@ export default function BarangKeluar() {
             <Truck className="w-3.5 h-3.5" />
             <span>Distribusi &amp; Pengeluaran Barang</span>
           </div>
-          <h1 className="judul-utama">{isUmkm ? 'Penjualan' : 'Barang Keluar & Faktur Penjualan'}</h1>
+          <h1 className="judul-utama">{isUmkm || isSewa ? 'Penjualan' : 'Barang Keluar & Faktur Penjualan'}</h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
-            {isUmkm ? 'Catat penjualan tunai, transfer, QRIS, atau ngebon. Stok dan uang tercatat otomatis.' : 'Faktur penjualan grosir ke pelanggan: stok keluar, pembayaran & piutang tercatat otomatis'}
+            {isUmkm ? 'Catat penjualan tunai, transfer, QRIS, atau ngebon. Stok dan uang tercatat otomatis.' : isSewa ? 'Penjualan material. Stok, uang, dan piutang tercatat otomatis.' : 'Faktur penjualan grosir ke pelanggan: stok keluar, pembayaran & piutang tercatat otomatis'}
           </p>
         </div>
 
@@ -408,17 +416,12 @@ export default function BarangKeluar() {
             <TombolIkon ikon={FileText} label="Ekspor PDF (A4 Landscape)" onClick={handleExportPdfA4} warna="slate" />
           </GrupIkon>
           <TombolUtama ikon={Plus} onClick={() => setIsModalOpen(true)}>
-            {isUmkm ? 'Jual Barang' : 'Buat Faktur Penjualan'}
+            {isUmkm || isSewa ? 'Jual Barang' : 'Buat Faktur Penjualan'}
           </TombolUtama>
         </AksiHeader>
       </header>
 
-      {ambilDari && (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-950">
-          <p><strong>Ambil dari:</strong> {ambilDari}</p>
-          <button type="button" onClick={() => setAmbilDari(null)} className="h-11 shrink-0 rounded-xl px-4 text-sm font-bold text-emerald-900 hover:bg-emerald-100">Tutup</button>
-        </div>
-      )}
+      {hasilJual && <HasilKirim hasil={hasilJual} tutup={() => setHasilJual(null)} />}
 
       {/* 2. Channel Switcher Tabs (Semantic <nav>) */}
       <nav aria-label="Tab Saluran Distribusi" className={isUmkm || isSewa ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
@@ -575,7 +578,7 @@ export default function BarangKeluar() {
                       <div className="text-xs font-mono text-gray-400">{row.sku}</div>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-amber-700 whitespace-nowrap">
-                      -{row.qty} {row.satuan}
+                      -{row.qtyInput ? tulisJumlah(row.qtyInput, row.satuanInput || row.satuan) : `${row.qty} ${row.satuan}`}
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-gray-800 whitespace-nowrap">
                       {formatRupiah(row.total)}
@@ -587,6 +590,11 @@ export default function BarangKeluar() {
                       >
                         {isUmkm ? 'Lihat' : 'Faktur'}
                       </button>
+                      {isSewa && (
+                        <button type="button" onClick={() => viewInvoice(row.trxId, true)} className="text-slate-700 hover:text-slate-900 text-xs font-semibold px-2 py-1 rounded hover:bg-slate-100 transition mr-1">
+                          Surat Jalan
+                        </button>
+                      )}
                       {isUmkm && (
                         <>
                           <button type="button" onClick={() => aksiStruk(unduhStruk, row.trxId)} className="text-slate-700 hover:text-slate-900 text-xs font-semibold px-2 py-1 rounded hover:bg-slate-100 transition mr-1">
@@ -620,14 +628,24 @@ export default function BarangKeluar() {
       </section>
 
       {/* Modal Faktur Penjualan */}
-      {isModalOpen && (
+      {isModalOpen && isSewa && (
+        <FormJual
+          ragam="jual"
+          tutup={() => setIsModalOpen(false)}
+          selesai={(h) => {
+            setIsModalOpen(false);
+            setHasilJual(h);
+            fetchData();
+          }}
+        />
+      )}
+      {isModalOpen && !isSewa && (
         <FormFakturPenjualan
           inventoryList={inventoryList}
           onClose={() => setIsModalOpen(false)}
           notify={showToast}
-          onSaved={(noFaktur, ambil) => {
+          onSaved={(noFaktur) => {
             setIsModalOpen(false);
-            setAmbilDari(ambil?.length ? ambil.map((a) => `${a.namaBarang}: ${a.kode} (${a.qty.toLocaleString('id-ID')})`).join(', ') : null);
             fetchData();
             fetchInventory();
             viewInvoice(noFaktur);

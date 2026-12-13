@@ -12,7 +12,7 @@ import { keWebp } from '@/shared/lib/webp';
 import { modeDiizinkan, modeModulUmum, modeSaringan } from '@/shared/lib/mode';
 
 /** Harga modal hanya dikirim ke role yang boleh melihatnya. */
-const tanpaModal = (baris: typeof barangMasuk.$inferSelect) => ({ ...baris, hargaBeli: null, totalBeli: null });
+const tanpaModal = (baris: typeof barangMasuk.$inferSelect) => ({ ...baris, hargaBeli: null, totalBeli: null, ppn: null });
 
 // ============================================================
 // API: /api/barang-masuk
@@ -107,8 +107,10 @@ export async function POST(req: Request) {
     // Jenis Retur Pelanggan: stok/rusak, piutang, refund & retur tercatat dalam satu transaksi
     if (body?.jenis === 'RETUR_PELANGGAN') {
       if (!modeModulUmum(authResult.user, divisiToSave)) return tolakMode();
-      return await postReturPelanggan(body, authResult.user);
+      return await postReturPelanggan(divisiToSave === 'SEWA' ? { ...body, divisi: 'SEWA' } : body, authResult.user);
     }
+    // Persewaan punya satuan, sertifikat, dan PPN sendiri: pembelian hanya lewat /api/material/terima
+    if (divisiToSave === 'SEWA') throw new BusinessError('Muat ulang halaman, lalu catat lewat formulir Barang Masuk yang baru');
 
     const {
       tanggal,

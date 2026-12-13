@@ -5,10 +5,10 @@ import { ditolakPaket, PILIHAN_MODE, rolePerMode, slugTerlarang } from '@/shared
 import { rapikanRoleTambahan } from '@/shared/lib/auth/roles';
 
 test('akun Persewaan ditolak di luar daftar izin', () => {
-  for (const r of ['/pos', '/api/pos/pesanan', '/api/fnb/hpp', '/api/franchise/order', '/api/uang-rahasia', '/api/logs', '/api/users', '/surat-jalan', '/api/po-loading', '/api/retur-pelanggan', '/admin', '/api/rak-lain']) {
+  for (const r of ['/pos', '/api/pos/pesanan', '/api/fnb/hpp', '/api/franchise/order', '/api/uang-rahasia', '/api/logs', '/api/users', '/surat-jalan', '/api/po-loading', '/api/pengajuan-diskon', '/admin', '/api/rak-lain']) {
     assert.equal(ruteSewaDiizinkan(r, 'Salesman'), false, r);
   }
-  for (const r of ['/', '/rak', '/api/rak', '/api/rak/G1-A-01-1-01', '/inventory', '/barang-masuk', '/barang-keluar', '/mutasi-barang', '/setoran', '/api/notifikasi', '/api/pengaturan/identitas', '/profile', '/ikon.png']) {
+  for (const r of ['/', '/rak', '/api/rak', '/api/rak/G1-A-01-1-01', '/inventory', '/barang-masuk', '/barang-keluar', '/mutasi-barang', '/setoran', '/api/notifikasi', '/api/pengaturan/identitas', '/api/retur-pelanggan', '/api/material/jual', '/pengajuan-diskon', '/profile', '/ikon.png']) {
     assert.equal(ruteSewaDiizinkan(r, 'Kepala Gudang'), true, r);
   }
   for (const r of ['/piutang', '/uang', '/api/uang', '/hutang']) assert.equal(ruteSewaDiizinkan(r, 'Finance & Accounting'), true, r);
@@ -18,7 +18,7 @@ test('Mekanik hanya alat dan pindai', () => {
   for (const r of ['/dashboard', '/alat', '/alat/EXC-001', '/api/alat', '/api/sewa/beranda', '/pindai/EXC-001', '/api/pindai/EXC-001', '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang', '/profile', '/api/profile']) {
     assert.equal(ruteSewaDiizinkan(r, 'Mekanik'), true, r);
   }
-  for (const r of ['/uang', '/api/uang', '/hutang', '/inventory', '/api/inventory', '/jurnal', '/api/biaya-operasional', '/api/suppliers', '/api/pengaturan']) {
+  for (const r of ['/uang', '/api/uang', '/hutang', '/inventory', '/api/inventory', '/jurnal', '/api/biaya-operasional', '/api/suppliers', '/api/pengaturan', '/api/material/barang', '/pengajuan-diskon']) {
     assert.equal(ruteSewaDiizinkan(r, 'Mekanik'), false, r);
   }
 });

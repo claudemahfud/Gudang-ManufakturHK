@@ -53,6 +53,7 @@ import {
   Store,
   MonitorDot,
   LogOut,
+  BadgePercent,
 } from 'lucide-react';
 import { ditolakPaket } from '@/shared/lib/langganan';
 import { getIdentitasPerusahaan, IDENTITAS_BERUBAH, type IdentitasPerusahaan } from '@/shared/lib/identitas-perusahaan';
@@ -369,11 +370,12 @@ const MENU_SEWA: ParentMenuItem[] = [
   { id: 's-pindai', title: 'Pindai QR', icon: QrCode, href: ROUTES.PINDAI },
   { id: 's-alat', title: 'Alat', icon: Construction, href: ROUTES.ALAT, roles: [...R_UANG, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Mekanik'] },
   {
-    id: 's-material', title: 'Material', icon: Package, roles: R_JUAL,
+    id: 's-material', title: 'Material', icon: Package, roles: [...R_JUAL, 'Finance & Accounting'],
     items: [
-      { label: 'Penjualan', icon: ShoppingBag, href: ROUTES.BARANG_KELUAR, roles: R_JUAL },
-      { label: 'Barang Masuk', icon: ArrowDownToLine, href: ROUTES.BARANG_MASUK, roles: R_GUDANG },
-      { label: 'Master Barang', icon: Boxes, href: ROUTES.INVENTORY, roles: R_JUAL },
+      { label: 'Penjualan', icon: ShoppingBag, href: ROUTES.BARANG_KELUAR, roles: [...R_JUAL, 'Finance & Accounting'] },
+      { label: 'Barang Masuk', icon: ArrowDownToLine, href: ROUTES.BARANG_MASUK, roles: [...R_GUDANG, 'Finance & Accounting'] },
+      { label: 'Master Barang', icon: Boxes, href: ROUTES.INVENTORY, roles: [...R_JUAL, 'Finance & Accounting'] },
+      { label: 'Pengajuan Harga', icon: BadgePercent, href: ROUTES.PENGAJUAN_DISKON, roles: [...R_PIMPINAN, 'Salesman', 'Admin Salesman'] },
       { label: 'Barang Rusak', icon: AlertTriangle, href: ROUTES.BARANG_RUSAK, roles: R_GUDANG },
     ],
   },

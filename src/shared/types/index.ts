@@ -52,6 +52,8 @@ export interface InventoryItem {
   supplier?: string | null;
   settingPcs: number;
   pakaiKarton: boolean;
+  /** Satuan stok Mode Persewaan; kosong = pcs. */
+  satuanDasar?: string | null;
   stokMinimum?: number | null;
   keterangan?: string | null;
   divisi?: 'MANUFAKTUR' | 'FNB';

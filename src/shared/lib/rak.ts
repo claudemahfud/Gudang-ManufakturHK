@@ -113,6 +113,13 @@ async function peringatanBeban(tx: Tx, l: Lokasi): Promise<string | null> {
   return kg > l.bebanMaksKg ? `Beban tingkat ini ${angka(kg)} kg dari batas ${angka(l.bebanMaksKg)} kg` : null;
 }
 
+/** Tumpukan satu barang di satu alamat dibanding batasnya (mis. semen paling banyak 10 sak). */
+async function peringatanTaruh(tx: Tx, l: Lokasi, inv: typeof inventory.$inferSelect): Promise<string | null> {
+  const [isi] = await tx.select({ qty: stokRak.qty }).from(stokRak).where(and(eq(stokRak.sku, inv.sku), eq(stokRak.lokasiKode, l.kode))).limit(1);
+  const tumpukan = inv.tumpukanMaks && isi && isi.qty > inv.tumpukanMaks ? `${inv.namaBarang} di ${l.kode} ${angka(isi.qty)} dari batas ${angka(inv.tumpukanMaks)} ${inv.satuanDasar || 'pcs'}` : null;
+  return [await peringatanBeban(tx, l), tumpukan].filter(Boolean).join('. ') || null;
+}
+
 function wajibQty(qty: number) {
   if (!Number.isInteger(qty) || qty < 1 || qty > 1e9) throw new BusinessError('Jumlah harus angka bulat lebih dari 0');
 }
@@ -125,7 +132,7 @@ export async function tempatkan(tx: Tx, p: { sku: string; kode: string; qty: num
   if (p.qty > belum) throw new BusinessError(`${inv.namaBarang} yang belum ditempatkan hanya ${angka(Math.max(0, belum))}`);
   await tambahIsi(tx, p.sku, l.kode, p.qty);
   await tx.insert(logs).values({ user: p.user, aksi: 'TEMPATKAN_RAK', detail: `${inv.namaBarang} ${angka(p.qty)} ke ${l.kode}` });
-  return { peringatanBeban: await peringatanBeban(tx, l) };
+  return { peringatanBeban: await peringatanTaruh(tx, l, inv) };
 }
 
 export async function pindahRak(tx: Tx, p: { sku: string; dari: string; ke: string; qty: number; user: string }): Promise<{ peringatanBeban: string | null }> {
@@ -142,7 +149,7 @@ export async function pindahRak(tx: Tx, p: { sku: string; dari: string; ke: stri
   else await tx.update(stokRak).set({ qty: isi.qty - p.qty }).where(syarat);
   await tambahIsi(tx, p.sku, p.ke, p.qty, isi.masukPada);
   await tx.insert(logs).values({ user: p.user, aksi: 'PINDAH_RAK', detail: `${inv.namaBarang} ${angka(p.qty)} dari ${p.dari} ke ${p.ke}` });
-  return { peringatanBeban: await peringatanBeban(tx, ke) };
+  return { peringatanBeban: await peringatanTaruh(tx, ke, inv) };
 }
 
 export async function belumDitempatkan(ex: Executor, cabang: string) {

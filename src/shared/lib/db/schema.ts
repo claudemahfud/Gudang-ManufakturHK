@@ -52,6 +52,12 @@ export const inventory = pgTable('inventory', {
   tampilKasir: boolean('tampil_kasir'), // null = otomatis
   fotoVersi: integer('foto_versi').notNull().default(0),
   beratGram: integer('berat_gram'), // per satuan dasar, untuk batas beban rak (migrasi 037)
+  // Material Persewaan (migrasi 040)
+  satuanDasar: varchar('satuan_dasar', { length: 20 }), // label satuan stok, mis. sak / liter; null = pcs
+  satuanUtama: varchar('satuan_utama', { length: 20 }), // satuan yang dipilih lebih dulu di formulir
+  umurMaksHari: integer('umur_maks_hari'),
+  tumpukanMaks: integer('tumpukan_maks'), // isi terbanyak per alamat rak, satuan dasar
+  wajibSertifikat: boolean('wajib_sertifikat').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -98,6 +104,12 @@ export const barangMasuk = pgTable('barang_masuk', {
   keterangan: text('keterangan'),
   diterimaOleh: varchar('diterima_oleh', { length: 100 }),
   fotoPenerimaan: text('foto_penerimaan'),
+  satuanInput: varchar('satuan_input', { length: 20 }), // satuan saat dicatat (migrasi 040)
+  qtyInput: numeric('qty_input', { precision: 14, scale: 4, mode: 'number' }),
+  ppn: numeric('ppn', { precision: 15, scale: 2, mode: 'number' }).notNull().default(0), // PPN masukan di luar total_beli
+  langsung: boolean('langsung').notNull().default(false), // dikirim pabrik ke proyek, tidak menambah stok
+  fakturJual: varchar('faktur_jual', { length: 100 }), // faktur penjualan pasangan kiriman langsung
+  poItemId: uuid('po_item_id'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -130,6 +142,11 @@ export const barangKeluar = pgTable('barang_keluar', {
   shiftId: uuid('shift_id'), // cash_opname.id
   promoKasir: jsonb('promo_kasir'), // promo dan poin porsi baris ini (migrasi 030)
   keterangan: text('keterangan'),
+  satuanInput: varchar('satuan_input', { length: 20 }), // satuan di faktur (migrasi 040)
+  qtyInput: numeric('qty_input', { precision: 14, scale: 4, mode: 'number' }),
+  tingkatHarga: varchar('tingkat_harga', { length: 50 }),
+  langsung: boolean('langsung').notNull().default(false), // dikirim pabrik ke proyek, stok tidak berkurang
+  pesananBarisId: uuid('pesanan_baris_id'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -160,6 +177,9 @@ export const fakturPenjualan = pgTable('faktur_penjualan', {
   divisi: varchar('divisi', { length: 30 }).notNull().default('MANUFAKTUR'),
   cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
   catatan: text('catatan'),
+  pesananId: uuid('pesanan_id'), // migrasi 040
+  proyekId: uuid('proyek_id'),
+  noSj: varchar('no_sj', { length: 50 }),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -223,6 +243,7 @@ export const poLoading = pgTable('po_loading', {
   status: varchar('status', { length: 30 }).notNull().default('draft'),
   cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'), // cabang penerima barang
   catatan: text('catatan'),
+  divisi: varchar('divisi', { length: 30 }).notNull().default('MANUFAKTUR'), // migrasi 040
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
@@ -236,6 +257,9 @@ export const poLoadingItems = pgTable('po_loading_items', {
   qtyOrder: integer('qty_order').notNull().default(0),
   qtyTerima: integer('qty_terima').notNull().default(0),
   satuan: varchar('satuan', { length: 20 }).notNull().default('pcs'),
+  satuanInput: varchar('satuan_input', { length: 20 }), // Persewaan: qty_order dalam satuan dasar (migrasi 040)
+  isi: numeric('isi', { precision: 14, scale: 4, mode: 'number' }),
+  harga: numeric('harga', { precision: 15, scale: 2, mode: 'number' }), // per satuan_input
 });
 
 // ============================================================
@@ -342,6 +366,9 @@ export const kontak = pgTable('kontak', {
   email: varchar('email', { length: 100 }),
   keterangan: text('keterangan'),
   aktif: boolean('aktif').notNull().default(true),
+  batasPiutang: numeric('batas_piutang', { precision: 15, scale: 2, mode: 'number' }), // null = tanpa batas (migrasi 040)
+  statusKredit: varchar('status_kredit', { length: 10 }).notNull().default('normal'), // normal | tahan | hitam
+  catatanKredit: text('catatan_kredit'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -431,6 +458,10 @@ export const diskonRequest = pgTable('diskon_request', {
   alasan: text('alasan'),
   status: varchar('status', { length: 20 }).notNull().default('pending'), // pending | approved | rejected
   approvedBy: varchar('approved_by', { length: 50 }),
+  divisi: varchar('divisi', { length: 30 }).notNull().default('MANUFAKTUR'), // migrasi 040
+  kontakId: uuid('kontak_id'),
+  harga: numeric('harga', { precision: 18, scale: 6, mode: 'number' }), // Persewaan: harga nego per satuan dasar
+  dipakai: varchar('dipakai', { length: 100 }), // nomor faktur / pesanan yang memakai persetujuan ini
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -989,4 +1020,85 @@ export const pindaiAlat = pgTable('pindai_alat', {
   akurasiM: integer('akurasi_m'),
   oleh: varchar('oleh', { length: 100 }).notNull(),
   pada: timestamp('pada').notNull().defaultNow(),
+});
+
+// ============================================================
+// MATERIAL (Mode Persewaan, migrasi 040)
+// Stok, harga jual, dan jumlah selalu per satuan dasar; satuan lain hanya cara mengisi.
+// ============================================================
+export const satuanBarang = pgTable('satuan_barang', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sku: varchar('sku', { length: 50 }).notNull().references(() => inventory.sku, { onDelete: 'cascade' }),
+  nama: varchar('nama', { length: 20 }).notNull(),
+  isi: numeric('isi', { precision: 14, scale: 4, mode: 'number' }), // null = diisi per kiriman, mis. rit
+}, (t) => [unique().on(t.sku, t.nama)]);
+
+export const hargaTingkat = pgTable('harga_tingkat', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sku: varchar('sku', { length: 50 }).notNull().references(() => inventory.sku, { onDelete: 'cascade' }),
+  nama: varchar('nama', { length: 30 }).notNull(),
+  minQty: integer('min_qty').notNull(),
+  harga: numeric('harga', { precision: 15, scale: 2, mode: 'number' }).notNull(),
+}, (t) => [unique().on(t.sku, t.minQty)]);
+
+export const hargaKhusus = pgTable('harga_khusus', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sku: varchar('sku', { length: 50 }).notNull().references(() => inventory.sku, { onDelete: 'cascade' }),
+  kontakId: uuid('kontak_id').notNull().references(() => kontak.id, { onDelete: 'cascade' }),
+  proyekId: uuid('proyek_id').references(() => proyek.id, { onDelete: 'cascade' }),
+  harga: numeric('harga', { precision: 15, scale: 2, mode: 'number' }).notNull(),
+  mulai: date('mulai').notNull(),
+  sampai: date('sampai'),
+  createdBy: varchar('created_by', { length: 50 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const hargaPabrik = pgTable('harga_pabrik', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sku: varchar('sku', { length: 50 }).notNull().references(() => inventory.sku, { onDelete: 'cascade' }),
+  supplier: varchar('supplier', { length: 150 }).notNull(),
+  harga: numeric('harga', { precision: 15, scale: 2, mode: 'number' }).notNull(), // per satuan
+  satuan: varchar('satuan', { length: 20 }).notNull(),
+  isi: numeric('isi', { precision: 14, scale: 4, mode: 'number' }).notNull(),
+  waktuKirimHari: integer('waktu_kirim_hari'),
+  berlakuSejak: date('berlaku_sejak').notNull(),
+  createdBy: varchar('created_by', { length: 50 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const pesananJual = pgTable('pesanan_jual', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  noPesanan: varchar('no_pesanan', { length: 50 }).notNull().unique(),
+  tanggal: timestamp('tanggal').notNull(),
+  kontakId: uuid('kontak_id').notNull().references(() => kontak.id),
+  pelanggan: varchar('pelanggan', { length: 150 }).notNull(),
+  proyekId: uuid('proyek_id').references(() => proyek.id),
+  alamat: text('alamat').notNull().default(''),
+  salesman: varchar('salesman', { length: 100 }),
+  cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
+  catatan: text('catatan'),
+  batalPada: timestamp('batal_pada'),
+  createdBy: varchar('created_by', { length: 50 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const pesananJualBaris = pgTable('pesanan_jual_baris', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  pesananId: uuid('pesanan_id').notNull().references(() => pesananJual.id, { onDelete: 'cascade' }),
+  sku: varchar('sku', { length: 50 }).notNull(),
+  namaBarang: varchar('nama_barang', { length: 150 }).notNull(),
+  qty: integer('qty').notNull(), // satuan dasar; yang terkirim dihitung dari barang_keluar.pesanan_baris_id
+  satuan: varchar('satuan', { length: 20 }).notNull(),
+  isi: numeric('isi', { precision: 14, scale: 4, mode: 'number' }).notNull(),
+  harga: numeric('harga', { precision: 18, scale: 6, mode: 'number' }).notNull(), // per satuan dasar, terkunci saat dipesan
+  tingkat: varchar('tingkat', { length: 50 }).notNull().default(''),
+});
+
+export const sertifikatMaterial = pgTable('sertifikat_material', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  barangMasukId: uuid('barang_masuk_id').notNull().references(() => barangMasuk.id, { onDelete: 'cascade' }),
+  nama: varchar('nama', { length: 150 }).notNull(),
+  data: text('data').notNull(), // data URL. shortcut: disimpan di DB seperti nota biaya, pindahkan bila sudah ribuan
+  oleh: varchar('oleh', { length: 50 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 });

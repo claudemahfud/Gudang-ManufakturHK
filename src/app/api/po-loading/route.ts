@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { poLoading, poLoadingItems, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
 import { resolveRequestCabang } from '@/shared/lib/stock';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { PO_STATUS } from '@/shared/lib/po-status';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { normalizeSatuan } from '@/shared/lib/satuan';
@@ -28,9 +28,12 @@ export async function GET(req: Request) {
         .select()
         .from(poLoading)
         .where(
-          !isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat'
-            ? eq(poLoading.cabang, userCabang)
-            : inArray(poLoading.status, [PO_STATUS.PROSES, PO_STATUS.SEBAGIAN])
+          and(
+            ne(poLoading.divisi, 'SEWA'), // PO Persewaan lewat /api/material/po
+            !isExecutive && userCabang !== 'ALL' && userCabang !== 'Pusat'
+              ? eq(poLoading.cabang, userCabang)
+              : inArray(poLoading.status, [PO_STATUS.PROSES, PO_STATUS.SEBAGIAN])
+          )
         )
         .orderBy(desc(poLoading.tanggal))
         .limit(200);
@@ -50,6 +53,7 @@ export async function GET(req: Request) {
     const list = await db
       .select()
       .from(poLoading)
+      .where(ne(poLoading.divisi, 'SEWA'))
       .orderBy(desc(poLoading.createdAt))
       .limit(100);
 

@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { returBarang, inventory, logs } from '@/shared/lib/db/schema';
 import { ROLES_WAREHOUSE, requireAuthRole } from '@/shared/lib/auth/rbac';
 import type { UserRole } from '@/shared/types';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, ne } from 'drizzle-orm';
 import { BusinessError, errorResponse, incrementStock, normalizeSku, parsePositiveInt, resolveRequestCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { jurnalReturMasukStok } from '@/shared/lib/retur-pelanggan';
 import { punyaRole } from '@/shared/lib/auth/roles';
@@ -24,6 +24,7 @@ export async function GET() {
     const items = await db
       .select()
       .from(returBarang)
+      .where(ne(returBarang.divisi, 'SEWA')) // retur Persewaan dibatalkan lewat Barang Masuk / Barang Rusak
       .orderBy(desc(returBarang.tanggal))
       .limit(100);
 

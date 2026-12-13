@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { requireAuthRole, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
+import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
+import { modeModulUmum } from '@/shared/lib/mode';
 import { barisReturFaktur, daftarFakturRetur, pemegangKasFaktur } from '@/shared/lib/retur-pelanggan';
 
 // GET /api/retur-pelanggan?q=...        -> faktur penjualan yang bisa jadi asal retur
@@ -12,9 +13,12 @@ export async function GET(req: Request) {
     if (!authResult.authorized) return authResult.response;
 
     const { searchParams } = new URL(req.url);
+    const mode = modeModulUmum(authResult.user, searchParams.get('divisi'));
+    if (!mode) return tolakMode();
+    const kelompok = mode === 'SEWA' ? 'SEWA' : 'UTAMA';
     const noFaktur = searchParams.get('noFaktur');
     if (noFaktur) {
-      const { faktur, baris } = await barisReturFaktur(db, noFaktur);
+      const { faktur, baris } = await barisReturFaktur(db, noFaktur, kelompok);
       return NextResponse.json({
         success: true,
         data: {
@@ -33,7 +37,7 @@ export async function GET(req: Request) {
         },
       });
     }
-    return NextResponse.json({ success: true, data: await daftarFakturRetur(db, searchParams.get('q')) });
+    return NextResponse.json({ success: true, data: await daftarFakturRetur(db, searchParams.get('q'), 50, kelompok) });
   } catch (err) {
     return errorResponse(err, 'RETUR_PELANGGAN_GET');
   }

@@ -11,7 +11,7 @@ import {
   type IdentitasPerusahaan,
 } from '@/shared/lib/identitas-perusahaan';
 
-export type DocumentType = 'po_loading' | 'faktur_penjualan' | 'faktur_mutasi' | 'formulir_return';
+export type DocumentType = 'po_loading' | 'faktur_penjualan' | 'surat_jalan' | 'faktur_mutasi' | 'formulir_return';
 
 export interface DocumentItemLine {
   sku: string;
@@ -26,6 +26,9 @@ export interface DocumentItemLine {
 
 export interface DocumentData {
   type: DocumentType;
+  /** Mengganti judul bawaan jenis dokumen. */
+  judul?: string;
+  subjudul?: string;
   nomor: string;
   tanggal: string;
   divisi?: string;
@@ -92,6 +95,15 @@ export default function DocumentModalViewer({ data, isOpen, onClose }: DocumentM
           sig2: 'Supir / Logistik',
           sig3: 'Penerima / Pelanggan',
         };
+      case 'surat_jalan':
+        return {
+          title: 'SURAT JALAN',
+          subtitle: 'BUKTI PENGIRIMAN BARANG',
+          filenamePrefix: `SURAT_JALAN_${data.nomor}`,
+          sig1: 'Petugas Gudang',
+          sig2: 'Sopir',
+          sig3: 'Penerima',
+        };
       case 'faktur_mutasi':
         return {
           title: 'FAKTUR MUTASI ANTAR CABANG',
@@ -122,7 +134,8 @@ export default function DocumentModalViewer({ data, isOpen, onClose }: DocumentM
     }
   };
 
-  const meta = getDocumentMeta();
+  const bawaan = getDocumentMeta();
+  const meta = { ...bawaan, title: data.judul ?? bawaan.title, subtitle: data.subjudul ?? bawaan.subtitle };
 
   const handleExportPdf = async () => {
     if (!docRef.current) return;

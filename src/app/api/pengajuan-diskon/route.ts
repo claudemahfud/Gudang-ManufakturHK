@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { diskonRequest, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_SALES_OPS } from '@/shared/lib/auth/rbac';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
 
 // ============================================================
@@ -24,13 +24,14 @@ export async function GET() {
       items = await db
         .select()
         .from(diskonRequest)
-        .where(eq(diskonRequest.salesman, user.name || user.username))
+        .where(and(ne(diskonRequest.divisi, 'SEWA'), eq(diskonRequest.salesman, user.name || user.username)))
         .orderBy(desc(diskonRequest.createdAt))
         .limit(100);
     } else {
       items = await db
         .select()
         .from(diskonRequest)
+        .where(ne(diskonRequest.divisi, 'SEWA')) // Persewaan lewat /api/material/harga-nego
         .orderBy(desc(diskonRequest.createdAt))
         .limit(100);
     }

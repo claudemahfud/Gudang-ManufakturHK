@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { punyaRole } from '@/shared/lib/auth/roles';
 import { Camera, Calendar, DollarSign, Building2, CreditCard, CheckCircle2, AlertCircle, Trash2, Sparkles, FileText, Download, Search, RefreshCw, Plus, ChevronDown, Truck, RotateCcw } from 'lucide-react';
 import { formatTanggal, formatTanggalWaktu, formatRupiah, formatUkuranKali } from '@/shared/lib/utils';
 import { useBarcodeScanner } from '@/shared/hooks/useBarcodeScanner';
@@ -20,6 +21,9 @@ import PilihSatuan from '@/shared/components/ui/PilihSatuan';
 import { normalizeSatuan, satuanDasarOf } from '@/shared/lib/satuan';
 import FotoNota from '@/views/biaya-operasional/FotoNota';
 import { useDivision } from '@/shared/context/DivisionContext';
+import { tulisJumlah } from '@/shared/lib/material-hitung';
+import FormBeli from '@/views/material/FormBeli';
+import Sertifikat from '@/views/material/Sertifikat';
 
 // ============================================================
 // PAGE: Barang Masuk (Purchasing & Penerimaan Stok)
@@ -33,6 +37,10 @@ interface ItemMasuk {
   namaBarang: string;
   qty: number;
   satuan: string;
+  /** Jumlah dan satuan yang diketik (Persewaan); kosong untuk Mode lain. */
+  qtyInput?: number | null;
+  satuanInput?: string | null;
+  langsung?: boolean;
   hargaBeli: string | number | null;
   totalBeli?: string | number | null;
   supplier: string | null;
@@ -58,6 +66,7 @@ interface InventoryOption {
   pakaiKarton?: boolean | null;
   settingPcs?: number | null;
   gramasi?: string | null;
+  satuanDasar?: string | null;
   hargaBeliKarton?: string | number | null;
 }
 
@@ -85,10 +94,13 @@ export default function BarangMasuk() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const router = useRouter();
   const { division, isUmkm, isSewa } = useDivision();
-  // PO Loading dan Retur Pelanggan tidak ada di UMKM & Persewaan: tombolnya langsung membuka formulir
-  const tanpaPo = isUmkm || isSewa;
+  // PO Loading dan Retur Pelanggan tidak ada di UMKM: tombolnya langsung membuka formulir
+  const tanpaPo = isUmkm;
+  const [sertifikat, setSertifikat] = useState<ItemMasuk | null>(null);
   const [baruMasuk, setBaruMasuk] = useState<string | null>(null); // Persewaan: ajakan menempatkan di rak
   const { data: session } = useSession();
+  // Persewaan: Finance boleh mencatat pembelian, tetapi hapus dan retur milik gudang & pimpinan (sama dengan API)
+  const tanpaRetur = tanpaPo || (isSewa && !punyaRole(session?.user as { role?: string; roles?: string[] } | undefined, ['Direktur Utama', 'Manager', 'Manager Umum', 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang']));
   // Dropdown tombol Catat Barang Masuk: PO Loading Baru / Retur Pelanggan
   const [menuCatat, setMenuCatat] = useState(false);
   const refMenuCatat = useRef<HTMLDivElement>(null);
@@ -177,7 +189,7 @@ export default function BarangMasuk() {
 
   useBarcodeScanner({
     onScan: handleBarcodeScanned,
-    enabled: isModalOpen,
+    enabled: isModalOpen && !isSewa,
   });
 
   // ============================================================
@@ -378,7 +390,6 @@ export default function BarangMasuk() {
           'Barang Masuk Berhasil'
         );
         setIsModalOpen(false);
-        if (isSewa) setBaruMasuk(payload.namaBarang || payload.sku);
         setForm(initialForm);
         fetchData();
         fetchInventory();
@@ -426,6 +437,7 @@ export default function BarangMasuk() {
     const total = Number(row.totalBeli) || Number(row.qty) * (Number(row.hargaBeli) || 0);
     setSelectedDocument({
       type: 'po_loading',
+      ...(isSewa ? { divisi: 'SEWA', judul: 'BUKTI BARANG MASUK', subjudul: 'PENERIMAAN BARANG DARI PABRIK' } : {}),
       nomor: row.noFaktur || `PO-${row.id.substring(0, 8).toUpperCase()}`,
       tanggal: row.tanggal,
       pihakTerkaitLabel: 'Suplier Pemasok:',
@@ -439,9 +451,9 @@ export default function BarangMasuk() {
         {
           sku: row.sku,
           namaBarang: row.namaBarang,
-          qty: row.qty,
-          satuan: row.satuan,
-          harga: Number(row.hargaBeli) || 0,
+          qty: row.qtyInput ?? row.qty,
+          satuan: row.satuanInput ?? row.satuan,
+          harga: row.qtyInput ? total / row.qtyInput : Number(row.hargaBeli) || 0,
           total: total,
           keterangan: row.keterangan,
         },
@@ -603,14 +615,14 @@ export default function BarangMasuk() {
           <div ref={refMenuCatat} className="relative">
             <button
               type="button"
-              onClick={() => (tanpaPo ? openModal('PEMBELIAN') : setMenuCatat((v) => !v))}
-              aria-haspopup={tanpaPo ? 'dialog' : 'menu'}
-              aria-expanded={tanpaPo ? isModalOpen : menuCatat}
+              onClick={() => (tanpaRetur ? openModal('PEMBELIAN') : setMenuCatat((v) => !v))}
+              aria-haspopup={tanpaRetur ? 'dialog' : 'menu'}
+              aria-expanded={tanpaRetur ? isModalOpen : menuCatat}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white shadow-sm transition-colors bg-emerald-600 hover:bg-emerald-700 active:scale-[0.97] print:hidden"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Catat Barang Masuk</span>
-              {!tanpaPo && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />}
+              {!tanpaRetur && <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuCatat ? 'rotate-180' : ''}`} aria-hidden="true" />}
             </button>
             {menuCatat && (
               <div role="menu" className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl z-40 animate-in fade-in zoom-in-95 duration-150">
@@ -619,14 +631,15 @@ export default function BarangMasuk() {
                   role="menuitem"
                   onClick={() => {
                     setMenuCatat(false);
-                    router.push('/po-loading?baru=1');
+                    if (isSewa) openModal('PEMBELIAN');
+                    else router.push('/po-loading?baru=1');
                   }}
                   className="w-full flex items-start gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-emerald-50"
                 >
                   <Truck className="mt-0.5 h-4 w-4 text-emerald-600" aria-hidden="true" />
                   <span>
-                    <span className="block text-xs font-bold text-gray-900">1. PO Loading Baru</span>
-                    <span className="block text-[11px] text-gray-500">Pesan barang ke suplier, terima saat datang</span>
+                    <span className="block text-xs font-bold text-gray-900">{isSewa ? '1. Barang dari Pabrik' : '1. PO Loading Baru'}</span>
+                    <span className="block text-[11px] text-gray-500">{isSewa ? 'Barang datang tanpa PO' : 'Pesan barang ke suplier, terima saat datang'}</span>
                   </span>
                 </button>
                 <button
@@ -660,7 +673,7 @@ export default function BarangMasuk() {
           </div>
         </div>
       )}
-      {!tanpaPo && (
+      {!tanpaPo && !isSewa && (
         <PoDalamProses
           onReceived={fetchData}
           notify={(type, message, penyebab) => showToast(type, message, penyebab)}
@@ -758,13 +771,14 @@ export default function BarangMasuk() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">
-                        +{row.qty} {row.satuan}
+                        +{row.qtyInput ? tulisJumlah(row.qtyInput, row.satuanInput || row.satuan) : `${row.qty} ${row.satuan}`}
+                        {row.langsung && <div className="text-xs font-semibold text-slate-600">Langsung ke pelanggan</div>}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {row.hargaBeli === null ? '-' : (
                           <>
                             <div className="font-semibold text-gray-900">{formatRupiah(total)}</div>
-                            <div className="text-[11px] text-gray-400">@{formatRupiah(row.hargaBeli)}</div>
+                            <div className="text-[11px] text-gray-400">@{formatRupiah(row.qtyInput ? total / row.qtyInput : row.hargaBeli)}</div>
                           </>
                         )}
                       </td>
@@ -823,15 +837,22 @@ export default function BarangMasuk() {
                             title="Buka Formulir PO Loading (Export PDF / PNG A5)"
                           >
                             <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Formulir PO</span>
+                            <span>{isSewa ? 'Bukti' : 'Formulir PO'}</span>
                           </button>
-                          <button
-                            onClick={() => handleDelete(row.id)}
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg text-xs font-semibold transition"
-                            title="Hapus riwayat barang masuk"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isSewa && row.jenis !== 'RETUR_PELANGGAN' && (
+                            <button type="button" onClick={() => setSertifikat(row)} className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                              Sertifikat
+                            </button>
+                          )}
+                          {(!isSewa || !tanpaRetur) && (
+                            <button
+                              onClick={() => handleDelete(row.id)}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg text-xs font-semibold transition"
+                              title="Hapus riwayat barang masuk"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -852,7 +873,22 @@ export default function BarangMasuk() {
       {/* ============================================================ */}
       {/* SECTION: Modal Tambah Barang Masuk (Architectural Bottom-Sheet / Split-Pane) */}
       {/* ============================================================ */}
-      {isModalOpen && (
+      {sertifikat && <Sertifikat masuk={sertifikat} tutup={() => setSertifikat(null)} />}
+      {isModalOpen && isSewa && jenisMasuk === 'PEMBELIAN' && (
+        <FormBeli
+          ragam="terima"
+          tutup={() => setIsModalOpen(false)}
+          selesai={(h) => {
+            setIsModalOpen(false);
+            if (h?.hargaNol) showToast('warning', 'Harga beli masih Rp 0', 'Stok bertambah, tetapi hutang tidak tercatat. Minta Finance mengisi harga pabrik, lalu hapus dan catat ulang penerimaan ini.', 'Periksa Harga');
+            else showToast('success', `Barang masuk tercatat, faktur ${h?.noFaktur}`, undefined, 'Barang Masuk Berhasil');
+            setBaruMasuk(h?.barang.join(', ') ?? null);
+            fetchData();
+            fetchInventory();
+          }}
+        />
+      )}
+      {isModalOpen && !(isSewa && jenisMasuk === 'PEMBELIAN') && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-x-hidden">
           <div className="bg-slate-50 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-xl lg:max-w-5xl max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden border border-slate-200/80 animate-in slide-in-from-bottom-4 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-150">
             {/* Architectural Dark Header */}

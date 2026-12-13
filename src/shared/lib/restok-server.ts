@@ -14,7 +14,7 @@ export async function pemakaianDanPesanan(cabang?: string) {
   const keluar = await db.execute<{ sku: string; qty: string }>(sql`
     select sku, sum(qty) as qty from (
       select k.sku, k.qty::numeric as qty from barang_keluar k
-        where k.tanggal >= ${sejak} ${diCabang('k.cabang')}
+        where not k.langsung and k.tanggal >= ${sejak} ${diCabang('k.cabang')}
       union all
       select e->>'sku', (e->>'qty')::numeric from barang_keluar k, jsonb_array_elements(k.pakai_bahan->'bahan') e
         where k.tanggal >= ${sejak} ${diCabang('k.cabang')}

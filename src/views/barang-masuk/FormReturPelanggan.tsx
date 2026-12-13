@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { FileText, Search, Undo2, UserRound } from 'lucide-react';
+import { useDivision } from '@/shared/context/DivisionContext';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 
@@ -13,6 +14,7 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 // ============================================================
 
 interface InventoryOption {
+  satuanDasar?: string | null;
   sku: string;
   namaBarang: string;
   hargaJual?: string | number | null;
@@ -59,6 +61,7 @@ export default function FormReturPelanggan({
   onTersimpan: () => void;
   showToast: Toast;
 }) {
+  const { division, isSewa } = useDivision();
   const [sumber, setSumber] = useState<'faktur' | 'tanpa'>('faktur');
   const [cari, setCari] = useState('');
   const [daftarFaktur, setDaftarFaktur] = useState<FakturRingkas[]>([]);
@@ -86,7 +89,7 @@ export default function FormReturPelanggan({
     const t = setTimeout(async () => {
       setMemuatFaktur(true);
       try {
-        const res = await fetch(`/api/retur-pelanggan?q=${encodeURIComponent(cari)}`);
+        const res = await fetch(`/api/retur-pelanggan?q=${encodeURIComponent(cari)}&divisi=${division}`);
         const json = await res.json();
         if (batal) return;
         setGagalFaktur(json.success ? null : json.message || 'Gagal memuat faktur');
@@ -104,11 +107,11 @@ export default function FormReturPelanggan({
       batal = true;
       clearTimeout(t);
     };
-  }, [cari, sumber, detail]);
+  }, [cari, sumber, detail, division]);
 
   const pilihFaktur = async (noFaktur: string) => {
     try {
-      const res = await fetch(`/api/retur-pelanggan?noFaktur=${encodeURIComponent(noFaktur)}`);
+      const res = await fetch(`/api/retur-pelanggan?noFaktur=${encodeURIComponent(noFaktur)}&divisi=${division}`);
       const json = await res.json();
       if (!json.success) {
         showToast('error', json.message || 'Gagal memuat faktur', undefined, 'Faktur');
@@ -132,6 +135,8 @@ export default function FormReturPelanggan({
   };
 
   const barisDipilih = detail?.baris.find((b) => b.sku === sku) ?? null;
+  const satuanOf = (k: string) => (isSewa && inventoryList.find((i) => i.sku === k)?.satuanDasar) || 'pcs';
+  const satuan = satuanOf(sku);
   const qtyNum = Math.max(0, Math.floor(n(qty)));
 
   // Pratinjau efek uang, sama dengan perhitungan server
@@ -163,7 +168,7 @@ export default function FormReturPelanggan({
     if (sumber === 'faktur' && !detail) return showToast('warning', 'Pilih faktur asal dulu', undefined, 'Validasi Form');
     if (!sku || qtyNum <= 0) return showToast('warning', 'Pilih barang dan isi qty retur', undefined, 'Validasi Form');
     if (barisDipilih && qtyNum > barisDipilih.qtyBisaRetur) {
-      return showToast('warning', `Qty maksimal ${barisDipilih.qtyBisaRetur} pcs`, 'Sisanya sudah pernah diretur.', 'Validasi Form');
+      return showToast('warning', `Qty maksimal ${barisDipilih.qtyBisaRetur} ${satuan}`, 'Sisanya sudah pernah diretur.', 'Validasi Form');
     }
     if (sumber === 'tanpa' && !pelanggan.trim()) return showToast('warning', 'Isi nama pelanggan', undefined, 'Validasi Form');
 
@@ -176,6 +181,7 @@ export default function FormReturPelanggan({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jenis: 'RETUR_PELANGGAN',
+          divisi: division,
           tanggal,
           sku,
           qty: qtyNum,
@@ -195,11 +201,11 @@ export default function FormReturPelanggan({
       }
       const d = json.data as { potong: number; refund: number };
       const efek = [
-        kondisi === 'layak' ? `stok +${qtyNum} pcs` : 'tercatat di Laporan Rusak',
+        kondisi === 'layak' ? `stok +${qtyNum} ${satuan}` : 'tercatat di Laporan Rusak',
         d.potong > 0 ? `piutang dipotong ${formatRupiah(d.potong)}` : '',
         d.refund > 0 ? `refund ${formatRupiah(d.refund)} tercatat di Buku Kas` : '',
       ].filter(Boolean);
-      showToast('success', `Retur ${sku} (${qtyNum} pcs) dicatat`, `${efek.join(', ')}. Muncul juga di menu Retur Barang.`, 'Retur Pelanggan');
+      showToast('success', `Retur ${sku} (${qtyNum} ${satuan}) dicatat`, `${efek.join(', ')}.${isSewa ? '' : ' Muncul juga di menu Retur Barang.'}`, 'Retur Pelanggan');
       onTersimpan();
     } catch (err) {
       showToast('error', 'Gagal mencatat retur', err instanceof Error ? err.message : 'Gangguan jaringan', 'Koneksi Error');
@@ -351,7 +357,7 @@ export default function FormReturPelanggan({
                 {sumber === 'faktur'
                   ? detail?.baris.map((b) => (
                       <option key={b.sku} value={b.sku} disabled={b.qtyBisaRetur <= 0}>
-                        {b.namaBarang} ({b.sku}) · bisa retur {b.qtyBisaRetur}/{b.qtyTerjual} pcs
+                        {b.namaBarang} ({b.sku}) · bisa retur {b.qtyBisaRetur}/{b.qtyTerjual} {satuanOf(b.sku)}
                       </option>
                     ))
                   : inventoryList.map((i) => (
@@ -365,7 +371,7 @@ export default function FormReturPelanggan({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={label} htmlFor="retur-qty">
-                  Qty (pcs) <span className="text-red-500">*</span>
+                  Qty ({satuan}) <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="retur-qty"
@@ -377,7 +383,7 @@ export default function FormReturPelanggan({
                   placeholder="0"
                   className={input}
                 />
-                {barisDipilih && <p className="text-[11px] text-gray-500 mt-1">Maks. {barisDipilih.qtyBisaRetur} pcs</p>}
+                {barisDipilih && <p className="text-[11px] text-gray-500 mt-1">Maks. {barisDipilih.qtyBisaRetur} {satuan}</p>}
               </div>
               <div>
                 <span className={label}>Kondisi Barang</span>
@@ -498,7 +504,7 @@ export default function FormReturPelanggan({
                 </div>
                 {sumber === 'faktur' && barisDipilih && (
                   <p className="text-[11px] text-gray-500 pt-1">
-                    {formatRupiah(barisDipilih.nilaiPerPcs)}/pcs dari harga faktur (setelah diskon &amp; PPN, tanpa ongkir).
+                    {formatRupiah(barisDipilih.nilaiPerPcs)}/{satuan} dari harga faktur (setelah diskon &amp; PPN, tanpa ongkir).
                   </p>
                 )}
               </div>

@@ -42,7 +42,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql'], async (tx) => {
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const EXC = await jenis(tx, 'EXC'), SCF = await jenis(tx, 'SCF');
 

@@ -5,6 +5,10 @@ import { punyaRole } from '@/shared/lib/auth/roles';
 import { daftarDokumen } from '@/shared/lib/alat-lihat';
 import { tanggalWib } from '@/shared/lib/alat-hitung';
 import { ROLE_MEKANIK } from '@/shared/lib/mode';
+import { daftarPesanan, stokTua } from '@/shared/lib/material';
+import { cabangLihat, ROLES_MATERIAL } from '@/shared/lib/material-api';
+import { tulisJumlah, tulisSisa } from '@/shared/lib/material-hitung';
+import { PO_STATUS } from '@/shared/lib/po-status';
 import { lokasiTerakhir } from '@/shared/lib/pindai';
 import { antreanOpname, belumDitempatkan } from '@/shared/lib/rak';
 import { ruteSewa } from '@/shared/lib/sewa-api';
@@ -63,6 +67,20 @@ export const GET = ruteSewa('BERANDA_SEWA', undefined, async ({ user }) => {
     if (belum.length) kerja.push({ judul: 'Barang belum ditempatkan di rak', isi: `${belum.length} barang`, href: '/rak?tab=tempat', genting: false });
     const [hitung] = await antreanOpname(db, cabang, 1);
     if (hitung && (!hitung.terakhir || hitung.terakhir.slice(0, 10) < tanggalWib(new Date(Date.now() - 30 * 86_400_000)))) kerja.push({ judul: 'Hitung isi rak', isi: hitung.kode, href: '/rak?tab=opname', genting: false });
+  }
+  if (pimpinan) {
+    const [n] = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM diskon_request WHERE divisi = 'SEWA' AND status = 'pending'`)) as unknown as Baris[];
+    if (Number(n.n) > 0) kerja.push({ judul: 'Pengajuan harga menunggu', isi: `${n.n} pengajuan`, href: '/pengajuan-diskon', genting: false });
+  }
+  if (punyaRole(user, ROLES_MATERIAL)) {
+    const kirim = (await daftarPesanan(db, { cabang: cabangLihat(user) })).filter((p) => p.status === 'menunggu' || p.status === 'sebagian');
+    for (const p of kirim.slice(-5)) kerja.push({ judul: 'Kirim pesanan', isi: `${p.pelanggan}: ${p.baris.filter((b) => b.sisa > 0).map((b) => `${b.namaBarang} ${tulisSisa(b.sisa, b.satuan, b.isi, b.dasar)}`).join(', ')}`, href: '/barang-keluar?tab=pesanan', genting: false });
+  }
+  if (gudang || uang) {
+    const cabang = cabangLihat(user);
+    const [po] = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM po_loading WHERE divisi = 'SEWA' AND status IN (${PO_STATUS.PROSES}, ${PO_STATUS.SEBAGIAN}) AND (${cabang}::text IS NULL OR cabang = ${cabang})`)) as unknown as Baris[];
+    if (Number(po.n) > 0) kerja.push({ judul: 'PO belum datang', isi: `${po.n} PO`, href: '/barang-masuk?tab=po', genting: false });
+    for (const t of (await stokTua(db)).slice(0, 5)) kerja.push({ judul: t.lewat ? 'Stok lewat umur' : 'Stok hampir lewat umur', isi: `${t.namaBarang} ${tulisJumlah(t.lewat || t.waspada, t.satuan)}`, href: '/stok-kritis', genting: t.lewat > 0 });
   }
   const r = uang ? await ringkasanUang(db) : null;
   return { kerja: kerja.sort((a, b) => Number(b.genting) - Number(a.genting)), unit, uang: r };

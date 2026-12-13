@@ -1,11 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { barangKeluar, fakturPenjualan, inventory, keuangan, logs } from '@/shared/lib/db/schema';
+import { barangKeluar, diskonRequest, fakturPenjualan, inventory, keuangan, logs } from '@/shared/lib/db/schema';
 import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
 import { hitungFaktur, LABEL_METODE, type MetodeBayar, PELANGGAN_UMUM, type MetodeUang } from '@/shared/lib/faktur-hitung';
 import { fakturPunyaRetur } from '@/shared/lib/retur-pelanggan';
 import { AKUN, balikJurnal, barisJurnalAktif, penerimaKas, posting } from '@/shared/lib/jurnal';
 import { tanggungKantor } from '@/shared/lib/setoran';
+import { batalkanPembelianLangsung } from '@/shared/lib/material-beli';
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 
@@ -24,6 +25,11 @@ export interface BarisInput {
   diskon: number;
   satuan: 'pcs' | 'karton';
   isiKarton?: number | null;
+  /** Material Persewaan: jumlah dalam satuan dasar bila `qty` memakai satuan lain (mis. 2,5 m3 = 2500 liter). */
+  qtyDasar?: number;
+  /** Dikirim pabrik ke proyek: stok tidak disentuh, HPP = nilai pembeliannya. */
+  hppLangsung?: number;
+  ekstra?: Partial<typeof barangKeluar.$inferInsert>;
 }
 
 export interface FakturPenjualanInput {
@@ -51,6 +57,7 @@ export interface FakturPenjualanInput {
   akunPendapatan?: string;
   /** Username pembuat faktur: tunai yang diterima akun sales dicatat di Kas di Tangan Sales. */
   username?: string | null;
+  ekstra?: Partial<typeof fakturPenjualan.$inferInsert>;
 }
 
 export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
@@ -75,7 +82,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
     // Beli kartonan: isi per karton diambil dari master barang, bukan dari klien.
     let isi = 1;
     const [p] = await tx
-      .select({ settingPcs: inventory.settingPcs, pakaiKarton: inventory.pakaiKarton, hargaBeli: inventory.hargaBeli })
+      .select({ namaBarang: inventory.namaBarang, settingPcs: inventory.settingPcs, pakaiKarton: inventory.pakaiKarton, hargaBeli: inventory.hargaBeli })
       .from(inventory)
       .where(eq(inventory.sku, b.sku));
     if (b.satuan === 'karton') {
@@ -93,13 +100,14 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
       }
     }
     // Stok & baris barang_keluar selalu dalam pcs (laporan dan pembatalan bergantung pada ini).
-    const qtyPcs = b.qty * isi;
+    const qtyPcs = b.qtyDasar ?? b.qty * isi;
     // HPP aktual = harga beli rata-rata saat ini x qty pcs
-    const hpp = rp(qtyPcs * (Number(p?.hargaBeli ?? 0) || 0));
+    const langsung = b.hppLangsung !== undefined;
+    const hpp = b.hppLangsung ?? rp(qtyPcs * (Number(p?.hargaBeli ?? 0) || 0));
     totalHpp = rp(totalHpp + hpp);
     // Kurangi stok hanya bila masih cukup (aman dari transaksi bersamaan)
     await wajibSkuMode(tx, b.sku, f.divisi);
-    const inv = await decrementStock(tx, b.sku, qtyPcs, f.cabang);
+    const inv = langsung ? { namaBarang: p.namaBarang, ambil: [] } : await decrementStock(tx, b.sku, qtyPcs, f.cabang);
     ambil.push(...inv.ambil.map((a) => ({ sku: b.sku, namaBarang: inv.namaBarang, ...a })));
     const [row] = await tx
       .insert(barangKeluar)
@@ -110,7 +118,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
         namaBarang: inv.namaBarang,
         qty: qtyPcs,
         satuan: 'pcs',
-        hargaJual: String(Math.round((b.hargaJual / isi) * 100) / 100),
+        hargaJual: String(Math.round(((b.hargaJual * b.qty) / qtyPcs) * 100) / 100),
         total: String(h.totalBaris[i]),
         hpp: String(hpp),
         pelanggan: f.pelanggan,
@@ -121,6 +129,8 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
         channel: 'GROSIR',
         keterangan: f.catatan,
         createdBy: f.user,
+        ...b.ekstra,
+        langsung,
       })
       .returning();
     rows.push(row);
@@ -151,6 +161,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
       cabang: f.cabang,
       catatan: f.catatan,
       createdBy: f.user,
+      ...f.ekstra,
     })
     .returning();
 
@@ -206,14 +217,17 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
 export async function batalkanFakturPenjualan(tx: Tx, noFaktur: string, user: string, username: string | null) {
   // Stok & uang yang sudah diretur akan terhitung dua kali bila faktur dibatalkan utuh
   if (await fakturPunyaRetur(tx, noFaktur)) {
-    throw new BusinessError(`Faktur ${noFaktur} punya retur pelanggan. Batalkan returnya dulu di menu Retur Barang.`);
+    const [f] = await tx.select({ divisi: fakturPenjualan.divisi }).from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);
+    throw new BusinessError(`Faktur ${noFaktur} punya retur pelanggan. Batalkan returnya dulu di menu ${f?.divisi === 'SEWA' ? 'Barang Masuk atau Barang Rusak' : 'Retur Barang'}.`);
   }
   // Hapus header dulu & ambil barisnya: dua pembatalan bersamaan, hanya satu yang jalan
   const [faktur] = await tx.delete(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).returning();
   if (!faktur) return null;
 
   const rows = await tx.delete(barangKeluar).where(eq(barangKeluar.trxId, noFaktur)).returning();
-  for (const r of rows) await incrementStock(tx, r.sku, r.qty, r.cabang);
+  for (const r of rows) if (!r.langsung) await incrementStock(tx, r.sku, r.qty, r.cabang);
+  if (rows.some((r) => r.langsung)) await batalkanPembelianLangsung(tx, noFaktur, username ?? user);
+  await tx.update(diskonRequest).set({ dipakai: null }).where(eq(diskonRequest.dipakai, noFaktur)); // harga nego bisa dipakai lagi
 
   // dibayar di header sudah termasuk semua cicilan, jadi seluruh kas faktur ikut dibalik
   const dibayar = Number(faktur.dibayar) || 0;
