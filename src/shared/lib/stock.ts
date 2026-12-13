@@ -2,8 +2,10 @@ import { and, eq, gte, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { db } from '@/shared/lib/db';
-import { inventory, stokCabang } from '@/shared/lib/db/schema';
+import { bangunan, inventory, lokasiRak, stokCabang, stokRak } from '@/shared/lib/db/schema';
+import { bagiPengambilan } from '@/shared/lib/rak-aturan';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
+import { kelompokUsaha } from '@/shared/lib/mode';
 
 // ============================================================
 // STOCK HELPERS — mutasi stok atomik (server only)
@@ -30,7 +32,7 @@ export function normalizeSku(sku: unknown): string {
 
 /**
  * Stok tidak mengenal Mode, jadi setiap jalur tulis yang menerima SKU dari klien wajib memanggil ini:
- * barang UMKM tidak boleh disentuh Mode lain, dan sebaliknya. SKU yang belum ada diloloskan.
+ * barang UMKM dan SEWA tidak boleh disentuh Mode lain, dan sebaliknya. SKU yang belum ada diloloskan.
  * Silang MANUFAKTUR - FNB sengaja dibiarkan seperti sebelumnya.
  */
 export async function wajibSkuMode(ex: Executor, sku: string, mode: string) {
@@ -39,14 +41,14 @@ export async function wajibSkuMode(ex: Executor, sku: string, mode: string) {
 }
 
 export function wajibSatuUsaha(sku: string, divisiBarang: string, mode: string) {
-  if ((divisiBarang === 'UMKM') !== (mode === 'UMKM')) {
+  if (kelompokUsaha(divisiBarang) !== kelompokUsaha(mode)) {
     throw new BusinessError(`SKU ${sku} sudah dipakai usaha lain. Pakai SKU lain.`);
   }
 }
 
 /**
  * Pembatalan transaksi lama mengembalikan stok lewat SKU saja. Karena itu SKU yang pernah dipakai
- * satu usaha tidak boleh didaftarkan ulang di seberang batas UMKM, walaupun barangnya sudah dihapus.
+ * satu kelompok usaha tidak boleh didaftarkan ulang di kelompok lain, walaupun barangnya sudah dihapus.
  * Wajib dipanggil di setiap jalur yang MEMBUAT barang baru.
  */
 export async function wajibSkuBebasRiwayat(ex: Executor, sku: string, mode: string) {
@@ -56,13 +58,12 @@ export async function wajibSkuBebasRiwayat(ex: Executor, sku: string, mode: stri
 }
 
 async function pernahDipakaiUsahaLain(ex: Executor, sku: string, mode: string) {
-  const umkm = mode === 'UMKM';
   const rows = (await ex.execute(sql`
     SELECT 1 FROM (
       SELECT divisi FROM barang_masuk WHERE sku = ${sku}
       UNION ALL SELECT divisi FROM barang_keluar WHERE sku = ${sku}
       UNION ALL SELECT divisi FROM barang_rusak WHERE sku = ${sku}
-    ) r WHERE (r.divisi = 'UMKM') <> ${umkm}::boolean LIMIT 1
+    ) r WHERE (CASE WHEN r.divisi IN ('UMKM', 'SEWA') THEN r.divisi ELSE 'UTAMA' END) <> ${kelompokUsaha(mode)} LIMIT 1
   `)) as unknown as unknown[];
   return rows.length > 0;
 }
@@ -90,6 +91,27 @@ export function parsePositiveInt(value: unknown): number | null {
 
 // Stok disimpan per cabang di tabel stok_cabang; inventory.stok = total semua
 // cabang dan selalu diperbarui di transaksi yang sama (dipakai dashboard/laporan).
+
+/**
+ * Ikut mengurangi isi rak. Baris stok_cabang sudah terkunci oleh pemanggil, jadi dua pengambilan antre.
+ * Barang yang tidak pernah ditempatkan di rak (semua Mode lama) langsung selesai.
+ */
+async function ambilDariRak(tx: Executor, sku: string, cabang: string, stokSebelum: number, qty: number) {
+  const isi = await tx
+    .select({ kode: stokRak.lokasiKode, qty: stokRak.qty, masukPada: stokRak.masukPada })
+    .from(stokRak)
+    .innerJoin(lokasiRak, eq(lokasiRak.kode, stokRak.lokasiKode))
+    .innerJoin(bangunan, eq(bangunan.id, lokasiRak.bangunanId))
+    .where(and(eq(stokRak.sku, sku), eq(bangunan.cabang, cabang)));
+  if (!isi.length) return [];
+  const ambil = bagiPengambilan(qty, stokSebelum - isi.reduce((s, r) => s + r.qty, 0), isi);
+  for (const a of ambil) {
+    const syarat = and(eq(stokRak.sku, sku), eq(stokRak.lokasiKode, a.kode));
+    if (isi.find((r) => r.kode === a.kode)!.qty === a.qty) await tx.delete(stokRak).where(syarat);
+    else await tx.update(stokRak).set({ qty: sql`${stokRak.qty} - ${a.qty}` }).where(syarat);
+  }
+  return ambil;
+}
 
 /** Kurangi stok cabang bila cukup; lempar BusinessError bila SKU tidak ada / stok kurang. */
 export async function decrementStock(tx: Executor, sku: string, qty: number, cabang: string) {
@@ -121,18 +143,15 @@ export async function decrementStock(tx: Executor, sku: string, qty: number, cab
     .set({ stok: sql`${inventory.stok} - ${qty}`, updatedAt: new Date() })
     .where(eq(inventory.sku, sku))
     .returning({ sku: inventory.sku, namaBarang: inventory.namaBarang });
-  return { ...inv, stok: row.stok };
+  return { ...inv, stok: row.stok, ambil: await ambilDariRak(tx, sku, cabang, row.stok + qty, qty) };
 }
 
 /** Tambah stok cabang; lempar BusinessError bila SKU tidak ada di master inventory. */
 export async function incrementStock(tx: Executor, sku: string, qty: number, cabang: string) {
-  const [inv] = await tx
-    .update(inventory)
-    .set({ stok: sql`${inventory.stok} + ${qty}`, updatedAt: new Date() })
-    .where(eq(inventory.sku, sku))
-    .returning({ sku: inventory.sku, namaBarang: inventory.namaBarang });
-  if (!inv) throw new BusinessError(`Barang dengan SKU ${sku} tidak ditemukan`, 404);
+  const [ada] = await tx.select({ sku: inventory.sku }).from(inventory).where(eq(inventory.sku, sku)).limit(1);
+  if (!ada) throw new BusinessError(`Barang dengan SKU ${sku} tidak ditemukan`, 404);
 
+  // Urutan kunci sama dengan decrementStock (stok_cabang dulu) agar masuk & keluar bersamaan tidak saling mengunci
   const [row] = await tx
     .insert(stokCabang)
     .values({ sku, cabang, stok: qty })
@@ -141,6 +160,11 @@ export async function incrementStock(tx: Executor, sku: string, qty: number, cab
       set: { stok: sql`${stokCabang.stok} + ${qty}`, updatedAt: new Date() },
     })
     .returning({ stok: stokCabang.stok });
+  const [inv] = await tx
+    .update(inventory)
+    .set({ stok: sql`${inventory.stok} + ${qty}`, updatedAt: new Date() })
+    .where(eq(inventory.sku, sku))
+    .returning({ sku: inventory.sku, namaBarang: inventory.namaBarang });
   return { ...inv, stok: row.stok };
 }
 

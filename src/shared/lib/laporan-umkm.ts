@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { saldoUang, saldoAwalSelesai } from '@/shared/lib/uang-umkm';
+import { saldoUang } from '@/shared/lib/uang';
+import { saldoAwalSelesai } from '@/shared/lib/uang-umkm';
 import { awalHariWib, akhirHariWib, hariIniWib } from '@/shared/lib/laporan-keuangan';
 
 // ============================================================
@@ -85,7 +86,7 @@ export async function berandaUmkm(ex: Executor = db) {
   const dari = awalHariWib(hari);
   const sampai = akhirHariWib(hari);
   const laba = await labaUmkm(ex, dari, sampai);
-  const saldo = await saldoUang(ex);
+  const saldo = await saldoUang(ex, 'UMKM');
   const [kas] = (await ex.execute(sql`
     SELECT COALESCE(SUM(b.debit), 0)::float8 AS masuk, COALESCE(SUM(b.kredit), 0)::float8 AS keluar
     FROM jurnal j JOIN jurnal_baris b ON b.jurnal_id = j.id

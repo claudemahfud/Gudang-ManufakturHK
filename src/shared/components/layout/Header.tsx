@@ -19,6 +19,7 @@ import {
   User as UserIcon,
   Settings,
 } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import TombolTema from '@/shared/components/ui/TombolTema';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { ROUTES } from '@/router/routes';
@@ -45,6 +46,8 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
     isManufaktur,
     isFnb,
     isUmkm,
+    isSewa,
+    division,
     cabang,
     setCabang,
     availableCabang,
@@ -131,7 +134,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
       )}
 
       {/* 2. Creative Mega Menu Quick Access */}
-      {!isUmkm && (
+      {!isUmkm && !isSewa && (
       <button
         onClick={() => setShowMegaMenu(true)}
         className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold shadow-sm transition group"
@@ -153,7 +156,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
         <TombolTema className="text-gray-600 hover:bg-gray-100" />
         {!isUmkm && (
           <>
-            <AksesCepat />
+            {!isSewa && <AksesCepat />}
             <LoncengNotifikasi />
           </>
         )}
@@ -191,7 +194,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                 {rolesOf(user).join(' · ')}
               </div>
               <div className="text-[11px] text-slate-500 pt-0.5">
-                Mode: <strong className="text-slate-900">{isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur' : 'Food & Beverages'}</strong>
+                Mode: <strong className="text-slate-900">{MODE_LABEL[division]}</strong>
               </div>
             </div>
 
@@ -227,7 +230,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-xs font-bold text-slate-900 group-hover:text-emerald-900 leading-tight">
-                    {isUmkm ? 'Profil Usaha' : `Setting Perusahaan (${isManufaktur ? 'Manufaktur' : 'F&B'})`}
+                    {isUmkm ? 'Profil Usaha' : isSewa ? 'Pengaturan Perusahaan' : `Setting Perusahaan (${isManufaktur ? 'Manufaktur' : 'F&B'})`}
                   </div>
                   <div className="text-[10px] text-slate-500 leading-normal mt-0.5">
                     {isUmkm ? 'Nama, alamat & logo untuk struk' : 'Atur KOP surat, logo & PIN mode ini'}
@@ -284,7 +287,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
               ) : (
                 <div className="px-4 py-2 flex items-center gap-2 text-[11px] text-slate-400">
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  <span>Mode Terkunci: {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Manufaktur' : 'F&B'}</span>
+                  <span>Mode Terkunci: {MODE_LABEL[division]}</span>
                 </div>
               )}
             </div>
@@ -317,7 +320,7 @@ export default function Header({ onMenuClick, title }: HeaderProps) {
 
       {/* Creative Mega Menu Modal Layer */}
       <CreativeMegaMenu
-        isOpen={showMegaMenu}
+        isOpen={showMegaMenu && !isSewa}
         onClose={() => setShowMegaMenu(false)}
         userRoles={rolesOf(user)}
       />

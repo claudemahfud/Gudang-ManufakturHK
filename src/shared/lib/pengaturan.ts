@@ -23,6 +23,8 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
   kasirPembulatan: 0,
   poinBelanja: 0,
   poinNilai: 0,
+  sewaPpn: false,
+  sewaPph23: false,
   updatedBy: null,
   updatedAt: null,
 };
@@ -30,9 +32,9 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
 const PIN_MAX_FAILS = 5;
 const PIN_WINDOW_MS = 15 * 60 * 1000;
 
-export async function getPengaturan(): Promise<Pengaturan> {
+export async function getPengaturan(ex: Pick<typeof db, 'select'> = db): Promise<Pengaturan> {
   try {
-    const [row] = await db.select().from(pengaturanPerusahaan).where(eq(pengaturanPerusahaan.id, 1)).limit(1);
+    const [row] = await ex.select().from(pengaturanPerusahaan).where(eq(pengaturanPerusahaan.id, 1)).limit(1);
     return row ?? DEFAULT_PENGATURAN;
   } catch (err) {
     // Tabel belum dibuat (migrasi 002 belum dijalankan): perlakukan sebagai belum dikonfigurasi
@@ -57,9 +59,25 @@ export function publicPengaturan(p: Pengaturan) {
     kasirPembulatan: p.kasirPembulatan,
     poinBelanja: p.poinBelanja,
     poinNilai: p.poinNilai,
+    sewaPpn: p.sewaPpn,
+    sewaPph23: p.sewaPph23,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   };
+}
+
+/** Ubah sakelar pajak Persewaan; nilai lama dan baru dicatat di log. */
+export async function ubahSakelarSewa(ex: Pick<typeof db, 'insert' | 'select'>, baru: { sewaPpn: boolean; sewaPph23: boolean }, user: string) {
+  const [lama] = await ex.select().from(pengaturanPerusahaan).where(eq(pengaturanPerusahaan.id, 1)).limit(1);
+  const nilai = { sewaPpn: baru.sewaPpn, sewaPph23: baru.sewaPph23, updatedBy: user, updatedAt: new Date() };
+  const [simpan] = await ex.insert(pengaturanPerusahaan).values({ id: 1, ...nilai })
+    .onConflictDoUpdate({ target: pengaturanPerusahaan.id, set: nilai }).returning();
+  const kata = (b: boolean | undefined) => (b ? 'aktif' : 'mati');
+  await ex.insert(logs).values({
+    user, aksi: 'UBAH_SAKELAR_SEWA',
+    detail: `PPN: ${kata(lama?.sewaPpn)} menjadi ${kata(baru.sewaPpn)}; PPh 23: ${kata(lama?.sewaPph23)} menjadi ${kata(baru.sewaPph23)}`,
+  });
+  return simpan;
 }
 
 export function isValidPinFormat(pin: unknown): pin is string {

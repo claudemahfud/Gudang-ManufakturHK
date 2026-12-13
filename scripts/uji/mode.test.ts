@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bolehDiUsaha, punyaRole } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM, modeDari, modeDiizinkan, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ROLE_UMKM, divisiKelompok, kelompokUsaha, modeDari, modeDiizinkan, modeModulUmum, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 const pengelola = { role: ROLE_UMKM };
 
@@ -98,4 +98,56 @@ test('superuser boleh aksi khusus Direktur hanya di Mode UMKM', () => {
   assert.equal(bolehDiUsaha({ role: ROLE_UMKM }, 'UMKM', pimpinan), true);
   assert.equal(bolehDiUsaha({ role: 'Salesman', roles: ['Salesman', 'Administrator'] }, 'UMKM', pimpinan), false);
   assert.equal(bolehDiUsaha({ role: 'Manager' }, 'FNB', pimpinan), true);
+});
+
+// ---------- Mode Persewaan (SEWA) ----------
+const akunSewa = { role: 'Kepala Gudang', divisiAssigned: 'SEWA' };
+
+test('nilai Mode tak dikenal ditolak, nilai lama tetap Manufaktur', () => {
+  for (const v of ['', undefined, null, 'ALL', 'SEMUA', 'HOLDING', 'MANUFAKTUR']) assert.equal(modeDari(v), 'MANUFAKTUR');
+  assert.equal(modeDari('SEWA'), 'SEWA');
+  assert.throws(() => modeDari('SEWAA'), /tidak dikenal/);
+  // permintaan klien: ditolak 403, bukan galat server
+  assert.equal(modeDiizinkan({ role: 'Salesman' }, 'SEWAA'), null);
+  assert.equal(modeSaringan({ role: 'Manager' }, 'SEWAA'), null);
+  assert.equal(modeNonUmkm('SEWAA'), null);
+});
+
+test('akun Persewaan terkunci di SEWA', () => {
+  assert.equal(modeDiizinkan(akunSewa, undefined), 'SEWA');
+  assert.equal(modeDiizinkan(akunSewa, 'SEWA'), 'SEWA');
+  for (const m of ['MANUFAKTUR', 'FNB', 'UMKM', 'SEMUA']) assert.equal(modeDiizinkan(akunSewa, m), null, m);
+  assert.deepEqual(modeSaringan(akunSewa, 'SEMUA'), ['SEWA']);
+  assert.deepEqual(modeSaringan(akunSewa, undefined), ['SEWA']);
+  assert.equal(modeSaringan(akunSewa, 'FNB'), null);
+});
+
+test('SEWA hanya untuk pimpinan dan Finance ber-divisi ALL', () => {
+  for (const role of ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting']) {
+    assert.equal(modeDiizinkan({ role, divisiAssigned: 'ALL' }, 'SEWA'), 'SEWA', role);
+  }
+  for (const u of [
+    { role: 'Administrator', divisiAssigned: 'ALL' },
+    { role: 'Salesman', divisiAssigned: 'ALL' },
+    { role: 'Manager', divisiAssigned: 'FNB' },
+    { role: 'Salesman', roles: ['Salesman', 'Manager'], divisiAssigned: 'ALL' },
+    { role: 'Manager' }, // divisi tidak diketahui: tolak
+    { role: ROLE_UMKM, divisiAssigned: 'UMKM' },
+    null,
+  ]) assert.equal(modeDiizinkan(u, 'SEWA'), null);
+});
+
+test('gabungan semua Mode tidak memuat SEWA, dan modul lama tertutup', () => {
+  assert.deepEqual(modeSaringan({ role: 'Manager', divisiAssigned: 'ALL' }, 'SEMUA'), ['MANUFAKTUR', 'FNB']);
+  assert.equal(modeNonUmkm('SEWA'), null);
+  assert.equal(modeModulUmum(akunSewa, undefined), 'SEWA');
+  assert.equal(modeModulUmum(akunSewa, 'MANUFAKTUR'), null);
+  assert.equal(modeModulUmum({ role: 'Salesman', divisiAssigned: 'MANUFAKTUR' }, 'SEWA'), null);
+  assert.equal(modeModulUmum({ role: 'Salesman', divisiAssigned: 'MANUFAKTUR' }, undefined), 'MANUFAKTUR');
+  assert.equal(modeModulUmum({ role: 'Direktur Utama', divisiAssigned: 'ALL' }, 'UMKM'), null);
+});
+
+test('kelompok usaha', () => {
+  assert.deepEqual(['MANUFAKTUR', 'FNB', 'SEMUA', 'UMKM', 'SEWA'].map(kelompokUsaha), ['UTAMA', 'UTAMA', 'UTAMA', 'UMKM', 'SEWA']);
+  assert.deepEqual([divisiKelompok('FNB'), divisiKelompok('UMKM'), divisiKelompok('SEWA')], [['MANUFAKTUR', 'FNB'], ['UMKM'], ['SEWA']]);
 });

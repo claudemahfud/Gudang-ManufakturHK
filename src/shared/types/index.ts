@@ -23,6 +23,7 @@ export type UserRole =
   | 'Sales Agent'
   | 'Admin Agen'
   | 'Staff Admin Agen'
+  | 'Mekanik'
   | 'Pengelola UMKM';
 
 export interface SessionUser {
@@ -42,6 +43,7 @@ export interface InventoryItem {
   namaBarang: string;
   brand?: string | null;
   gramasi?: string | null;
+  beratGram?: number | null;
   varian?: string | null;
   stok: number;
   hargaBeli?: string | null;

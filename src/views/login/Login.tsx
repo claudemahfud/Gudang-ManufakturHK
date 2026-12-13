@@ -28,6 +28,8 @@ export default function Login() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get('callbackUrl') || ROUTES.DASHBOARD;
+  // QR dibuka sebelum login: kembali ke halaman QR itu. Hanya pola ini yang diterima (bukan alamat bebas).
+  const tujuanPindai = /^\/pindai\/[A-Za-z0-9-]{1,40}$/.test(callbackUrl) ? callbackUrl : null;
 
   const [form, setForm] = useState({ username: '', password: '' });
   const [loading, setLoading] = useState(false);
@@ -60,10 +62,10 @@ export default function Login() {
           const assignedMode = loggedUser.divisiAssigned;
           localStorage.setItem('app_active_division', assignedMode);
           document.cookie = `app_active_division=${assignedMode}; path=/; max-age=31536000`;
-          router.push(ROUTES.DASHBOARD);
+          router.push(tujuanPindai ?? ROUTES.DASHBOARD);
         } else {
           // Akun Pimpinan (Admin, Direktur Utama, Manager): Masuk halaman Pilih Mode
-          router.push(ROUTES.SELECT_MODE);
+          router.push(tujuanPindai ?? ROUTES.SELECT_MODE);
         }
         router.refresh();
       }

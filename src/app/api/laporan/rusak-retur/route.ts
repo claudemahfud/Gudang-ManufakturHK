@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { barangRusak, returBarang, inventory } from '@/shared/lib/db/schema';
-import { requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
+import { canViewCostPrice, requireAuthRole, tolakMode } from '@/shared/lib/auth/rbac';
 import { desc, eq } from 'drizzle-orm';
 import { modeSaringan } from '@/shared/lib/mode';
 
@@ -97,11 +97,13 @@ export async function GET(req: Request) {
       alasanMap.set(key, (alasanMap.get(key) || 0) + Number(r.qty || 0));
     }
 
+    // Harga modal hanya dikirim ke role yang boleh melihatnya
+    const lihatModal = canViewCostPrice(authResult.user);
     return NextResponse.json({
       success: true,
       summary: {
         totalQtyRusak,
-        totalKerugianRusak,
+        totalKerugianRusak: lihatModal ? totalKerugianRusak : null,
         totalQtyRetur,
         totalKasusRetur: filteredRetur.length,
       },
@@ -109,7 +111,7 @@ export async function GET(req: Request) {
         alasan,
         qty,
       })),
-      rusakList: rusakWithLoss,
+      rusakList: lihatModal ? rusakWithLoss : rusakWithLoss.map((r) => ({ ...r, hargaBeli: null, estimasiKerugian: null })),
       returList: filteredRetur,
     });
   } catch (err: any) {

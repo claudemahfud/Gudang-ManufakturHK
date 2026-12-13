@@ -9,6 +9,7 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import KartuStat from '@/shared/components/ui/KartuStat';
 import { exportToCsv } from '@/shared/lib/export';
 import { isiKartonOf } from '@/shared/lib/satuan';
+import { useDivision } from '@/shared/context/DivisionContext';
 import { saranRestok, pesanRestok, HARI_RIWAYAT, type StatusStok } from '@/shared/lib/restok';
 
 // ============================================================
@@ -43,6 +44,7 @@ const tombol =
 const pilihan = 'mt-1 block rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800';
 
 export default function StokKritis() {
+  const { isSewa } = useDivision();
   const [barang, setBarang] = useState<Barang[]>([]);
   const [loading, setLoading] = useState(true);
   const [galat, setGalat] = useState('');
@@ -52,7 +54,7 @@ export default function StokKritis() {
   useEffect(() => {
     (async () => {
       try {
-        const json = await (await fetch('/api/inventory?limit=5000&analisis=1')).json();
+        const json = await (await fetch(`/api/inventory?limit=5000&analisis=1${isSewa ? '&divisi=SEWA' : ''}`)).json();
         if (!json.success) throw new Error(json.message);
         setBarang(json.data);
       } catch {
@@ -60,7 +62,7 @@ export default function StokKritis() {
       }
       setLoading(false);
     })();
-  }, []);
+  }, [isSewa]);
 
   // menu "saat dipesan" tidak punya stok jadi, jadi tidak pernah perlu direstock
   const perlu = barang

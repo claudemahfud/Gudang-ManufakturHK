@@ -220,7 +220,7 @@ export default function Profile() {
         </div>
 
         {/* Mode Selector Cards (Split Screen / Dual Card Archetype) */}
-        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${division === 'UMKM' ? 'hidden' : ''}`}>
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${division === 'UMKM' || division === 'SEWA' ? 'hidden' : ''}`}>
           {/* Card 1: Manufaktur */}
           <article
             className={`p-5 rounded-2xl border transition-all ${

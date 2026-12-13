@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, HeartPulse, RefreshCw } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah } from '@/shared/lib/utils';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { ROUTES } from '@/router/routes';
@@ -158,7 +159,7 @@ export default function KesehatanBisnis() {
           <HeartPulse className="h-5 w-5 text-emerald-600" aria-hidden="true" />
           Keuangan & Kesehatan Bisnis
         </h2>
-        <p className="text-xs text-gray-500">Perusahaan {division === 'FNB' ? 'F&B' : 'Manufaktur'} · dari jurnal pembukuan</p>
+        <p className="text-xs text-gray-500">Perusahaan {MODE_LABEL[division]} · dari jurnal pembukuan</p>
       </div>
       <button
         type="button"

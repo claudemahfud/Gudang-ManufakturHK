@@ -7,7 +7,7 @@ import { AKUN, LABEL_SUMBER, type Entitas } from '@/shared/lib/jurnal';
 // Neraca, Laba Rugi, Arus Kas metode langsung, Jurnal Umum, Buku Besar, Ringkasan kesehatan.
 // ============================================================
 
-type Executor = typeof db;
+type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 const rp = (n: number) => Math.round(n * 100) / 100;
 const nol = (n: number) => Math.abs(n) < 0.005;
 
@@ -235,6 +235,12 @@ function uraianSumber(sumber: string, kas: number): { seksi: Seksi; uraian: stri
     case 'BIAYA':
     case 'REIMBURSE':
       return { seksi: 'OPERASI', uraian: 'Pembayaran beban operasional' };
+    case 'ANGSURAN_ALAT':
+      return { seksi: 'PENDANAAN', uraian: 'Pembayaran angsuran alat' };
+    case 'BELI_ALAT':
+      return { seksi: 'INVESTASI', uraian: 'Pembelian alat' };
+    case 'LEPAS_ALAT':
+      return { seksi: 'INVESTASI', uraian: 'Penjualan alat' };
     case 'KAS_OPNAME':
       return { seksi: 'OPERASI', uraian: kas >= 0 ? 'Kelebihan kas laci' : 'Kekurangan kas laci' };
     default:

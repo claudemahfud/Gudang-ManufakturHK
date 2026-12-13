@@ -22,6 +22,7 @@ import {
   Coffee,
   FileText,
 } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah, formatTanggal, formatTanggalWaktu } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { exportToCsv } from '@/shared/lib/export';
@@ -197,7 +198,7 @@ export default function LaporanPenjualanView() {
 
     await exportRekapToPdfA4Landscape({
       title: 'Rekapitulasi Laporan Penjualan, HPP Modal & Laba Bersih',
-      divisi: isManufaktur ? 'Divisi Manufaktur (Pabrik)' : 'Divisi F&B Hub',
+      divisi: isManufaktur ? 'Divisi Manufaktur (Pabrik)' : isFnb ? 'Divisi F&B Hub' : MODE_LABEL[division],
       cabang: 'Gudang Pusat',
       periodeFilter: filterLabel || 'Semua Waktu',
       operator: 'Super Administrator',

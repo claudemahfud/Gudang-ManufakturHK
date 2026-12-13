@@ -1,12 +1,16 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { ChevronDown, RefreshCw, Truck } from 'lucide-react';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { AksiHeader, GrupIkon, TombolIkon } from '@/shared/components/ui/AksiHeader';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { BarisTab, useTab } from '@/views/sewa/bersama';
+import AngsuranAlat from './AngsuranAlat';
 import { ambil, kirimJson, kontrol, KotakTerlarang, tglWib, Toast } from '@/views/laporan-keuangan/util';
 
 // ============================================================
@@ -47,7 +51,29 @@ type Notify = (message: string, type: 'success' | 'error') => void;
 
 const lewat = (h: ItemHutang) => h.status !== 'lunas' && !!h.jatuhTempo && h.jatuhTempo.slice(0, 10) < tglWib();
 
+const TAB_SEWA = [['suplier', 'Suplier'], ['angsuran', 'Angsuran Alat']] as const;
+
+/** Di Mode Persewaan: hutang suplier dan angsuran alat. Finance hanya boleh membuka Hutang di Mode itu. */
 export default function Hutang() {
+  const { isSewa, siap } = useDivision();
+  const role = (useSession().data?.user as { role?: string } | undefined)?.role;
+  const router = useRouter();
+  const [tab, pilihTab] = useTab(TAB_SEWA);
+  const salahMode = siap && !isSewa && role === 'Finance & Accounting';
+  useEffect(() => {
+    if (salahMode) router.replace('/dashboard');
+  }, [salahMode, router]);
+  if (!siap || salahMode) return null;
+  if (!isSewa) return <HutangSuplier />;
+  return (
+    <div className="space-y-4">
+      <BarisTab daftar={TAB_SEWA} tab={tab} pilih={pilihTab} nama="Jenis hutang" />
+      {tab === 'angsuran' ? <AngsuranAlat /> : <HutangSuplier />}
+    </div>
+  );
+}
+
+function HutangSuplier() {
   const { division } = useDivision();
   const [status, setStatus] = useState<Status>('belum_lunas');
   const [data, setData] = useState<ItemHutang[]>([]);
@@ -251,7 +277,7 @@ export default function Hutang() {
                                     {p.dibatalkan ? (
                                       <span className="font-semibold text-red-700">Dibatalkan</span>
                                     ) : (
-                                      division === 'UMKM' && (
+                                      ['UMKM', 'SEWA'].includes(division) && (
                                         <button type="button" onClick={() => batalkanBayar(h.id, p.id, p.jumlah)} className="h-8 rounded-lg border border-red-300 px-3 font-semibold text-red-700 hover:bg-red-50">
                                           Batalkan pembayaran
                                         </button>

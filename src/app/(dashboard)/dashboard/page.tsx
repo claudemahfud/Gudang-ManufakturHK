@@ -1,4 +1,5 @@
 import Dashboard from '@/views/dashboard';
+import BerandaSewa from '@/views/dashboard/BerandaSewa';
 import BerandaUmkm from '@/views/umkm/Beranda';
 import { SesuaiMode } from '@/views/umkm/bersama';
 
@@ -13,6 +14,6 @@ export const metadata = {
 };
 
 export default function DashboardPage() {
-  return <SesuaiMode umkm={<BerandaUmkm />} lain={<Dashboard />} />;
+  return <SesuaiMode umkm={<BerandaUmkm />} sewa={<BerandaSewa />} lain={<Dashboard />} />;
 }
 

@@ -62,6 +62,13 @@ export const ROUTES = {
   KONTAK: '/kontak',
   SUPLIER: '/suplier',
 
+  // Persewaan Alat & Material
+  ALAT: '/alat',
+  RAK: '/rak',
+  TEMPLAT: '/templat',
+  PINDAI: '/pindai',
+  UANG: '/uang',
+
   // Admin
   ADMIN: '/admin',
   USERS: '/users',

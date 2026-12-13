@@ -10,7 +10,8 @@ import { formatRupiah, formatStok, formatUkuranKali } from '@/shared/lib/utils';
 import { satuanDasarOf } from '@/shared/lib/satuan';
 import type { InventoryItem } from '@/shared/types';
 import { useDivision } from '@/shared/context/DivisionContext';
-import { Factory, Coffee, Download, Trash2, AlertCircle, Sparkles, Info, Plus } from 'lucide-react';
+import { Factory, Coffee, Download, Trash2, AlertCircle, Sparkles, Info, Plus, Package } from 'lucide-react';
+import { MODE_LABEL } from '@/shared/lib/langganan';
 import { exportToCsv } from '@/shared/lib/export';
 import { ToastFloater, ToastData } from '@/shared/components/ui/ToastFloater';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
@@ -34,6 +35,7 @@ interface FormState {
   settingPcs: number | string;
   pakaiKarton: boolean;
   stokMinimum: number | string;
+  beratKg: string;
   keterangan: string;
 }
 
@@ -51,6 +53,7 @@ const initialForm: FormState = {
   settingPcs: 1,
   pakaiKarton: true,
   stokMinimum: 10,
+  beratKg: '',
   keterangan: '',
 };
 
@@ -92,7 +95,7 @@ function parseSatuanMaster(raw: string): { angka: string; unit: string } {
 }
 
 export default function Inventory() {
-  const { division, isManufaktur, isFnb, isUmkm } = useDivision();
+  const { division, isManufaktur, isFnb, isUmkm, isSewa } = useDivision();
 
   // State Data & Query
   const [items, setItems] = useState<InventoryItem[]>([]);
@@ -263,6 +266,7 @@ export default function Inventory() {
       settingPcs: item.settingPcs || 1,
       pakaiKarton: item.pakaiKarton ?? true,
       stokMinimum: item.stokMinimum ?? 10,
+      beratKg: item.beratGram ? String(item.beratGram / 1000) : '',
       keterangan: item.keterangan || '',
     });
     setFormError(null);
@@ -361,6 +365,7 @@ export default function Inventory() {
         settingPcs: Math.max(1, Number(form.settingPcs) || 1),
         pakaiKarton: Boolean(form.pakaiKarton),
         stokMinimum: Number(form.stokMinimum) || 0,
+        ...(isSewa ? { beratGram: Math.round(Number(form.beratKg) * 1000) || null } : {}),
         divisi: division,
         keterangan: form.keterangan.trim() || null,
       };
@@ -581,17 +586,17 @@ export default function Inventory() {
                   : 'bg-emerald-100 text-emerald-800'
               }`}
             >
-              {isManufaktur ? <Factory className="w-3 h-3" /> : <Coffee className="w-3 h-3" />}
-              {isUmkm ? 'Gudang UMKM' : isManufaktur ? 'Divisi Manufaktur' : 'Divisi Food & Beverages'}
+              {isManufaktur ? <Factory className="w-3 h-3" /> : isFnb ? <Coffee className="w-3 h-3" /> : <Package className="w-3 h-3" />}
+              {isUmkm || isSewa ? MODE_LABEL[division] : isManufaktur ? 'Divisi Manufaktur' : 'Divisi Food & Beverages'}
             </span>
             <span className="text-gray-400">&bull;</span>
             <span className="text-gray-500">Warehouse Terisolasi</span>
           </div>
           <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-            {isUmkm ? 'Master Barang' : isManufaktur ? 'Master Barang & Stok Pabrik' : 'Master Barang: Bahan Baku & Menu F&B'}
+            {isUmkm || isSewa ? 'Master Barang' : isManufaktur ? 'Master Barang & Stok Pabrik' : 'Master Barang: Bahan Baku & Menu F&B'}
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-            {isUmkm
+            {isUmkm || isSewa
               ? 'Daftar barang usaha: satuan, isi per karton, harga modal, dan harga jual.'
               : isManufaktur
               ? 'Kelola master SKU barang manufaktur, stok fisik karton/bal, dan konversi packing.'
@@ -1274,6 +1279,21 @@ export default function Inventory() {
                         />
                         <p className="text-[10px] text-gray-400 mt-0.5">Alert Kritis jika stok &le; nilai ini.</p>
                       </div>
+                      {isSewa && (
+                        <label className="block text-xs font-bold text-gray-700">
+                          <span className="mb-1 block uppercase tracking-wider">Berat per satuan (kg)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            disabled={submitting}
+                            value={form.beratKg}
+                            onChange={(e) => setForm((p) => ({ ...p, beratKg: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none transition text-sm font-normal"
+                          />
+                          <span className="mt-0.5 block text-xs font-normal text-gray-600">Untuk menjaga batas beban rak. Boleh kosong.</span>
+                        </label>
+                      )}
                     </div>
 
                     {/* Harga Beli & Harga Jual dengan Penjelasan Bisnis */}

@@ -184,10 +184,13 @@ export default function MutasiBarang() {
     });
   };
 
+  // Persewaan adalah usaha terpisah: daftar mutasi dan barangnya hanya milik Mode itu
+  const saring = division === 'SEWA' ? '?divisi=SEWA' : '';
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/mutasi-barang');
+      const res = await fetch(`/api/mutasi-barang${saring}`);
       const json = await res.json();
       if (json.success) setData(json.data);
     } catch {
@@ -199,7 +202,7 @@ export default function MutasiBarang() {
 
   const fetchInventory = async () => {
     try {
-      const res = await fetch('/api/inventory?limit=500');
+      const res = await fetch(`/api/inventory?limit=500${saring.replace('?', '&')}`);
       const json = await res.json();
       if (json.success) setInventoryList(json.data);
     } catch {}
@@ -208,7 +211,7 @@ export default function MutasiBarang() {
   useEffect(() => {
     fetchData();
     fetchInventory();
-  }, []);
+  }, [division]);
 
   const showToast = (message: string, type: 'success' | 'error') => {
     setToast({ message, type });

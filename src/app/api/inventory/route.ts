@@ -4,11 +4,12 @@ import { inventory, kontak, stokCabang } from '@/shared/lib/db/schema';
 import { sql, or, and, ilike, desc, eq, getTableColumns, inArray } from 'drizzle-orm';
 import { canViewCostPrice, requireAuthRole, ROLES_WAREHOUSE, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { roleUtamaDi } from '@/shared/lib/auth/roles';
-import { modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
+import { divisiKelompok, modeDiizinkan, modeSaringan } from '@/shared/lib/mode';
 import { kontakDalamMode } from '@/shared/lib/kontak-mode';
 import { skuUmkmBaru, BusinessError, wajibSkuBebasRiwayat } from '@/shared/lib/stock';
 import { pemakaianDanPesanan } from '@/shared/lib/restok-server';
 import { isiKartonOf } from '@/shared/lib/satuan';
+import { beratGramDari } from '@/shared/lib/utils';
 
 // ============================================================
 // API ROUTE: Master Barang (tabel inventory) List & Create
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest) {
       // Hanya barang usaha yang sama: pesan galat tidak boleh membocorkan barang / suplier Mode lain
       .where(and(
         sql`LOWER(TRIM(${inventory.namaBarang})) = LOWER(TRIM(${namaBarang}))`,
-        inArray(inventory.divisi, umkm ? ['UMKM'] : ['MANUFAKTUR', 'FNB'])
+        inArray(inventory.divisi, divisiKelompok(divisi))
       ))
       .limit(5);
 
@@ -272,6 +273,7 @@ export async function POST(req: NextRequest) {
         namaBarang: namaBarang.trim(),
         brand: brand?.trim() || null,
         gramasi: gramasi?.trim() || null,
+        beratGram: beratGramDari(body.beratGram),
         varian: varian?.trim() || null,
         stok: 0,
         hargaBeli: hargaBeli !== undefined && hargaBeli !== '' ? String(hargaBeli) : '0',

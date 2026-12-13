@@ -4,7 +4,7 @@ import { logs, pengaturanPerusahaan } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_COMPANY_SETTINGS } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
-import { getPengaturan, hashPin, isValidPinFormat, publicPengaturan } from '@/shared/lib/pengaturan';
+import { getPengaturan, hashPin, isValidPinFormat, publicPengaturan, ubahSakelarSewa } from '@/shared/lib/pengaturan';
 
 // ============================================================
 // API: /api/pengaturan — Pengaturan Perusahaan
@@ -28,6 +28,14 @@ export async function PUT(req: Request) {
     if (!authResult.authorized) return authResult.response;
 
     const body = await req.json();
+    // Sakelar pajak Persewaan disimpan sendiri, tanpa menyentuh pengaturan PIN
+    if (body?.sewaPpn !== undefined || body?.sewaPph23 !== undefined) {
+      if (typeof body.sewaPpn !== 'boolean' || typeof body.sewaPph23 !== 'boolean') {
+        return NextResponse.json({ success: false, message: 'Nilai sakelar tidak sah' }, { status: 400 });
+      }
+      const simpan = await db.transaction((tx) => ubahSakelarSewa(tx, body, authResult.user?.username || 'System'));
+      return NextResponse.json({ success: true, data: publicPengaturan(simpan), message: 'Sakelar pajak disimpan' });
+    }
     const wajibPin = Boolean(body?.wajibPin);
     const pinVoidCart = Boolean(body?.pinVoidCart);
     const pinHapusTransaksi = Boolean(body?.pinHapusTransaksi);

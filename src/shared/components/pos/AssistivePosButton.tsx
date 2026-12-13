@@ -45,7 +45,7 @@ function tinggiLayar() {
 
 export default function AssistivePosButton() {
   const pathname = useJalur();
-  const { isUmkm } = useDivision();
+  const { isUmkm, isSewa } = useDivision();
   const [isHovered, setIsHovered] = useState(false);
   // Server & hidrasi awal: mode desktop; setelah itu mengikuti media query
   const sentuh = useSyncExternalStore(langgananSentuh, () => window.matchMedia(Q_SENTUH).matches, () => false);
@@ -69,7 +69,7 @@ export default function AssistivePosButton() {
   }, []);
 
   // Jangan tampilkan floating button jika sudah berada di halaman POS
-  if (isUmkm || pathname === ROUTES.POS || pathname?.startsWith('/pos')) {
+  if (isUmkm || isSewa || pathname === ROUTES.POS || pathname?.startsWith('/pos')) {
     return null;
   }
 

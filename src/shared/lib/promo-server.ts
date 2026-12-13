@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { db } from '@/shared/lib/db';
 import { kontak, poinMutasi, promo } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
+import { kontakDalamMode } from '@/shared/lib/kontak-mode';
 import { hariIniWib, type Promo } from '@/shared/lib/promo';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -21,7 +22,7 @@ export const promoBerjalan = async (ex: Executor) => {
 /** 08xx, 628xx, dan +62 8xx dianggap nomor yang sama. */
 export const rapikanTelepon = (t: unknown) => String(t ?? '').replace(/\D/g, '').replace(/^62/, '0').slice(0, 20);
 
-const pelangganKasir = and(ne(kontak.divisi, 'UMKM'), eq(kontak.aktif, true), inArray(kontak.tipe, ['pelanggan', 'keduanya']));
+const pelangganKasir = and(kontakDalamMode('FNB'), eq(kontak.aktif, true), inArray(kontak.tipe, ['pelanggan', 'keduanya']));
 
 export async function saldoPoin(ex: Executor, kontakId: string): Promise<number> {
   const [r] = await ex

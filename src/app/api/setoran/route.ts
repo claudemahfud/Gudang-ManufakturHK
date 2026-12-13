@@ -6,7 +6,7 @@ import { cekFinancePusat } from '@/shared/lib/jurnal';
 import { punyaRole } from '@/shared/lib/auth/roles';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { ajukanSetoran, daftarSetoran, omsetHariIni, saldoSales } from '@/shared/lib/setoran';
-import { modeNonUmkm } from '@/shared/lib/mode';
+import { modeModulUmum } from '@/shared/lib/mode';
 
 const STATUS = ['semua', 'menunggu', 'dikonfirmasi', 'ditolak', 'dibatalkan'];
 
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     const auth = await requireAuthRole([...ROLES_PENYETOR, ...ROLES_FINANCE_SETORAN]);
     if (!auth.authorized) return auth.response;
     const q = new URL(req.url).searchParams;
-    const divisi = modeNonUmkm(q.get('divisi'));
+    const divisi = modeModulUmum(auth.user, q.get('divisi'));
     if (!divisi) return tolakMode();
     const status = STATUS.includes(q.get('status') ?? '') ? String(q.get('status')) : 'semua';
     const finance = punyaRole(auth.user, ROLES_FINANCE_SETORAN);
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     const auth = await requireAuthRole(ROLES_PENYETOR);
     if (!auth.authorized) return auth.response;
     const body = await req.json();
-    const divisi = modeNonUmkm(body.divisi);
+    const divisi = modeModulUmum(auth.user, body.divisi);
     if (!divisi) return tolakMode();
     const tanggal = body.tanggal ? new Date(`${String(body.tanggal).slice(0, 10)}T12:00:00+07:00`) : new Date();
     if (Number.isNaN(tanggal.getTime())) throw new BusinessError('Tanggal tidak valid');

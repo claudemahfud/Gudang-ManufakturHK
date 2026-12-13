@@ -68,6 +68,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
     h.sisaPiutang > 0 ? f.jatuhTempo ?? new Date(f.tanggal.getTime() + 30 * 24 * 60 * 60 * 1000) : null;
 
   const rows: (typeof barangKeluar.$inferSelect)[] = [];
+  const ambil: { sku: string; namaBarang: string; kode: string; qty: number }[] = []; // dari rak mana barang diambil
   let totalHpp = 0;
   for (let i = 0; i < f.baris.length; i++) {
     const b = f.baris[i];
@@ -99,6 +100,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
     // Kurangi stok hanya bila masih cukup (aman dari transaksi bersamaan)
     await wajibSkuMode(tx, b.sku, f.divisi);
     const inv = await decrementStock(tx, b.sku, qtyPcs, f.cabang);
+    ambil.push(...inv.ambil.map((a) => ({ sku: b.sku, namaBarang: inv.namaBarang, ...a })));
     const [row] = await tx
       .insert(barangKeluar)
       .values({
@@ -194,7 +196,7 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
     detail: `Faktur ${f.noFaktur} ke ${f.pelanggan}: ${f.baris.length} barang, total Rp ${h.grandTotal.toLocaleString('id-ID')}, dibayar Rp ${h.dibayar.toLocaleString('id-ID')} (${LABEL_METODE[f.metodeBayar]}), sisa piutang Rp ${h.sisaPiutang.toLocaleString('id-ID')}`,
   });
 
-  return { faktur, rows, hitung: h };
+  return { faktur, rows, hitung: h, ambil };
 }
 
 /**

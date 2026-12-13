@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { requireAuthRole, ROLES_FINANCE_SETORAN } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { cekFinancePusat } from '@/shared/lib/jurnal';
-import { konfirmasiSetoran } from '@/shared/lib/setoran';
+import { konfirmasiSetoran, wajibSetoranMode } from '@/shared/lib/setoran';
 
 // POST /api/setoran/[id]/konfirmasi {jumlahDiterima}: Finance menerima setoran -> jurnal Dr Kas/Bank, Cr Kas di Tangan Sales
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,6 +17,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const body = await req.json().catch(() => ({}));
     const diterima = body?.jumlahDiterima === undefined || body.jumlahDiterima === '' ? undefined : Number(body.jumlahDiterima);
     const username = String(auth.user?.username ?? '');
+    await wajibSetoranMode(auth.user, id);
     const hasil = await db.transaction((tx) => konfirmasiSetoran(tx, id, diterima, { username, nama: String(auth.user?.name || username) }));
     return NextResponse.json({ success: true, data: hasil });
   } catch (err) {

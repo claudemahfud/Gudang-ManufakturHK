@@ -3,7 +3,7 @@ import { db } from '@/shared/lib/db';
 import { requireAuthRole } from '@/shared/lib/auth/rbac';
 import { BusinessError, errorResponse } from '@/shared/lib/stock';
 import { batalPengajuan, batalkanDisetujui, reimburseBiaya, setujuiBiaya, tolakBiaya } from '@/shared/lib/biaya';
-import { wajibBukanUmkm } from '@/shared/lib/biaya';
+import { wajibBiayaMode } from '@/shared/lib/biaya';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -14,7 +14,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     if (!auth.authorized) return auth.response;
     const { id } = await params;
     if (!UUID.test(id)) throw new BusinessError('Biaya tidak ditemukan', 404);
-    await wajibBukanUmkm(id);
+    await wajibBiayaMode(auth.user, id);
     const user = { username: String(auth.user?.username ?? ''), nama: String(auth.user?.name || auth.user?.username) };
     await db.transaction((tx) => batalPengajuan(tx, id, user));
     return NextResponse.json({ success: true });
@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!auth.authorized) return auth.response;
     const { id } = await params;
     if (!UUID.test(id)) throw new BusinessError('Biaya tidak ditemukan', 404);
-    await wajibBukanUmkm(id);
+    await wajibBiayaMode(auth.user, id);
     const body = await req.json().catch(() => ({}));
     const user = { username: String(auth.user?.username ?? ''), nama: String(auth.user?.name || auth.user?.username) };
     await db.transaction(async (tx) => {

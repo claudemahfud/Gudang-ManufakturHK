@@ -103,9 +103,9 @@ export function InputKartonPcs({ nama, nilai, onChange, produk }: { nama: string
   );
 }
 
-/** Satu alamat, dua tampilan: layar ringkas UMKM atau layar Manufaktur/F&B yang sudah ada. */
-export function SesuaiMode({ umkm, lain }: { umkm: ReactNode; lain: ReactNode }) {
-  const { isUmkm, siap } = useDivision();
+/** Satu alamat, tampilan menurut Mode: UMKM, Persewaan (bila ada), atau layar Manufaktur/F&B yang sudah ada. */
+export function SesuaiMode({ umkm, sewa, lain }: { umkm: ReactNode; sewa?: ReactNode; lain: ReactNode }) {
+  const { isUmkm, isSewa, siap } = useDivision();
   if (!siap) return null;
-  return <>{isUmkm ? umkm : lain}</>;
+  return <>{isUmkm ? umkm : isSewa && sewa ? sewa : lain}</>;
 }

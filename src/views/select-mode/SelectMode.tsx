@@ -7,6 +7,7 @@ import { jalurLogin } from '@/shared/lib/tenant-klien';
 import { useDivision, DivisionMode } from '@/shared/context/DivisionContext';
 import { ROUTES } from '@/router/routes';
 import {
+  Construction,
   Factory,
   Coffee,
   Boxes,
@@ -40,6 +41,7 @@ export default function SelectMode() {
   const userName = session?.user?.name || 'Administrator';
   const userRole = (session?.user as any)?.role || 'Petugas';
   const bolehUmkm = modeDiizinkan(session?.user as { role?: string } | undefined, 'UMKM') === 'UMKM';
+  const bolehSewa = modeDiizinkan(session?.user as { role?: string; divisiAssigned?: string } | undefined, 'SEWA') === 'SEWA';
   const kunci = useKunci();
 
   const handleSelect = (mode: DivisionMode) => {
@@ -253,6 +255,26 @@ export default function SelectMode() {
               <span className="min-w-0 flex-1">
                 <span className="block text-base font-extrabold text-white leading-tight">Gudang UMKM</span>
                 <span className="block text-[11px] sm:text-xs text-slate-300">Usaha rumahan: barang, penjualan, hutang, uang, dan laba.</span>
+              </span>
+              <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
+            </button>
+          )}
+
+          {bolehSewa && !kunci.includes('MODE:SEWA') && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => handleSelect('SEWA')}
+              className={`md:col-span-2 flex items-center gap-3 rounded-2xl border p-4 text-left transition touch-manipulation active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-violet-400 outline-none ${
+                selected === 'SEWA' ? 'bg-slate-900 border-violet-400 ring-2 ring-violet-400/60' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'
+              }`}
+            >
+              <span className="w-10 h-10 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0">
+                <Construction className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-extrabold text-white leading-tight">Persewaan Alat &amp; Material</span>
+                <span className="block text-[11px] sm:text-xs text-slate-300">Alat berat dan alat kecil, rak gudang, angsuran, dan uang.</span>
               </span>
               <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
             </button>

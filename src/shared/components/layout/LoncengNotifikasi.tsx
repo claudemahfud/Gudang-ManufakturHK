@@ -28,7 +28,7 @@ const IKON = {
 };
 
 export default function LoncengNotifikasi() {
-  const { division } = useDivision();
+  const { division, siap } = useDivision();
   const [buka, setBuka] = useState(false);
   const [daftar, setDaftar] = useState<Notif[]>([]);
   // Aman untuk hidrasi: daftar awal kosong, jadi badge baru muncul setelah fetch
@@ -38,6 +38,7 @@ export default function LoncengNotifikasi() {
   const ref = useRef<HTMLDivElement>(null);
 
   const muat = useCallback(async () => {
+    if (!siap) return; // Mode belum diketahui: jangan meminta notifikasi Mode lain
     setMemuat(true);
     try {
       const res = await fetch(`/api/notifikasi?divisi=${division}`, {
@@ -53,7 +54,7 @@ export default function LoncengNotifikasi() {
     } finally {
       setMemuat(false);
     }
-  }, [division]);
+  }, [division, siap]);
 
   useEffect(() => {
     const awal = setTimeout(muat, 0);

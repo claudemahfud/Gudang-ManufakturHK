@@ -411,6 +411,7 @@ export default function CabangView() {
                         <option value="ALL">Semua Divisi (Manufaktur & F&B)</option>
                         <option value="MANUFAKTUR">Khusus Divisi Manufaktur (Pabrik & Grosir)</option>
                         <option value="FNB">Khusus Divisi Food & Beverages (Resto & Cafe)</option>
+                        <option value="SEWA">Khusus Persewaan Alat &amp; Material</option>
                       </select>
                     </div>
 

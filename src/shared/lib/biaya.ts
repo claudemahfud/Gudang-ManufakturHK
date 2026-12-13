@@ -8,6 +8,7 @@ import { hariIniWib } from '@/shared/lib/laporan-keuangan';
 import { saldoSales } from '@/shared/lib/setoran';
 import { keWebp } from '@/shared/lib/webp';
 import { punyaRole } from '@/shared/lib/auth/roles';
+import { modeModulUmum, type PemilikRole } from '@/shared/lib/mode';
 import { bolehAkunBiaya, adalahPdf, MAKS_FOTO, MAKS_PANJANG_FOTO, MAKS_PANJANG_PDF, POLA_FOTO, POLA_PDF, SUMBER_BIAYA, type ItemBiaya, type SumberBiaya } from '@/shared/lib/biaya-aturan';
 
 // ============================================================
@@ -252,11 +253,11 @@ export async function tambahNota(tx: Tx, id: string, foto: unknown, user: Pelaku
   await tx.insert(biayaLampiran).values(baru.map((data) => ({ biayaId: id, data, oleh: user.username })));
 }
 
-/** Rute pengajuan biaya tidak boleh menyentuh Pengeluaran UMKM (punya rute sendiri). */
-export async function wajibBukanUmkm(id: string) {
+/** Akses lewat id: hanya biaya Mode yang boleh dibuka akun ini; Pengeluaran UMKM punya rute sendiri. */
+export async function wajibBiayaMode(pengguna: PemilikRole, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
   const [r] = await db.select({ divisi: biayaOperasional.divisi }).from(biayaOperasional).where(eq(biayaOperasional.id, id)).limit(1);
-  if (r?.divisi === 'UMKM') throw new BusinessError('Biaya tidak ditemukan', 404);
+  if (r && !modeModulUmum(pengguna, r.divisi)) throw new BusinessError('Biaya tidak ditemukan', 404);
 }
 
 /** Baris mentah SQL daftarBiaya. */

@@ -2,19 +2,18 @@ import { NextResponse } from 'next/server';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { hutangBayar, hutangSupplier } from '@/shared/lib/db/schema';
-import { requireAuthRole, ROLES_PEMBUKUAN, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
-import { bolehDiUsaha } from '@/shared/lib/auth/roles';
+import { bolehUang, requireAuthRole, ROLES_UANG_SEWA, tolakMode, denganUmkm } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { modeDiizinkan } from '@/shared/lib/mode';
 
 // GET /api/hutang?divisi=MANUFAKTUR|FNB&status=belum_lunas|lunas|semua
 export async function GET(req: Request) {
   try {
-    const auth = await requireAuthRole([...denganUmkm(ROLES_PEMBUKUAN), 'Administrator']);
+    const auth = await requireAuthRole([...denganUmkm(ROLES_UANG_SEWA), 'Administrator']);
     if (!auth.authorized) return auth.response;
     const q = new URL(req.url).searchParams;
     const divisi = modeDiizinkan(auth.user, q.get('divisi'));
-    if (!divisi || !bolehDiUsaha(auth.user, divisi, ROLES_PEMBUKUAN)) return tolakMode();
+    if (!divisi || !bolehUang(auth.user, divisi)) return tolakMode();
     const status = q.get('status') || 'belum_lunas';
 
     const syarat = [eq(hutangSupplier.divisi, divisi)];

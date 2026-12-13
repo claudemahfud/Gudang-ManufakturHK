@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
 import { mutasiBarang, masterCabang, logs } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_WAREHOUSE, tolakMode } from '@/shared/lib/auth/rbac';
-import { desc, inArray } from 'drizzle-orm';
+import { and, desc, inArray } from 'drizzle-orm';
 import { decrementStock, errorResponse, incrementStock, normalizeSku, parsePositiveInt, resolveCabang, wajibSkuMode } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
-import { modeNonUmkm } from '@/shared/lib/mode';
+import { modeModulUmum, modeSaringan } from '@/shared/lib/mode';
 
 // ============================================================
 // API: /api/mutasi-barang
@@ -13,15 +13,19 @@ import { modeNonUmkm } from '@/shared/lib/mode';
 // dari / ke = nama cabang di master_cabang.
 // ============================================================
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     // Dibaca segar dari DB: akun nonaktif/dihapus langsung ditolak walau token masih berlaku
     const authResult = await requireAuthRole();
     if (!authResult.authorized) return authResult.response;
 
+    const modes = modeSaringan(authResult.user, new URL(req.url).searchParams.get('divisi'));
+    if (!modes) return tolakMode();
+
     const items = await db
       .select()
       .from(mutasiBarang)
+      .where(inArray(mutasiBarang.divisi, modes))
       .orderBy(desc(mutasiBarang.tanggal))
       .limit(100);
 
@@ -38,7 +42,7 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { tanggal, keterangan } = body;
-    const divisi = modeNonUmkm(body.divisi);
+    const divisi = modeModulUmum(authResult.user, body.divisi);
     if (!divisi) return tolakMode();
     const sku = normalizeSku(body.sku);
     const qty = parsePositiveInt(body.qty);
@@ -75,7 +79,7 @@ export async function POST(req: Request) {
     const cabangValid = await db
       .select({ nama: masterCabang.namaCabang })
       .from(masterCabang)
-      .where(inArray(masterCabang.namaCabang, [dari, ke]));
+      .where(and(inArray(masterCabang.namaCabang, [dari, ke]), divisi === 'SEWA' ? inArray(masterCabang.divisi, ['ALL', 'SEWA']) : undefined));
     if (cabangValid.length !== 2) {
       return NextResponse.json(
         { success: false, message: 'Cabang asal / tujuan tidak terdaftar di Manajemen Cabang' },
