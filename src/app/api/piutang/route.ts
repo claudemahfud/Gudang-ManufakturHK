@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { and, asc, desc, gt, ilike, or, inArray } from 'drizzle-orm';
+import { and, asc, desc, gt, ilike, or, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { fakturPenjualan } from '@/shared/lib/db/schema';
+import { fakturPenjualan, piutangMutasi } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_FINANCE, denganUmkm, tolakMode } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { hariTerlambat } from '@/shared/lib/piutang';
@@ -37,6 +37,13 @@ export async function GET(req: Request) {
       .orderBy(asc(fakturPenjualan.jatuhTempo), desc(fakturPenjualan.tanggal))
       .limit(500);
 
+    // Persewaan: PPh 23 yang masih bisa dilunasi dengan bukti potong
+    const berpph = rows.filter((r) => r.pph23 > 0).map((r) => r.noFaktur);
+    const dipotong = berpph.length
+      ? await db.select({ noFaktur: piutangMutasi.noFaktur, n: sql<number>`SUM(CASE WHEN ${piutangMutasi.jenis} = 'bayar' THEN ${piutangMutasi.pph23} ELSE -${piutangMutasi.pph23} END)::float8` })
+          .from(piutangMutasi).where(and(inArray(piutangMutasi.noFaktur, berpph), inArray(piutangMutasi.jenis, ['bayar', 'batal_bayar']))).groupBy(piutangMutasi.noFaktur)
+      : [];
+
     const umur = { belumJatuhTempo: 0, terlambat1_30: 0, terlambat31_60: 0, terlambatLebih60: 0 };
     let totalPiutang = 0;
     let jatuhTempo7Hari = 0;
@@ -59,7 +66,7 @@ export async function GET(req: Request) {
           else umur.terlambatLebih60 += sisa;
         }
       }
-      return { ...r, hariTerlambat: telat };
+      return { ...r, hariTerlambat: telat, pph23Sisa: r.pph23 - (dipotong.find((d) => d.noFaktur === r.noFaktur)?.n ?? 0) };
     });
 
     return NextResponse.json({

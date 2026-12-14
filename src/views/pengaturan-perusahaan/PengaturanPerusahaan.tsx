@@ -19,6 +19,7 @@ import {
 } from '@/shared/lib/identitas-perusahaan';
 import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
 import { MODE_LABEL } from '@/shared/lib/langganan';
+import { PASAL_BAWAAN } from '@/shared/lib/sewa-hitung';
 
 async function kecilkanLogo(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -50,6 +51,7 @@ interface PengaturanPin {
   kasirPembulatan: number;
   sewaPpn: boolean;
   sewaPph23: boolean;
+  sewaPasal: string | null;
   updatedBy: string | null;
   updatedAt: string | null;
 }
@@ -129,18 +131,19 @@ export default function PengaturanPerusahaanView() {
     }
   };
 
-  const ubahSakelar = async (kunci: 'sewaPpn' | 'sewaPph23') => {
-    if (!data || saving) return;
+  const ubahSakelar = (kunci: 'sewaPpn' | 'sewaPph23') => data && simpanSewa({ sewaPpn: data.sewaPpn, sewaPph23: data.sewaPph23, [kunci]: !data[kunci] });
+  const simpanSewa = async (isi: object) => {
+    if (saving) return;
     setSaving(true);
     setMessage(null);
     try {
       const j = await (await fetch('/api/pengaturan', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sewaPpn: data.sewaPpn, sewaPph23: data.sewaPph23, [kunci]: !data[kunci] }),
+        body: JSON.stringify(isi),
       })).json();
       if (!j.success) throw new Error(j.message || 'Gagal menyimpan');
-      setData((d) => (d ? { ...d, sewaPpn: j.data.sewaPpn, sewaPph23: j.data.sewaPph23 } : d));
+      setData((d) => (d ? { ...d, sewaPpn: j.data.sewaPpn, sewaPph23: j.data.sewaPph23, sewaPasal: j.data.sewaPasal } : d));
       setMessage({ type: 'success', text: j.message });
     } catch (err) {
       setMessage({ type: 'error', text: err instanceof Error ? err.message : 'Gagal menyimpan' });
@@ -401,6 +404,19 @@ export default function PengaturanPerusahaanView() {
               </span>
             </button>
           ))}
+          <details className="rounded-xl border border-gray-200">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-gray-900">Pasal perjanjian sewa</summary>
+            <form key={data.sewaPasal ?? ''} className="space-y-2 border-t border-gray-200 p-3" onSubmit={(e) => { e.preventDefault(); void simpanSewa({ sewaPasal: String(new FormData(e.currentTarget).get('pasal') ?? '') }); }}>
+              <p className="text-xs text-gray-600">Berlaku untuk kontrak yang disetujui setelah ini. Pisahkan tiap pasal dengan satu baris kosong. Minta penasihat hukum meninjau isinya.</p>
+              <textarea name="pasal" aria-label="Pasal perjanjian sewa" rows={14} maxLength={20000} disabled={!bolehUbah} defaultValue={data.sewaPasal ?? PASAL_BAWAAN} className="w-full rounded-xl border border-gray-300 p-3 text-sm text-gray-900" />
+              {bolehUbah && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" disabled={saving} className="h-11 rounded-xl bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Simpan pasal</button>
+                  {data.sewaPasal && <button type="button" disabled={saving} onClick={() => confirm('Kembalikan ke pasal bawaan?') && void simpanSewa({ sewaPasal: null })} className="h-11 rounded-xl border border-gray-300 px-5 text-sm font-semibold text-gray-800">Pakai pasal bawaan</button>}
+                </div>
+              )}
+            </form>
+          </details>
         </section>
       )}
 

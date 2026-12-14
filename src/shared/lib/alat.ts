@@ -1,12 +1,13 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { alat, angsuranAlat, dokumenAlat, jenisAlat, logs, pembelianAlat, pembelianAlatBaris, penyusutanAlat, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
+import { alat, angsuranAlat, dokumenAlat, jenisAlat, kontrakUnit, logs, pembelianAlat, pembelianAlatBaris, penyusutanAlat, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
 import { bagiNilai, bulanWib, jadwalAngsuran, jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
 import { AKUN, akunKas, balikJurnal, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { getPengaturan } from '@/shared/lib/pengaturan';
 import { kejarPenyusutan } from '@/shared/lib/penyusutan-alat';
 import { BusinessError } from '@/shared/lib/stock';
+import { puncakTerpakai } from '@/shared/lib/sewa-hitung';
 import { formatTanggal } from '@/shared/lib/utils';
 
 // ============================================================
@@ -31,6 +32,8 @@ export interface AjuanBeli {
 
 const CABANG = 'Pusat'; // pembelian alat dibukukan di pusat; letak unit dicatat lewat pindai
 export const rupiah = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+/** Jumlah baris kontrak_unit yang belum kembali; untuk query dari tabel kontrak_unit tanpa alias. */
+export const JUMLAH_DI_PENYEWA = sql<number>`(kontrak_unit.jumlah - COALESCE((SELECT SUM(su.jumlah) FROM serah_unit su JOIN serah_terima st ON st.id = su.serah_id WHERE su.kontrak_unit_id = kontrak_unit.id AND st.arah = 'masuk'), 0))::int`;
 
 export function wajibRupiah(n: number, nama: string, min = 0): number {
   if (!Number.isInteger(n) || n < min || n > 1e12) throw new BusinessError(`${nama} harus rupiah bulat${min > 0 ? ' lebih dari 0' : ''}`);
@@ -249,6 +252,11 @@ async function wajibSesudahBeli(tx: Tx, barisId: string, tanggal: Date) {
 export async function siapPakai(tx: Tx, alatId: string, pada: Date, user: Pelaku): Promise<void> {
   const [a] = await tx.select().from(alat).where(eq(alat.id, alatId)).for('update').limit(1);
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
+  if (a.status === 'servis') { // selesai servis: umur pakai dan penyusutannya tidak berubah
+    await tx.update(alat).set({ status: 'tersedia' }).where(eq(alat.id, alatId));
+    await tx.insert(logs).values({ user: user.nama, aksi: 'SELESAI_SERVIS_ALAT', detail: `${a.kode} selesai servis, tersedia lagi` });
+    return;
+  }
   if (a.status !== 'disiapkan') throw new BusinessError(`${a.kode} sudah tidak dalam persiapan`, 409);
   await wajibSesudahBeli(tx, a.barisId, wajibTanggal(pada));
   await tx.update(alat).set({ status: 'tersedia', siapPakaiPada: pada }).where(eq(alat.id, alatId));
@@ -261,7 +269,7 @@ export type CaraLepas = keyof typeof CARA_LEPAS;
 /** Dijual, rusak total, atau hilang. Pola jumlah boleh sebagian. Selisih nilai buku masuk akun laba/rugi pelepasan. */
 export async function lepasAlat(
   tx: Tx,
-  p: { alatId: string; cara: CaraLepas; jumlah: number; hargaJual: number; metode: MetodeUangAlat; tanggal: Date; izin: string | null },
+  p: { alatId: string; cara: CaraLepas; jumlah: number; hargaJual: number; metode: MetodeUangAlat; tanggal: Date; izin: string | null; /** Hilang saat disewa: dipanggil inspeksi, alatnya memang sedang di kontrak. */ dariSewa?: boolean },
   user: Pelaku
 ): Promise<void> {
   if (!Object.hasOwn(CARA_LEPAS, p.cara)) throw new BusinessError('Pilih dijual, rusak, atau hilang');
@@ -272,6 +280,15 @@ export async function lepasAlat(
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
   if (a.jumlah === 0) throw new BusinessError(`${a.kode} sudah ${a.status}`, 409);
   if (!Number.isInteger(p.jumlah) || p.jumlah < 1 || p.jumlah > a.jumlah) throw new BusinessError(`Jumlah harus 1 sampai ${a.jumlah}`);
+  if (!p.dariSewa) {
+    const pesanan = await tx.select({ mulai: kontrakUnit.mulai, selesai: kontrakUnit.selesai, jumlah: JUMLAH_DI_PENYEWA, status: kontrakUnit.status }).from(kontrakUnit)
+      .where(and(eq(kontrakUnit.alatId, a.id), inArray(kontrakUnit.status, ['dipesan', 'keluar'])));
+    const hari = tanggalWib(new Date());
+    // Yang terlambat kembali tetap dihitung terpakai
+    const terpakai = puncakTerpakai(pesanan.map((x) => (x.status === 'keluar' && x.selesai < hari ? { ...x, selesai: hari } : x)), hari, '9999-12-31');
+    if (a.status === 'disewa' || a.status === 'inspeksi') throw new BusinessError(`${a.kode} sedang disewa atau belum diperiksa. Selesaikan di kontraknya dulu.`, 409);
+    if (p.jumlah > a.jumlah - terpakai) throw new BusinessError(`${a.kode} masih dipesan atau disewa ${terpakai}. Yang bisa dilepas paling banyak ${Math.max(0, a.jumlah - terpakai)}.`, 409);
+  }
   await wajibSesudahBeli(tx, a.barisId, p.tanggal);
   const [susut] = await tx.select({ bulan: sql<string | null>`MAX(${penyusutanAlat.bulan})` }).from(penyusutanAlat).where(eq(penyusutanAlat.alatId, a.id));
   if (susut.bulan && bulanWib(p.tanggal) < susut.bulan) throw new BusinessError(`${a.kode} sudah disusutkan sampai bulan ${susut.bulan}. Pilih tanggal pada bulan itu atau sesudahnya.`);

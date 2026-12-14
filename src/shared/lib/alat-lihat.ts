@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alat, dokumenAlat, jenisAlat, jurnal, pembelianAlat, pembelianAlatBaris, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
 import type { Executor } from '@/shared/lib/alat';
 import { riwayatPindai } from '@/shared/lib/pindai';
+import { pendapatanAlat } from '@/shared/lib/sewa-lihat';
 
 // Bacaan Alat. Harga beli, nilai buku, dan hutang hanya dikirim bila `lihatHarga`; disaring di server, bukan di layar.
 
@@ -42,7 +43,7 @@ export async function rincianUnit(ex: Executor, kode: string, lihatHarga: boolea
   return {
     ...dasar, perolehan, nilaiSisa, akumulasi, umurBulan, sisaBulan, pembelian: { nomor: beli.nomor, penjual: beli.penjual, tanggal: beli.tanggal },
     pinjaman: pinjaman ?? null, catatan,
-    modalKembali: 0, // shortcut: belum ada pendapatan sewa sampai kontrak sewa (Tahap 2)
+    modalKembali: await pendapatanAlat(ex, u.id),
   };
 }
 

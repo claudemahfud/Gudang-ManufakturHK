@@ -369,6 +369,8 @@ const MENU_SEWA: ParentMenuItem[] = [
   { id: 's-beranda', title: 'Beranda', icon: LayoutDashboard, href: ROUTES.DASHBOARD },
   { id: 's-pindai', title: 'Pindai QR', icon: QrCode, href: ROUTES.PINDAI },
   { id: 's-alat', title: 'Alat', icon: Construction, href: ROUTES.ALAT, roles: [...R_UANG, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Mekanik'] },
+  { id: 's-sewa', title: 'Sewa', icon: ClipboardList, href: ROUTES.SEWA, roles: [...R_JUAL, 'Finance & Accounting'] },
+  { id: 's-kirim', title: 'Pengiriman', icon: Truck, href: ROUTES.JADWAL_KIRIM, roles: [...R_GUDANG, 'Kepala Expedisi', 'Staff Expedisi'] },
   {
     id: 's-material', title: 'Material', icon: Package, roles: [...R_JUAL, 'Finance & Accounting'],
     items: [

@@ -25,6 +25,7 @@ export const DEFAULT_PENGATURAN: Pengaturan = {
   poinNilai: 0,
   sewaPpn: false,
   sewaPph23: false,
+  sewaPasal: null,
   updatedBy: null,
   updatedAt: null,
 };
@@ -61,6 +62,7 @@ export function publicPengaturan(p: Pengaturan) {
     poinNilai: p.poinNilai,
     sewaPpn: p.sewaPpn,
     sewaPph23: p.sewaPph23,
+    sewaPasal: p.sewaPasal,
     updatedBy: p.updatedBy,
     updatedAt: p.updatedAt,
   };
@@ -77,6 +79,14 @@ export async function ubahSakelarSewa(ex: Pick<typeof db, 'insert' | 'select'>, 
     user, aksi: 'UBAH_SAKELAR_SEWA',
     detail: `PPN: ${kata(lama?.sewaPpn)} menjadi ${kata(baru.sewaPpn)}; PPh 23: ${kata(lama?.sewaPph23)} menjadi ${kata(baru.sewaPph23)}`,
   });
+  return simpan;
+}
+
+/** Pasal perjanjian sewa; null = pasal bawaan. Kontrak yang sudah disetujui memakai salinannya sendiri. */
+export async function ubahPasalSewa(ex: Pick<typeof db, 'insert'>, pasal: string | null, user: string) {
+  const nilai = { sewaPasal: pasal, updatedBy: user, updatedAt: new Date() };
+  const [simpan] = await ex.insert(pengaturanPerusahaan).values({ id: 1, ...nilai }).onConflictDoUpdate({ target: pengaturanPerusahaan.id, set: nilai }).returning();
+  await ex.insert(logs).values({ user, aksi: 'UBAH_PASAL_SEWA', detail: pasal ? `Pasal perjanjian sewa diubah (${pasal.length} huruf)` : 'Pasal perjanjian sewa kembali ke bawaan' });
   return simpan;
 }
 

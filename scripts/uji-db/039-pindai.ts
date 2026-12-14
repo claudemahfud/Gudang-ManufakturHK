@@ -9,7 +9,7 @@ import { baris, cek, ditolak, jalankan, selesai, type Tx } from './alat';
 const user = { nama: 'Uji', username: 'uji' };
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql'], async (tx) => {
     const [j] = await tx.select().from(jenisAlat).where(eq(jenisAlat.awalan, 'MLN'));
     const b = await ajukanPembelian(tx, { rencanaId: null, penjual: 'Toko', tanggal: new Date(), ongkos: 0, biayaLain: 0, ppn: 0, dibayar: 5e6, metode: 'tunai', sumberDana: 'sendiri', baris: [{ jenisId: j.id, merek: '', tipe: '', harga: 5e6, jumlah: 1 }], pinjaman: null }, user);
     await bukukanPembelian(tx, b.id, user);

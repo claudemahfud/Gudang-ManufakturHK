@@ -28,7 +28,9 @@ async function ambilSemua(tx: Eksekutor): Promise<Data> {
   `)) as unknown as { tablename: string }[];
   const data: Data = {};
   for (const { tablename } of tabel) {
-    data[tablename] = (await tx.execute(sql`SELECT * FROM ${sql.identifier(tablename)}`)) as unknown as Record<string, unknown>[];
+    const baris = (await tx.execute(sql`SELECT * FROM ${sql.identifier(tablename)}`)) as unknown as Record<string, unknown>[];
+    // Foto (bytea) ditulis sebagai base64; bawaan JSON menulis tiap byte sebagai angka
+    data[tablename] = baris.map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Buffer.isBuffer(v) ? v.toString('base64') : v])));
   }
   return data;
 }

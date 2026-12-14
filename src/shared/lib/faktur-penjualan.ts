@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { barangKeluar, diskonRequest, fakturPenjualan, inventory, keuangan, logs } from '@/shared/lib/db/schema';
+import { barangKeluar, diskonRequest, fakturPenjualan, inventory, keuangan, logs, tagihanSewa } from '@/shared/lib/db/schema';
 import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
 import { hitungFaktur, LABEL_METODE, type MetodeBayar, PELANGGAN_UMUM, type MetodeUang } from '@/shared/lib/faktur-hitung';
 import { fakturPunyaRetur } from '@/shared/lib/retur-pelanggan';
@@ -215,6 +215,8 @@ export async function buatFakturPenjualan(tx: Tx, f: FakturPenjualanInput) {
  * kas yang sudah diterima dibalik. Return null bila trxId bukan faktur penjualan.
  */
 export async function batalkanFakturPenjualan(tx: Tx, noFaktur: string, user: string, username: string | null) {
+  const [sewa] = await tx.select({ id: tagihanSewa.id }).from(tagihanSewa).where(eq(tagihanSewa.noFaktur, noFaktur)).limit(1);
+  if (sewa) throw new BusinessError(`${noFaktur} adalah tagihan sewa. Batalkan dari halaman kontraknya.`, 409);
   // Stok & uang yang sudah diretur akan terhitung dua kali bila faktur dibatalkan utuh
   if (await fakturPunyaRetur(tx, noFaktur)) {
     const [f] = await tx.select({ divisi: fakturPenjualan.divisi }).from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, noFaktur)).limit(1);

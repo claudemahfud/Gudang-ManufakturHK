@@ -4,7 +4,7 @@ import { logs, pengaturanPerusahaan } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_COMPANY_SETTINGS } from '@/shared/lib/auth/rbac';
 import { errorResponse } from '@/shared/lib/stock';
 import { KELIPATAN_PEMBULATAN } from '@/shared/lib/kasir-hitung';
-import { getPengaturan, hashPin, isValidPinFormat, publicPengaturan, ubahSakelarSewa } from '@/shared/lib/pengaturan';
+import { getPengaturan, hashPin, isValidPinFormat, publicPengaturan, ubahPasalSewa, ubahSakelarSewa } from '@/shared/lib/pengaturan';
 
 // ============================================================
 // API: /api/pengaturan — Pengaturan Perusahaan
@@ -35,6 +35,12 @@ export async function PUT(req: Request) {
       }
       const simpan = await db.transaction((tx) => ubahSakelarSewa(tx, body, authResult.user?.username || 'System'));
       return NextResponse.json({ success: true, data: publicPengaturan(simpan), message: 'Sakelar pajak disimpan' });
+    }
+    if (body?.sewaPasal !== undefined) {
+      const pasal = typeof body.sewaPasal === 'string' ? body.sewaPasal.replace(/\r/g, '').trim() : null;
+      if (pasal && pasal.length > 20_000) return NextResponse.json({ success: false, message: 'Pasal paling panjang 20.000 huruf' }, { status: 400 });
+      const simpan = await db.transaction((tx) => ubahPasalSewa(tx, pasal || null, authResult.user?.username || 'System'));
+      return NextResponse.json({ success: true, data: publicPengaturan(simpan), message: 'Pasal perjanjian disimpan' });
     }
     const wajibPin = Boolean(body?.wajibPin);
     const pinVoidCart = Boolean(body?.pinVoidCart);

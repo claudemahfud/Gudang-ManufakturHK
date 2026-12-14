@@ -9,6 +9,8 @@ import { punyaRole } from '@/shared/lib/auth/roles';
 import { PO_STATUS } from '@/shared/lib/po-status';
 import { ROUTES } from '@/router/routes';
 import { modeDiizinkan } from '@/shared/lib/mode';
+import { pekerjaanSewa } from '@/shared/lib/sewa-lihat';
+import { hakSewa } from '@/shared/lib/sewa-isian';
 import { susutkanBilaPerlu } from '@/shared/lib/penyusutan-alat';
 
 // ============================================================
@@ -100,6 +102,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    if (divisi === 'SEWA') {
+      for (const k of (await pekerjaanSewa(db, hakSewa(user))).filter((x) => x.genting)) daftar.push({ id: `sewa:${k.judul}:${k.isi}`, tipe: 'error', judul: k.judul, pesan: k.isi, href: k.href, waktu: null });
+    }
     if (divisi === 'SEWA' && punyaRole(user, ROLES_UANG_SEWA)) {
       const [ag] = (await db.execute(sql`
         SELECT COUNT(*)::int AS n, COUNT(*) FILTER (WHERE jatuh_tempo < hari)::int AS lewat, COALESCE(SUM(pokok + bunga), 0) AS total

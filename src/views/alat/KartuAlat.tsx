@@ -58,6 +58,7 @@ export default function KartuAlat({ kode }: { kode: string }) {
       <HeaderHalaman judul={u.kode} sub={[u.jenis, u.merek, u.tipe].filter(Boolean).join(' ')} />
       <div className="flex flex-wrap items-center gap-2">
         {u.status === 'disiapkan' && u.hak.siap && <button type="button" onClick={() => buka('siap', { tanggal: hariIni() })} className={tombolUtama}>Siap dipakai</button>}
+        {u.status === 'servis' && u.hak.siap && <button type="button" disabled={sibuk} onClick={() => confirm(`Servis ${u.kode} sudah selesai?`) && void simpan({ aksi: 'siap', tanggal: hariIni() }, `${u.kode} tersedia lagi`)} className={tombolUtama}>Selesai servis</button>}
         {ada && <Link href={`/pindai/${u.kode}`} className={`${u.status === 'disiapkan' && u.hak.siap ? tombolKedua : tombolUtama} inline-flex items-center`}>Catat tempat</Link>}
         {ada && <button type="button" onClick={() => setLabel([{ kode: u.kode, teks: [u.jenis, u.merek, u.tipe].filter(Boolean).join(' ') }])} className={tombolKedua}>Cetak label</button>}
         {ada && u.hak.lepas && <button type="button" onClick={() => buka('lepas', { cara: 'dijual', jumlah: String(u.jumlah), hargaJual: '', metode: 'transfer', tanggal: hariIni(), izin: '' })} className="h-11 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-50">Jual, rusak, atau hilang</button>}
@@ -84,6 +85,7 @@ export default function KartuAlat({ kode }: { kode: string }) {
             <Rinci nama="Harga perolehan" isi={formatRupiah(u.perolehan)} />
             <Rinci nama="Sudah disusutkan" isi={formatRupiah(u.akumulasi ?? 0)} />
             <Rinci nama="Nilai buku" isi={formatRupiah(u.perolehan - (u.akumulasi ?? 0))} />
+            {!!u.modalKembali && <Rinci nama="Modal kembali" isi={`${formatRupiah(u.modalKembali)} (${Math.round((u.modalKembali / (u.perolehan || 1)) * 100)}%)`} />}
             <Rinci nama="Sisa umur pakai" isi={`${u.sisaBulan} dari ${u.umurBulan} bulan`} />
             <Rinci nama="Dibeli dari" isi={u.pembelian && `${u.pembelian.penjual}, ${formatTanggal(u.pembelian.tanggal)} (${u.pembelian.nomor})`} />
           </dl>
