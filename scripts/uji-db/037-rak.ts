@@ -19,7 +19,7 @@ async function cocok(tx: Tx, nama: string) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql'], async (tx) => {
     await tx.insert(inventory).values([
       { sku: 'X', namaBarang: 'Semen', divisi: 'SEWA', hargaBeli: '1000', beratGram: 50_000 },
       { sku: 'M', namaBarang: 'Barang Pabrik', divisi: 'MANUFAKTUR', hargaBeli: '1000' },

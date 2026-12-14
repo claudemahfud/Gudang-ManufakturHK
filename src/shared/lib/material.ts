@@ -138,12 +138,12 @@ export async function katalog(ex: Executor, p: { cabang: string; kontakId: strin
 
 // ---------- Pelanggan dan kredit ----------
 
-async function wajibPelanggan(ex: Executor, id: string) {
+export async function wajibPelanggan(ex: Executor, id: string) {
   const [k] = await ex.select().from(kontak).where(and(eq(kontak.id, id), eq(kontak.divisi, 'SEWA'), inArray(kontak.tipe, ['pelanggan', 'keduanya']))).limit(1);
   if (!k) throw new BusinessError('Pelanggan tidak ditemukan', 404);
   return k;
 }
-async function wajibProyek(ex: Executor, id: string, kontakId: string | null) {
+export async function wajibProyek(ex: Executor, id: string, kontakId: string | null) {
   const [p] = await ex.select().from(proyek).where(eq(proyek.id, id)).limit(1);
   if (!p || p.kontakId !== kontakId) throw new BusinessError('Proyek tidak ditemukan untuk pelanggan ini', 404);
   return p;
@@ -163,25 +163,25 @@ export async function ringkasanKredit(ex: Executor, kontakId: string) {
              SELECT 1 FROM piutang_mutasi m WHERE m.no_faktur = f.no_faktur AND m.jenis = 'bayar' AND m.tanggal > f.jatuh_tempo + interval '1 day'
                AND NOT EXISTS (SELECT 1 FROM piutang_mutasi b WHERE b.pembalik_dari = m.id)))::int AS telat
     FROM f`)) as unknown as { piutang: number; lewat: number; telat: number }[];
-  return { nama: k.nama, batas: k.batasPiutang, status: k.statusKredit, catatan: k.catatanKredit, ...r };
+  return { nama: k.nama, batas: k.batasPiutang, status: k.statusKredit, catatan: k.catatanKredit, bebasPph23: k.bebasPph23, ...r };
 }
 
-export async function ubahKredit(tx: Tx, kontakId: string, p: { batas: number | null; status: string; catatan: string | null }, pelaku: PelakuMaterial) {
+export async function ubahKredit(tx: Tx, kontakId: string, p: { batas: number | null; status: string; catatan: string | null; /** Kosong = tidak diubah. */ bebasPph23?: boolean }, pelaku: PelakuMaterial) {
   const [k] = await tx.select().from(kontak).where(and(eq(kontak.id, kontakId), eq(kontak.divisi, 'SEWA'))).for('update').limit(1);
   if (!k) throw new BusinessError('Pelanggan tidak ditemukan', 404);
   if (!['normal', 'tahan', 'hitam'].includes(p.status)) throw new BusinessError('Status kredit tidak valid');
   if (p.batas !== null && (!(p.batas >= 0) || p.batas > 1e12)) throw new BusinessError('Batas piutang tidak valid');
   if (p.status !== 'normal' && !p.catatan) throw new BusinessError('Isi alasannya');
-  await tx.update(kontak).set({ batasPiutang: p.batas, statusKredit: p.status, catatanKredit: p.catatan, updatedAt: new Date() }).where(eq(kontak.id, kontakId));
+  await tx.update(kontak).set({ batasPiutang: p.batas, statusKredit: p.status, catatanKredit: p.catatan, bebasPph23: p.bebasPph23 ?? k.bebasPph23, updatedAt: new Date() }).where(eq(kontak.id, kontakId));
   const tulis = (batas: number | null, status: string) => `${batas === null ? 'tanpa batas' : rupiah(batas)}, ${status}`;
-  await tx.insert(logs).values({ user: pelaku.nama, aksi: 'UBAH_KREDIT', detail: `${k.nama}: ${tulis(k.batasPiutang, k.statusKredit)} menjadi ${tulis(p.batas, p.status)}${p.catatan ? `. ${p.catatan}` : ''}` });
+  await tx.insert(logs).values({ user: pelaku.nama, aksi: 'UBAH_KREDIT', detail: `${k.nama}: ${tulis(k.batasPiutang, k.statusKredit)} menjadi ${tulis(p.batas, p.status)}${p.catatan ? `. ${p.catatan}` : ''}${p.bebasPph23 !== undefined && p.bebasPph23 !== k.bebasPph23 ? `. ${p.bebasPph23 ? 'Bebas PPh 23' : 'Dipotong PPh 23'}` : ''}` });
 }
 
 /**
  * Tolak penjualan yang melanggar batas kredit. Kontak dikunci lebih dulu: dua tagihan bersamaan tidak bisa
  * sama-sama lolos dari batas yang sama. Pimpinan boleh melanjutkan dengan alasan, dan tercatat di log.
  */
-async function cekKredit(tx: Tx, kontakId: string, piutangBaru: number, izin: string | null, pelaku: PelakuMaterial, dokumen: string) {
+export async function cekKredit(tx: Tx, kontakId: string, piutangBaru: number, izin: string | null, pelaku: PelakuMaterial, dokumen: string) {
   await tx.select({ id: kontak.id }).from(kontak).where(eq(kontak.id, kontakId)).for('update');
   const k = await ringkasanKredit(tx, kontakId);
   let masalah = '';

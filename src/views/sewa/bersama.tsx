@@ -91,7 +91,7 @@ export const Lencana = ({ warna, children }: { warna: keyof typeof WARNA; childr
 );
 
 export const STATUS_UNIT: Record<string, readonly [string, keyof typeof WARNA]> = {
-  disiapkan: ['Disiapkan', 'kuning'], tersedia: ['Tersedia', 'hijau'], dijual: ['Dijual', 'abu'], rusak: ['Rusak total', 'merah'], hilang: ['Hilang', 'merah'],
+  disiapkan: ['Disiapkan', 'kuning'], tersedia: ['Tersedia', 'hijau'], disewa: ['Disewa', 'biru'], inspeksi: ['Belum diperiksa', 'kuning'], servis: ['Servis', 'kuning'], dijual: ['Dijual', 'abu'], rusak: ['Rusak total', 'merah'], hilang: ['Hilang', 'merah'],
 };
 export const StatusUnit = ({ status }: { status: string }) => {
   const [teks, warna] = STATUS_UNIT[status] ?? [status, 'abu'];

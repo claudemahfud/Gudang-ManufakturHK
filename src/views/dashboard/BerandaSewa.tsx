@@ -9,7 +9,7 @@ import { Galat, kartu, Kosong, Lencana, useMuat } from '@/views/sewa/bersama';
 
 interface Data {
   kerja: { judul: string; isi: string; href: string; genting: boolean }[];
-  unit: { tersedia: number; disiapkan: number; diLuar: number } | null;
+  unit: { tersedia: number; disewa: number; belumSiap: number; diLuar: number } | null;
   uang: { uangKita: number; akanDiterima: number; harusDibayarBulanIni: number } | null;
 }
 
@@ -17,7 +17,7 @@ export default function BerandaSewa() {
   const { data, galat, muat } = useMuat<Data>('/api/sewa/beranda');
   if (!data) return galat ? <Galat teks={galat} ulang={muat} /> : <MemuatProgres teks="Memuat Beranda..." />;
   const angka = [
-    ...(data.unit ? [['Tersedia', String(data.unit.tersedia), '/alat'], ['Disiapkan', String(data.unit.disiapkan), '/alat'], ['Di luar gudang', String(data.unit.diLuar), '/alat?tab=lokasi']] : []),
+    ...(data.unit ? [['Tersedia', String(data.unit.tersedia), '/alat'], ['Disewa', String(data.unit.disewa), '/alat'], ['Belum siap', String(data.unit.belumSiap), '/alat'], ['Di luar gudang', String(data.unit.diLuar), '/alat?tab=lokasi']] : []),
     ...(data.uang ? [['Uang kita', formatRupiah(data.uang.uangKita), '/uang'], ['Akan diterima', formatRupiah(data.uang.akanDiterima), '/piutang'], ['Harus dibayar bulan ini', formatRupiah(data.uang.harusDibayarBulanIni), '/hutang']] : []),
   ];
   return (

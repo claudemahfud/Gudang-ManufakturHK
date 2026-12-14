@@ -38,6 +38,8 @@ interface Faktur {
   sisaPiutang: string;
   status: 'lunas' | 'sebagian' | 'belum_lunas';
   hariTerlambat: number | null;
+  /** Persewaan: PPh 23 tagihan ini yang belum dipotong. */
+  pph23Sisa?: number;
 }
 
 interface Ringkasan {
@@ -62,7 +64,9 @@ interface Mutasi {
   pembalikDari: string | null;
   tanggal: string;
   jumlah: string;
-  metode: 'tunai' | 'transfer' | 'qris' | null;
+  metode: keyof typeof NAMA_METODE | null;
+  pph23?: number;
+  buktiPotong?: string | null;
   jatuhTempoLama: string | null;
   jatuhTempoBaru: string | null;
   sisaSetelah: string;
@@ -70,7 +74,7 @@ interface Mutasi {
   createdBy: string | null;
 }
 
-const NAMA_METODE = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS' } as const;
+const NAMA_METODE = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS', titipan: 'Uang titipan', dimuka: 'Sewa di muka' } as const;
 
 type Modal = { jenis: 'bayar' | 'tempo' | 'riwayat'; faktur: Faktur } | null;
 type Notify = (message: string, type: 'success' | 'error') => void;
@@ -544,9 +548,20 @@ function ModalBayar({
   const [catatan, setCatatan] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [potong, setPotong] = useState('');
+  const [buktiPotong, setBuktiPotong] = useState('');
+  const pph23Sisa = faktur.divisi === 'SEWA' ? n(faktur.pph23Sisa) : 0;
+  const pph23 = Math.min(n(potong), sisa);
+
   const jumlah = skema === 'penuh' ? sisa : n(jumlahSebagian);
+  const uangMasuk = Math.round((jumlah - pph23) * 100) / 100;
   const sisaSetelah = Math.max(0, Math.round((sisa - jumlah) * 100) / 100);
   const salah =
+    pph23 > pph23Sisa
+      ? `PPh 23 tagihan ini tinggal ${formatRupiah(pph23Sisa)}`
+      : uangMasuk < 0
+        ? 'PPh 23 melebihi jumlah dibayar'
+        :
     skema === 'sebagian'
       ? !(jumlah > 0)
         ? 'Isi jumlah yang dibayar'
@@ -567,7 +582,8 @@ function ModalBayar({
     try {
       const json = await kirim(faktur.noFaktur, {
         aksi: 'bayar',
-        jumlah,
+        jumlah: uangMasuk,
+        ...(pph23 > 0 ? { pph23, buktiPotong } : {}),
         metode,
         tanggal,
         jatuhTempoBaru: skema === 'sebagian' ? tempoBaru : undefined,
@@ -576,7 +592,7 @@ function ModalBayar({
       if (!json.success) return notify(json.message || 'Gagal mencatat pembayaran', 'error');
       notify(
         skema === 'penuh'
-          ? `Faktur ${faktur.noFaktur} lunas. Kas masuk ${formatRupiah(jumlah)}`
+          ? `Faktur ${faktur.noFaktur} lunas. Kas masuk ${formatRupiah(uangMasuk)}`
           : `Cicilan ${formatRupiah(jumlah)} tercatat. Sisa ${formatRupiah(sisaSetelah)}`,
         'success'
       );
@@ -696,6 +712,19 @@ function ModalBayar({
             </div>
           )}
 
+          {pph23Sisa > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="bayar-pph23" className={label}>PPh 23 dipotong penyewa</label>
+                <input id="bayar-pph23" type="number" min={0} max={pph23Sisa} step="0.01" value={potong} onChange={(e) => setPotong(e.target.value)} placeholder={`Paling banyak ${formatRupiah(pph23Sisa)}`} className={`${input} text-right tabular-nums`} />
+              </div>
+              <div>
+                <label htmlFor="bayar-bukti" className={label}>Nomor bukti potong</label>
+                <input id="bayar-bukti" maxLength={100} value={buktiPotong} onChange={(e) => setBuktiPotong(e.target.value)} placeholder="Boleh menyusul" className={input} />
+              </div>
+            </div>
+          )}
+
           <div>
             <label htmlFor="bayar-catatan" className={label}>
               Catatan
@@ -719,7 +748,7 @@ function ModalBayar({
 
         <div className="px-5 sm:px-8 py-4 border-t border-gray-100 flex items-center justify-between gap-3 bg-gray-50/60">
           <div className="text-xs text-gray-500">
-            Kas masuk <span className="font-bold text-gray-900 tabular-nums">{formatRupiah(jumlah)}</span>
+            Kas masuk <span className="font-bold text-gray-900 tabular-nums">{formatRupiah(uangMasuk)}</span>
             <span className="block">
               Sisa setelah ini: <span className="font-semibold tabular-nums">{formatRupiah(sisaSetelah)}</span>
             </span>
@@ -933,6 +962,7 @@ function ModalRiwayat({ faktur, onClose, onChanged, notify }: { faktur: Faktur; 
                     Tempo {m.jatuhTempoLama ? formatTanggal(m.jatuhTempoLama) : '-'} → {formatTanggal(m.jatuhTempoBaru)}
                   </div>
                 )}
+                {n(m.pph23) > 0 && m.jenis === 'bayar' && <div className="text-xs text-gray-600">Termasuk PPh 23 {formatRupiah(m.pph23)}{m.buktiPotong ? `, bukti potong ${m.buktiPotong}` : ', bukti potong belum ada'}</div>}
                 {m.catatan && <div className="text-xs text-gray-600 italic">“{m.catatan}”</div>}
                 {['UMKM', 'SEWA'].includes(faktur.divisi) && m.jenis === 'bayar' && !mutasi.some((x) => x.pembalikDari === m.id) && (
                   <button

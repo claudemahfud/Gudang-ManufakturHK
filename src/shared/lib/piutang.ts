@@ -1,6 +1,6 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { fakturPenjualan, jurnalBaris, keuangan, logs, piutangMutasi } from '@/shared/lib/db/schema';
+import { fakturPenjualan, jurnalBaris, keuangan, logs, piutangMutasi, titipanSewa } from '@/shared/lib/db/schema';
 import { BusinessError } from '@/shared/lib/stock';
 import { AKUN, balikSatuJurnal, penerimaKas, posting } from '@/shared/lib/jurnal';
 
@@ -15,12 +15,15 @@ import { AKUN, balikSatuJurnal, penerimaKas, posting } from '@/shared/lib/jurnal
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Executor = typeof db | Tx;
 
-export type MetodeTerima = 'tunai' | 'transfer' | 'qris';
-export const LABEL_METODE_TERIMA: Record<MetodeTerima, string> = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS' };
+export type MetodeTerima = 'tunai' | 'transfer' | 'qris' | 'titipan' | 'dimuka';
+export const LABEL_METODE_TERIMA: Record<MetodeTerima, string> = { tunai: 'Tunai', transfer: 'Transfer', qris: 'QRIS', titipan: 'Uang titipan', dimuka: 'Bayar di muka' };
+/** Uangnya sudah diterima sebelumnya (2-1600 / 2-1650): melunasi tagihan tanpa kas masuk baru. */
+const AKUN_DITERIMA_DULU: Partial<Record<string, string>> = { titipan: AKUN.TITIPAN_PENYEWA, dimuka: AKUN.SEWA_DIMUKA };
 
 const rp = (n: number) => Math.round(n * 100) / 100;
 const HARI = 24 * 60 * 60 * 1000;
-const awalHari = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/** Awal hari menurut waktu Jakarta; server berjalan di UTC. */
+const awalHari = (d: Date) => Math.floor((d.getTime() + 7 * 3_600_000) / HARI) * HARI;
 const tgl = (d: Date | null) => (d ? d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
 
 async function kunciFaktur(tx: Tx, noFaktur: string) {
@@ -32,6 +35,9 @@ async function kunciFaktur(tx: Tx, noFaktur: string) {
 
 export interface BayarInput {
   jumlah: number;
+  /** Dipotong penyewa dan disetor ke negara: mengurangi piutang, bukan uang masuk. */
+  pph23?: number;
+  buktiPotong?: string | null;
   metode: MetodeTerima;
   tanggal: Date;
   /** Username penerima uang: tunai wajib disetor ke Finance Pusat (kecuali Finance Pusat sendiri). */
@@ -44,11 +50,19 @@ export interface BayarInput {
 export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user: string) {
   const f = await kunciFaktur(tx, noFaktur);
   const sisa = rp(Number(f.sisaPiutang));
-  const jumlah = rp(p.jumlah);
+  const uang = rp(p.jumlah);
+  const pph23 = rp(p.pph23 ?? 0);
+  const jumlah = rp(uang + pph23);
   if (sisa <= 0) throw new BusinessError(`Faktur ${noFaktur} sudah lunas`);
+  if (!(uang >= 0) || !(pph23 >= 0)) throw new BusinessError('Jumlah pembayaran tidak valid');
   if (!(jumlah > 0)) throw new BusinessError('Jumlah pembayaran harus lebih dari 0');
   if (jumlah > sisa) {
     throw new BusinessError(`Pembayaran Rp ${jumlah.toLocaleString('id-ID')} melebihi sisa piutang Rp ${sisa.toLocaleString('id-ID')}`);
+  }
+  if (pph23 > 0) {
+    const [{ sudah }] = await tx.select({ sudah: sql<number>`COALESCE(SUM(CASE WHEN ${piutangMutasi.jenis} = 'bayar' THEN ${piutangMutasi.pph23} ELSE -${piutangMutasi.pph23} END), 0)::float8` })
+      .from(piutangMutasi).where(and(eq(piutangMutasi.noFaktur, noFaktur), inArray(piutangMutasi.jenis, ['bayar', 'batal_bayar'])));
+    if (pph23 > rp(f.pph23 - sudah)) throw new BusinessError(`PPh 23 tagihan ini tinggal Rp ${rp(f.pph23 - sudah).toLocaleString('id-ID')}`);
   }
   if (awalHari(p.tanggal) < awalHari(f.tanggal)) throw new BusinessError('Tanggal bayar tidak boleh sebelum tanggal faktur');
 
@@ -88,15 +102,18 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
       jatuhTempoBaru: tempoBerubah ? jatuhTempo : null,
       sisaSetelah: String(sisaBaru),
       catatan: p.catatan,
+      pph23,
+      buktiPotong: p.buktiPotong || null,
       createdBy: user,
     })
     .returning();
 
-  await tx.insert(keuangan).values({
+  const akunDulu = AKUN_DITERIMA_DULU[p.metode];
+  if (uang > 0 && !akunDulu) await tx.insert(keuangan).values({
     tanggal: p.tanggal,
     jenis: 'masuk',
     kategori: lunas ? 'Pelunasan Piutang' : 'Cicilan Piutang',
-    jumlah: String(jumlah),
+    jumlah: String(uang),
     divisi: f.divisi,
     cabang: f.cabang,
     keterangan: `${lunas ? 'Pelunasan' : 'Cicilan'} faktur ${noFaktur} (${LABEL_METODE_TERIMA[p.metode]}) dari ${f.pelanggan}${lunas ? '' : `, sisa Rp ${sisaBaru.toLocaleString('id-ID')}`}`,
@@ -104,7 +121,7 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
     createdBy: user,
   });
 
-  const terima = await penerimaKas(tx, p.username, p.metode, f.divisi);
+  const terima = akunDulu ? { akun: akunDulu, sales: undefined } : await penerimaKas(tx, p.username, p.metode, f.divisi);
   const jurnalId = await posting(tx, {
     tanggal: p.tanggal,
     divisi: f.divisi,
@@ -114,7 +131,8 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
     keterangan: `${lunas ? 'Pelunasan' : 'Cicilan'} piutang faktur ${noFaktur} dari ${f.pelanggan} (${LABEL_METODE_TERIMA[p.metode]})`,
     user,
     baris: [
-      { akun: terima.akun, debit: jumlah, sales: terima.sales },
+      { akun: terima.akun, debit: uang, sales: terima.sales },
+      { akun: AKUN.PPH23_DIMUKA, debit: pph23 },
       { akun: AKUN.PIUTANG, kredit: jumlah },
     ],
   });
@@ -124,7 +142,7 @@ export async function bayarPiutang(tx: Tx, noFaktur: string, p: BayarInput, user
   await tx.insert(logs).values({
     user,
     aksi: lunas ? 'PELUNASAN_PIUTANG' : 'CICILAN_PIUTANG',
-    detail: `Faktur ${noFaktur} (${f.pelanggan}): terima Rp ${jumlah.toLocaleString('id-ID')} ${LABEL_METODE_TERIMA[p.metode]}, sisa Rp ${sisaBaru.toLocaleString('id-ID')}${tempoBerubah ? `, jatuh tempo ${tgl(f.jatuhTempo)} -> ${tgl(jatuhTempo)}` : ''}`,
+    detail: `Faktur ${noFaktur} (${f.pelanggan}): terima Rp ${uang.toLocaleString('id-ID')} ${LABEL_METODE_TERIMA[p.metode]}${pph23 ? `, dipotong PPh 23 Rp ${pph23.toLocaleString('id-ID')}` : ''}, sisa Rp ${sisaBaru.toLocaleString('id-ID')}${tempoBerubah ? `, jatuh tempo ${tgl(f.jatuhTempo)} -> ${tgl(jatuhTempo)}` : ''}`,
   });
 
   return { faktur, mutasi };
@@ -161,10 +179,13 @@ export async function batalBayarPiutang(tx: Tx, noFaktur: string, mutasiId: stri
 
   await tx.insert(piutangMutasi).values({
     noFaktur, jenis: 'batal_bayar', jumlah: String(jumlah), metode: m.metode, sisaSetelah: String(sisa),
-    pembalikDari: m.id, createdBy: user.slice(0, 50),
+    pembalikDari: m.id, pph23: m.pph23, createdBy: user.slice(0, 50),
   });
-  await tx.insert(keuangan).values({
-    tanggal: new Date(), jenis: 'keluar', kategori: 'Pembatalan Pembayaran Piutang', jumlah: String(jumlah),
+  // Dibayar dari titipan: saldo titipannya pulih
+  await tx.update(titipanSewa).set({ batalPada: new Date() }).where(eq(titipanSewa.mutasiId, m.id));
+  const uang = rp(jumlah - m.pph23);
+  if (uang > 0 && !AKUN_DITERIMA_DULU[m.metode ?? '']) await tx.insert(keuangan).values({
+    tanggal: new Date(), jenis: 'keluar', kategori: 'Pembatalan Pembayaran Piutang', jumlah: String(uang),
     divisi: f.divisi, cabang: f.cabang, referensi: noFaktur, createdBy: user.slice(0, 50),
     keterangan: `Pembatalan pembayaran faktur ${noFaktur} (${f.pelanggan})`,
   });

@@ -5,9 +5,10 @@ import { useState } from 'react';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { formatRupiah } from '@/shared/lib/utils';
+import { Sakelar } from '@/views/material/bersama';
 import { Galat, Isian, IsianRupiah, kirim, Pilihan, tombolUtama, useMuat, usePesan } from '@/views/sewa/bersama';
 
-interface Kredit { nama: string; batas: number | null; status: string; catatan: string | null; piutang: number; lewat: number; telat: number; bolehUbah: boolean }
+interface Kredit { nama: string; batas: number | null; status: string; catatan: string | null; piutang: number; lewat: number; telat: number; bebasPph23: boolean; bolehUbah: boolean }
 const STATUS = [['normal', 'Normal'], ['tahan', 'Tahan: tidak boleh tempo'], ['hitam', 'Daftar hitam: tidak dilayani']] as const;
 
 export default function KreditKontak({ kontak, tutup }: { kontak: { id: string; nama: string }; tutup: () => void }) {
@@ -37,13 +38,14 @@ export default function KreditKontak({ kontak, tutup }: { kontak: { id: string; 
 }
 
 function Ubah({ k, simpan }: { k: Kredit; simpan: (b: object) => Promise<void> }) {
-  const [f, setF] = useState({ batas: k.batas === null ? '' : String(Math.round(k.batas)), status: k.status, catatan: k.catatan ?? '' });
+  const [f, setF] = useState({ batas: k.batas === null ? '' : String(Math.round(k.batas)), status: k.status, catatan: k.catatan ?? '', bebasPph23: k.bebasPph23 });
   const [sibuk, setSibuk] = useState(false);
   return (
     <form onSubmit={async (e) => { e.preventDefault(); if (sibuk) return; setSibuk(true); await simpan(f); setSibuk(false); }} className="space-y-3">
       <IsianRupiah nama="Batas piutang" nilai={f.batas} ubah={(v) => setF({ ...f, batas: v })} bantuan="Kosong = tanpa batas. Isi 0 = harus lunas." />
       <Pilihan nama="Status" nilai={f.status} ubah={(v) => setF({ ...f, status: v })} opsi={STATUS} />
       <Isian nama={f.status === 'normal' ? 'Catatan (boleh kosong)' : 'Alasan'} wajib={f.status !== 'normal'} nilai={f.catatan} ubah={(v) => setF({ ...f, catatan: v })} />
+      <Sakelar nama="Tidak memotong PPh 23" hidup={f.bebasPph23} ubah={(v) => setF({ ...f, bebasPph23: v })} bantuan="Untuk penyewa perorangan. Hanya berlaku bila sakelar PPh 23 aktif." />
       <button type="submit" disabled={sibuk} className={tombolUtama}>{sibuk ? 'Menyimpan...' : 'Simpan'}</button>
     </form>
   );

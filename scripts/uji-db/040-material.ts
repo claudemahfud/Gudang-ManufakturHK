@@ -25,7 +25,7 @@ const stok = async (tx: Tx, sku: string) => (await tx.select({ s: inventory.stok
 const saldo = async (tx: Tx, akun: string) => Number((await baris<{ s: string }>(tx, sql`SELECT COALESCE(SUM(b.debit - b.kredit), 0) AS s FROM jurnal_baris b JOIN jurnal j ON j.id = b.jurnal_id WHERE j.entitas = 'SEWA' AND b.akun_kode = ${akun}`))[0].s);
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql'], async (tx) => {
     await tx.insert(masterCabang).values({ namaCabang: 'Pusat', kodeCabang: 'PST', tipe: 'PUSAT', divisi: 'ALL' } as typeof masterCabang.$inferInsert).onConflictDoNothing();
     const [pl] = await tx.insert(kontak).values({ nama: 'PT Bangun', tipe: 'pelanggan', divisi: 'SEWA' }).returning();
     const [pl2] = await tx.insert(kontak).values({ nama: 'CV Lain', tipe: 'pelanggan', divisi: 'SEWA' }).returning();

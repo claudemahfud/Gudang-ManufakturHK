@@ -146,6 +146,13 @@ Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan 
   * Pesanan mengunci harga tanpa menyentuh stok. Faktur dan surat jalan terbit per kiriman. Batas kredit diperiksa saat barang dikirim.
   * Kirim langsung dari pabrik mencatat pembelian dan penjualan sekaligus, tanpa mengubah stok dan HPP rata-rata. Returnya masuk gudang dengan harga pabriknya.
   * Retur Persewaan dibatalkan lewat Barang Masuk (layak) atau Barang Rusak (rusak), bukan menu Retur Barang.
+* **Sewa** (`/sewa`, `/sewa/[id]`, `/jadwal-kirim`; API `/api/sewa/*`, tampilan `src/views/sewa/`, migrasi 041): satu kontrak satu halaman, dari penawaran sampai titipan kembali.
+  * Rumus murni di `sewa-hitung.ts`; penawaran, adendum, operator di `sewa-kontrak.ts`; serah terima, inspeksi, timesheet, jadwal di `sewa-serah.ts`; tagihan dan titipan di `sewa-tagihan.ts`; bacaan di `sewa-lihat.ts`; hak dan pembaca isian di `sewa-isian.ts`.
+  * Alat bernomor tidak bisa dipesan ganda: dijaga exclusion constraint di database, bukan hanya di kode.
+  * Tagihan sewa adalah `faktur_penjualan` biasa, jadi dibayar lewat Piutang. Rancangan dibuat otomatis; jurnal baru ada setelah diterbitkan. Faktur sewa hanya dibatalkan dari halaman kontraknya.
+  * Uang titipan dan sewa di muka adalah kewajiban, bukan pendapatan. PPN dan PPh 23 adalah sakelar di Pengaturan; bukti potong PPh 23 melunasi piutang tanpa kas.
+  * Tarif, titipan, dan tagihan hanya dikirim bila `hakSewa(user).tarif`; gudang dan expedisi tidak menerimanya.
+  * Foto dan tanda tangan diubah ke WebP sebelum transaksi dan hanya bisa dibuka setelah masuk.
 * **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
 * Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
 * Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.

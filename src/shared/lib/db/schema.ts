@@ -1,5 +1,6 @@
-import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb, date, numeric, unique } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb, date, numeric, unique, customType } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
+import type { SatuanTarif, Perlengkapan, Golongan, SebabHenti } from '@/shared/lib/sewa-hitung';
 
 // ============================================================
 // USERS
@@ -180,6 +181,7 @@ export const fakturPenjualan = pgTable('faktur_penjualan', {
   pesananId: uuid('pesanan_id'), // migrasi 040
   proyekId: uuid('proyek_id'),
   noSj: varchar('no_sj', { length: 50 }),
+  pph23: numeric('pph23', { precision: 15, scale: 2, mode: 'number' }).notNull().default(0), // yang akan dipotong penyewa (migrasi 041)
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
 });
@@ -198,6 +200,8 @@ export const piutangMutasi = pgTable('piutang_mutasi', {
   jatuhTempoLama: timestamp('jatuh_tempo_lama'),
   jatuhTempoBaru: timestamp('jatuh_tempo_baru'),
   sisaSetelah: decimal('sisa_setelah', { precision: 15, scale: 2 }).notNull().default('0'),
+  pph23: numeric('pph23', { precision: 15, scale: 2, mode: 'number' }).notNull().default(0), // bagian jumlah yang dipotong penyewa, bukan uang masuk (migrasi 041)
+  buktiPotong: varchar('bukti_potong', { length: 100 }),
   catatan: text('catatan'),
   createdBy: varchar('created_by', { length: 50 }),
   createdAt: timestamp('created_at').defaultNow(),
@@ -369,6 +373,7 @@ export const kontak = pgTable('kontak', {
   batasPiutang: numeric('batas_piutang', { precision: 15, scale: 2, mode: 'number' }), // null = tanpa batas (migrasi 040)
   statusKredit: varchar('status_kredit', { length: 10 }).notNull().default('normal'), // normal | tahan | hitam
   catatanKredit: text('catatan_kredit'),
+  bebasPph23: boolean('bebas_pph23').notNull().default(false), // penyewa perorangan tidak memotong PPh 23 (migrasi 041)
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -634,6 +639,7 @@ export const pengaturanPerusahaan = pgTable('pengaturan_perusahaan', {
   // Sakelar pajak Mode Persewaan (migrasi 036); hanya memengaruhi transaksi baru
   sewaPpn: boolean('sewa_ppn').notNull().default(false),
   sewaPph23: boolean('sewa_pph23').notNull().default(false),
+  sewaPasal: text('sewa_pasal'), // pasal perjanjian sewa; null = templat bawaan (migrasi 041)
   updatedBy: varchar('updated_by', { length: 50 }),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -881,6 +887,13 @@ export const jenisAlat = pgTable('jenis_alat', {
   wajibK3: boolean('wajib_k3').notNull().default(false),
   wajibLisensi: boolean('wajib_lisensi').notNull().default(false),
   umurBulan: integer('umur_bulan'),
+  // Nilai awal formulir sewa (migrasi 041)
+  tarif: rupiahKolom('tarif'),
+  tarifSatuan: varchar('tarif_satuan', { length: 10 }).$type<SatuanTarif>().notNull().default('hari'),
+  minPakai: numeric('min_pakai', { precision: 8, scale: 2, mode: 'number' }).notNull().default(0),
+  denganOperator: boolean('dengan_operator').notNull().default(false),
+  periksa: jsonb('periksa').$type<string[]>().notNull().default([]),
+  perlengkapan: jsonb('perlengkapan').$type<Perlengkapan[]>().notNull().default([]),
 });
 
 export const rencanaBeli = pgTable('rencana_beli', {
@@ -950,11 +963,11 @@ export const alat = pgTable('alat', {
   umurBulan: integer('umur_bulan').notNull(),
   sisaBulan: integer('sisa_bulan').notNull(),
   siapPakaiPada: timestamp('siap_pakai_pada'),
-  hourMeter: integer('hour_meter'),
+  hourMeter: numeric('hour_meter', { precision: 10, scale: 1, mode: 'number' }),
   kilometer: integer('kilometer'),
   cabang: varchar('cabang', { length: 50 }).notNull().default('Pusat'),
   lokasiKode: varchar('lokasi_kode', { length: 30 }),
-  status: varchar('status', { length: 15 }).notNull().default('disiapkan'), // disiapkan | tersedia | dijual | rusak | hilang
+  status: varchar('status', { length: 15 }).notNull().default('disiapkan'), // disiapkan | tersedia | disewa | inspeksi | servis | dijual | rusak | hilang
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (t) => [unique().on(t.barisId, t.urutan)]);
 
@@ -1100,5 +1113,209 @@ export const sertifikatMaterial = pgTable('sertifikat_material', {
   nama: varchar('nama', { length: 150 }).notNull(),
   data: text('data').notNull(), // data URL. shortcut: disimpan di DB seperti nota biaya, pindahkan bila sudah ribuan
   oleh: varchar('oleh', { length: 50 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// ============================================================
+// TRANSAKSI SEWA ALAT (migrasi 041)
+// ============================================================
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+export const operatorAlat = pgTable('operator_alat', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nama: varchar('nama', { length: 100 }).notNull().unique(),
+  telepon: varchar('telepon', { length: 30 }).notNull().default(''),
+  lisensi: varchar('lisensi', { length: 100 }).notNull().default(''),
+  lisensiSampai: date('lisensi_sampai'),
+  aktif: boolean('aktif').notNull().default(true),
+});
+
+/** Penawaran dan kontrak adalah satu catatan; nomor kontrak lahir saat disetujui. */
+export const kontrakSewa = pgTable('kontrak_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  noPenawaran: varchar('no_penawaran', { length: 30 }).notNull().unique(),
+  noKontrak: varchar('no_kontrak', { length: 30 }).unique(),
+  noTimesheet: varchar('no_timesheet', { length: 30 }).unique(),
+  status: varchar('status', { length: 12 }).notNull().default('penawaran'), // penawaran | dipesan | berjalan | selesai | ditolak | batal
+  tanggal: timestamp('tanggal').notNull().defaultNow(),
+  berlakuSampai: date('berlaku_sampai'),
+  kontakId: uuid('kontak_id').notNull().references(() => kontak.id),
+  pelanggan: varchar('pelanggan', { length: 150 }).notNull(),
+  proyekId: uuid('proyek_id').references(() => proyek.id),
+  alamat: text('alamat').notNull().default(''),
+  mulai: date('mulai').notNull(),
+  selesai: date('selesai').notNull(),
+  deposit: rupiahKolom('deposit').notNull().default(0),
+  tempoHari: integer('tempo_hari').notNull().default(14),
+  bbm: varchar('bbm', { length: 10 }).notNull().default('penyewa'), // penyewa | pemilik
+  hujanDitagih: boolean('hujan_ditagih').notNull().default(false),
+  hentiTagih: varchar('henti_tagih', { length: 10 }).notNull().default('tiba'), // tiba | lapor
+  dendaPerHari: rupiahKolom('denda_per_hari').notNull().default(0),
+  laporSelesai: date('lapor_selesai'),
+  material: jsonb('material').$type<{ sku: string; namaBarang: string; qty: number; satuan: string; isi: number | null; harga: number | null }[]>().notNull().default([]),
+  pesananId: uuid('pesanan_id').references(() => pesananJual.id),
+  pasal: text('pasal').notNull().default(''),
+  catatan: text('catatan').notNull().default(''),
+  alasan: text('alasan'),
+  disetujuiPada: timestamp('disetujui_pada'),
+  createdBy: varchar('created_by', { length: 100 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const kontrakUnit = pgTable('kontrak_unit', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kontrakId: uuid('kontrak_id').notNull().references(() => kontrakSewa.id),
+  alatId: uuid('alat_id').notNull().references(() => alat.id),
+  tunggal: boolean('tunggal').notNull(), // true: tanggalnya dijaga aturan database kontrak_unit_tidak_ganda
+  jumlah: integer('jumlah').notNull(),
+  tarif: rupiahKolom('tarif').notNull(),
+  satuan: varchar('satuan', { length: 10 }).$type<SatuanTarif>().notNull(),
+  minimum: numeric('minimum', { precision: 8, scale: 2, mode: 'number' }).notNull().default(0),
+  mobilisasi: rupiahKolom('mobilisasi').notNull().default(0),
+  demobilisasi: rupiahKolom('demobilisasi').notNull().default(0),
+  denganOperator: boolean('dengan_operator').notNull().default(false),
+  operatorId: uuid('operator_id').references(() => operatorAlat.id),
+  perlengkapan: jsonb('perlengkapan').$type<Perlengkapan[]>().notNull().default([]),
+  mulai: date('mulai').notNull(),
+  selesai: date('selesai').notNull(),
+  status: varchar('status', { length: 10 }).notNull().default('tawar'), // tawar | dipesan | keluar | kembali | batal
+  keluarPada: date('keluar_pada'),
+  tagihDari: date('tagih_dari'),
+  hentiPada: date('henti_pada'),
+  penggantiDari: uuid('pengganti_dari'),
+});
+
+export const adendumSewa = pgTable('adendum_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kontrakId: uuid('kontrak_id').notNull().references(() => kontrakSewa.id),
+  urut: integer('urut').notNull(),
+  jenis: varchar('jenis', { length: 12 }).notNull(), // perpanjang | ganti | pindah | batal
+  uraian: text('uraian').notNull(),
+  oleh: varchar('oleh', { length: 100 }).notNull(),
+  pada: timestamp('pada').notNull().defaultNow(),
+}, (t) => [unique().on(t.kontrakId, t.urut)]);
+
+export const serahTerima = pgTable('serah_terima', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nomor: varchar('nomor', { length: 30 }).notNull().unique(),
+  kontrakId: uuid('kontrak_id').notNull().references(() => kontrakSewa.id),
+  arah: varchar('arah', { length: 6 }).$type<'keluar' | 'masuk'>().notNull(),
+  tanggal: date('tanggal').notNull(),
+  petugas: varchar('petugas', { length: 100 }).notNull(),
+  penerima: varchar('penerima', { length: 100 }).notNull(),
+  catatan: text('catatan').notNull().default(''),
+  pada: timestamp('pada').notNull().defaultNow(),
+});
+
+export const serahUnit = pgTable('serah_unit', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  serahId: uuid('serah_id').notNull().references(() => serahTerima.id),
+  kontrakUnitId: uuid('kontrak_unit_id').notNull().references(() => kontrakUnit.id),
+  jumlah: integer('jumlah').notNull(),
+  hourMeter: numeric('hour_meter', { precision: 10, scale: 1, mode: 'number' }),
+  kilometer: integer('kilometer'),
+  bbm: integer('bbm'), // persen
+  periksa: jsonb('periksa').$type<{ nama: string; baik: boolean }[]>().notNull().default([]),
+  perlengkapan: jsonb('perlengkapan').$type<{ nama: string; jumlah: number; ada: number }[]>().notNull().default([]),
+  catatan: text('catatan').notNull().default(''),
+  inspeksiPada: timestamp('inspeksi_pada'),
+  inspeksiOleh: varchar('inspeksi_oleh', { length: 100 }),
+  jumlahHilang: integer('jumlah_hilang').notNull().default(0),
+  noBar: varchar('no_bar', { length: 30 }).unique(),
+});
+
+export const temuanSewa = pgTable('temuan_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  serahUnitId: uuid('serah_unit_id').notNull().references(() => serahUnit.id),
+  uraian: varchar('uraian', { length: 250 }).notNull(),
+  golongan: varchar('golongan', { length: 8 }).$type<Golongan>().notNull(),
+  biaya: rupiahKolom('biaya').notNull().default(0),
+});
+
+/** shortcut: foto disimpan di database (WebP kecil); pindah ke penyimpanan berkas bila tabel ini melewati sekitar 300 MB. */
+export const fotoSewa = pgTable('foto_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  refId: uuid('ref_id').notNull(), // serah_terima, serah_unit, temuan_sewa, atau jadwal_kirim
+  jenis: varchar('jenis', { length: 12 }).$type<'foto' | 'ttd_petugas' | 'ttd_penyewa'>().notNull(),
+  data: bytea('data').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const timesheetSewa = pgTable('timesheet_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kontrakUnitId: uuid('kontrak_unit_id').notNull().references(() => kontrakUnit.id),
+  tanggal: date('tanggal').notNull(),
+  hmAwal: numeric('hm_awal', { precision: 10, scale: 1, mode: 'number' }),
+  hmAkhir: numeric('hm_akhir', { precision: 10, scale: 1, mode: 'number' }),
+  jamKerja: numeric('jam_kerja', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
+  jamHenti: numeric('jam_henti', { precision: 5, scale: 2, mode: 'number' }).notNull().default(0),
+  sebab: varchar('sebab', { length: 10 }).$type<SebabHenti>(),
+  operator: varchar('operator', { length: 100 }).notNull().default(''),
+  paraf: varchar('paraf', { length: 100 }).notNull().default(''),
+  catatan: varchar('catatan', { length: 250 }).notNull().default(''),
+  oleh: varchar('oleh', { length: 100 }).notNull(),
+  pada: timestamp('pada').notNull().defaultNow(),
+}, (t) => [unique().on(t.kontrakUnitId, t.tanggal)]);
+
+/** Rancangan hanya menyimpan batas tanggal dan baris tambahan; baris otomatis dibekukan saat terbit menjadi faktur. */
+export const tagihanSewa = pgTable('tagihan_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kontrakId: uuid('kontrak_id').notNull().references(() => kontrakSewa.id),
+  sampai: date('sampai').notNull(),
+  akhir: boolean('akhir').notNull().default(false),
+  status: varchar('status', { length: 10 }).notNull().default('rancangan'), // rancangan | terbit
+  noFaktur: varchar('no_faktur', { length: 100 }).unique(),
+  terbitPada: timestamp('terbit_pada'),
+  createdBy: varchar('created_by', { length: 100 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const tagihanSewaBaris = pgTable('tagihan_sewa_baris', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tagihanId: uuid('tagihan_id').notNull().references(() => tagihanSewa.id, { onDelete: 'cascade' }),
+  urut: integer('urut').notNull().default(0),
+  kontrakUnitId: uuid('kontrak_unit_id').references(() => kontrakUnit.id),
+  jenis: varchar('jenis', { length: 12 }).notNull(), // sewa | minimum | mobilisasi | demobilisasi | denda | ganti | hilang | lain
+  uraian: varchar('uraian', { length: 250 }).notNull(),
+  qty: numeric('qty', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+  satuan: varchar('satuan', { length: 20 }).notNull().default(''),
+  harga: rupiahKolom('harga').notNull(),
+  total: rupiahKolom('total').notNull(),
+  manual: boolean('manual').notNull().default(false),
+});
+
+/** Uang titipan (deposit) dan sewa dibayar di muka. Saldo = masuk - pakai - kembali yang tidak dibatalkan. */
+export const titipanSewa = pgTable('titipan_sewa', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  nomor: varchar('nomor', { length: 30 }).notNull().unique(),
+  kontrakId: uuid('kontrak_id').notNull().references(() => kontrakSewa.id),
+  jenis: varchar('jenis', { length: 8 }).$type<'deposit' | 'dimuka'>().notNull(),
+  arah: varchar('arah', { length: 8 }).$type<'masuk' | 'pakai' | 'kembali'>().notNull(),
+  jumlah: rupiahKolom('jumlah').notNull(),
+  metode: varchar('metode', { length: 10 }),
+  tanggal: timestamp('tanggal').notNull(),
+  noFaktur: varchar('no_faktur', { length: 100 }),
+  mutasiId: uuid('mutasi_id').unique(),
+  jurnalId: uuid('jurnal_id'),
+  batalPada: timestamp('batal_pada'),
+  oleh: varchar('oleh', { length: 100 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+export const jadwalKirim = pgTable('jadwal_kirim', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  noSj: varchar('no_sj', { length: 30 }).notNull().unique(),
+  jenis: varchar('jenis', { length: 8 }).$type<'kirim' | 'jemput'>().notNull(),
+  mulai: timestamp('mulai').notNull(),
+  selesai: timestamp('selesai').notNull(),
+  kontrakId: uuid('kontrak_id').references(() => kontrakSewa.id),
+  tujuan: varchar('tujuan', { length: 250 }).notNull(),
+  muatan: varchar('muatan', { length: 500 }).notNull(),
+  truk: varchar('truk', { length: 30 }).notNull(),
+  sopir: varchar('sopir', { length: 100 }).notNull(),
+  status: varchar('status', { length: 10 }).notNull().default('terjadwal'), // terjadwal | selesai | batal
+  penerima: varchar('penerima', { length: 100 }),
+  selesaiPada: timestamp('selesai_pada'),
+  oleh: varchar('oleh', { length: 100 }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });

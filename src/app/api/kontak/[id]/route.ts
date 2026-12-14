@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/shared/lib/db';
-import { hargaKhusus, kontak, logs, pesananJual, proyek } from '@/shared/lib/db/schema';
+import { hargaKhusus, kontrakSewa, kontak, logs, pesananJual, proyek } from '@/shared/lib/db/schema';
 import { requireAuthRole, ROLES_EXECUTIVE, denganUmkm } from '@/shared/lib/auth/rbac';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { bolehKontak, gantiNamaSuplier, kontakDalamMode } from '@/shared/lib/kontak-mode';
@@ -85,6 +85,9 @@ export async function DELETE(
     if (punyaPesanan || punyaHarga) {
       return NextResponse.json({ success: false, message: `${item.nama} masih punya ${punyaPesanan ? `pesanan (${punyaPesanan.no})` : 'harga khusus di Master Barang'}, jadi tidak bisa dihapus` }, { status: 409 });
     }
+
+    const [punyaKontrak] = await db.select({ no: kontrakSewa.noPenawaran }).from(kontrakSewa).where(eq(kontrakSewa.kontakId, id)).limit(1);
+    if (punyaKontrak) return NextResponse.json({ success: false, message: `${item.nama} masih punya penawaran atau kontrak sewa (${punyaKontrak.no}), jadi tidak bisa dihapus` }, { status: 409 });
 
     await db.delete(kontak).where(eq(kontak.id, id));
 

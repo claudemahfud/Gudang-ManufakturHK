@@ -12,6 +12,9 @@ import { PO_STATUS } from '@/shared/lib/po-status';
 import { lokasiTerakhir } from '@/shared/lib/pindai';
 import { antreanOpname, belumDitempatkan } from '@/shared/lib/rak';
 import { ruteSewa } from '@/shared/lib/sewa-api';
+import { pekerjaanSewa } from '@/shared/lib/sewa-lihat';
+import { hakSewa } from '@/shared/lib/sewa-isian';
+import { siapkanTagihanBilaPerlu } from '@/shared/lib/sewa-tagihan';
 import { susutkanBilaPerlu } from '@/shared/lib/penyusutan-alat';
 import { ringkasanUang } from '@/shared/lib/uang';
 import { formatTanggal } from '@/shared/lib/utils';
@@ -31,6 +34,7 @@ export const GET = ruteSewa('BERANDA_SEWA', undefined, async ({ user }) => {
 
   if (uang) {
     await susutkanBilaPerlu('SEWA');
+    await siapkanTagihanBilaPerlu();
     const angsuran = (await db.execute(sql`
       SELECT h.pemberi, a.ke, a.jatuh_tempo::text AS tempo, (a.pokok + a.bunga)::float8 AS jumlah
       FROM angsuran_alat a JOIN pinjaman_alat h ON h.id = a.pinjaman_id
@@ -40,6 +44,7 @@ export const GET = ruteSewa('BERANDA_SEWA', undefined, async ({ user }) => {
       kerja.push({ judul: telat ? 'Angsuran terlambat' : 'Angsuran jatuh tempo', isi: `${a.pemberi} ke-${a.ke}, ${rp(a.jumlah)}, ${formatTanggal(String(a.tempo))}`, href: '/hutang?tab=angsuran', genting: telat });
     }
   }
+  kerja.push(...await pekerjaanSewa(db, hakSewa(user)));
   if (pimpinan) {
     const [p] = (await db.execute(sql`
       SELECT (SELECT COUNT(*) FROM pembelian_alat WHERE status = 'diajukan')::int AS tunggu,
@@ -48,11 +53,12 @@ export const GET = ruteSewa('BERANDA_SEWA', undefined, async ({ user }) => {
     if (Number(p.tunggu) > 0) kerja.push({ judul: 'Pembelian alat menunggu persetujuan', isi: `${p.tunggu} pembelian`, href: '/alat?tab=beli', genting: false });
     if (Number(p.belum_terima) > 0) kerja.push({ judul: 'Alat sudah dibeli, belum diterima', isi: `${p.belum_terima} unit`, href: '/alat?tab=beli', genting: false });
   }
-  let unit: { tersedia: number; disiapkan: number; diLuar: number } | null = null;
+  let unit: { tersedia: number; disewa: number; belumSiap: number; diLuar: number } | null = null;
   if (lihatAlat) {
     const lokasi = await lokasiTerakhir(db);
-    unit = { tersedia: lokasi.filter((u) => u.status === 'tersedia').length, disiapkan: lokasi.filter((u) => u.status === 'disiapkan').length, diLuar: lokasi.filter((u) => u.diLuar).length };
+    unit = { tersedia: lokasi.filter((u) => u.status === 'tersedia').length, disewa: lokasi.filter((u) => u.status === 'disewa').length, belumSiap: lokasi.filter((u) => ['disiapkan', 'inspeksi', 'servis'].includes(u.status)).length, diLuar: lokasi.filter((u) => u.diLuar).length };
     for (const u of lokasi.filter((x) => x.status === 'disiapkan').slice(0, 5)) kerja.push({ judul: 'Siapkan alat', isi: `${u.kode} ${u.jenis}`, href: `/alat/${u.kode}`, genting: false });
+    for (const u of lokasi.filter((x) => x.status === 'servis').slice(0, 5)) kerja.push({ judul: 'Selesaikan servis', isi: `${u.kode} ${u.jenis}`, href: `/alat/${u.kode}`, genting: false });
     const lama = lokasi.filter((u) => u.lamaTidakDipindai);
     if (lama.length) kerja.push({ judul: 'Lama tidak dipindai', isi: lama.slice(0, 5).map((u) => u.kode).join(', '), href: '/alat?tab=lokasi', genting: true });
     const batas = tanggalWib(new Date(Date.now() + 30 * 86_400_000));

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useJalur } from '@/shared/lib/tenant-klien';
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, Construction, LayoutDashboard, Menu, QrCode, Warehouse } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Construction, LayoutDashboard, Menu, QrCode, Truck } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { ruteSewaDiizinkan } from '@/shared/lib/mode';
@@ -29,9 +29,10 @@ const ITEMS_UMKM = [
 const ITEMS_SEWA = [
   { label: 'Beranda', href: ROUTES.DASHBOARD, ikon: LayoutDashboard },
   { label: 'Alat', href: ROUTES.ALAT, ikon: Construction },
+  { label: 'Sewa', href: ROUTES.SEWA, ikon: ClipboardList },
   { label: 'Pindai QR', href: ROUTES.PINDAI, ikon: QrCode },
-  { label: 'Rak', href: ROUTES.RAK, ikon: Warehouse },
 ] as const;
+const ITEMS_EXPEDISI = [ITEMS_SEWA[0], { label: 'Kirim', href: ROUTES.JADWAL_KIRIM, ikon: Truck }, ITEMS_SEWA[3]] as const;
 
 /**
  * Bilah navigasi bawah khusus smartphone (< md) agar semua modul inti
@@ -40,7 +41,7 @@ const ITEMS_SEWA = [
 export default function BottomNavMobile({ onOpenMenu, role }: BottomNavMobileProps) {
   const pathname = useJalur();
   const { isUmkm, isSewa } = useDivision();
-  const items = isSewa ? ITEMS_SEWA.filter((i) => ruteSewaDiizinkan(i.href, role)) : isUmkm ? ITEMS_UMKM : ITEMS;
+  const items = isSewa ? (ruteSewaDiizinkan(ROUTES.SEWA, role) || !ruteSewaDiizinkan(ROUTES.JADWAL_KIRIM, role) ? ITEMS_SEWA : ITEMS_EXPEDISI).filter((i) => ruteSewaDiizinkan(i.href, role)) : isUmkm ? ITEMS_UMKM : ITEMS;
 
   return (
     <nav

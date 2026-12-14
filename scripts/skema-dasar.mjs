@@ -16,7 +16,7 @@ const migrasi = readdirSync('supabase/migrations').filter((f) => /^\d{3}_.+\.sql
 const sampai = migrasi.at(-1).slice(0, 3);
 const keluar = [`-- Skema dasar aplikasi (dibuat otomatis oleh scripts/skema-dasar.mjs; jangan diubah tangan).`, `-- BASELINE-SAMPAI: ${sampai}`, ''];
 
-for (const e of await sql`SELECT extname FROM pg_extension WHERE extname IN ('uuid-ossp','pgcrypto')`) keluar.push(`CREATE EXTENSION IF NOT EXISTS ${q(e.extname)};`);
+for (const e of await sql`SELECT extname FROM pg_extension WHERE extname IN ('uuid-ossp','pgcrypto','btree_gist')`) keluar.push(`CREATE EXTENSION IF NOT EXISTS ${q(e.extname)};`);
 
 const tabel = (await sql`SELECT c.oid, c.relname, c.relrowsecurity, c.relforcerowsecurity FROM pg_class c WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace ORDER BY c.relname`).filter((t) => !KECUALI.has(t.relname));
 const idTabel = tabel.map((t) => t.oid);
@@ -99,6 +99,10 @@ keluar.push('INSERT INTO langganan (id) VALUES (1) ON CONFLICT (id) DO NOTHING;'
 const jenis = readFileSync('supabase/migrations/038_alat.sql', 'utf8').replace(/\r/g, '').match(/INSERT INTO jenis_alat [\s\S]*?;/);
 if (!jenis) throw new Error('Data awal jenis_alat tidak ditemukan di migrasi 038');
 keluar.push(jenis[0]);
+// Isian awal sewa untuk jenis bawaan (sama dengan migrasi 041)
+const sewa = readFileSync('supabase/migrations/041_sewa.sql', 'utf8').replace(/\r/g, '').match(/^UPDATE jenis_alat .*;$/m);
+if (!sewa) throw new Error('Isian awal sewa tidak ditemukan di migrasi 041');
+keluar.push(sewa[0]);
 
 writeFileSync('supabase/skema-dasar.sql', keluar.join('\n') + '\n');
 console.log(`skema-dasar.sql: ${tabel.length} tabel, ${akun.length} akun, sampai migrasi ${sampai}`);

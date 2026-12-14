@@ -63,7 +63,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ noFaktu
 
     if (body?.aksi === 'bayar') {
       const jumlah = Number(body.jumlah);
-      if (!Number.isFinite(jumlah) || jumlah <= 0) throw new BusinessError('Jumlah pembayaran tidak valid');
+      // Persewaan: sebagian tagihan boleh dilunasi dengan bukti potong PPh 23, bukan uang
+      const pph23 = pemilik.divisi === 'SEWA' && body.pph23 ? Number(body.pph23) : 0;
+      if (!Number.isFinite(pph23) || pph23 < 0) throw new BusinessError('PPh 23 tidak valid');
+      if (!Number.isFinite(jumlah) || jumlah < 0 || jumlah + pph23 <= 0) throw new BusinessError('Jumlah pembayaran tidak valid');
       const qrisBoleh = pemilik.divisi === 'UMKM';
       const metode = body.metode === 'transfer' ? 'transfer' : body.metode === 'tunai' ? 'tunai' : body.metode === 'qris' && qrisBoleh ? 'qris' : null;
       if (!metode) throw new BusinessError(qrisBoleh ? 'Pilih Tunai, Transfer, atau QRIS' : 'Metode pembayaran wajib Tunai atau Transfer');
@@ -73,6 +76,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ noFaktu
           noFaktur,
           {
             jumlah,
+            pph23,
+            buktiPotong: pph23 > 0 && typeof body.buktiPotong === 'string' ? body.buktiPotong.trim().slice(0, 100) || null : null,
             metode,
             username: authResult.user?.username ?? null,
             tanggal: tanggalOpsional(body.tanggal, 'Tanggal bayar') ?? new Date(),

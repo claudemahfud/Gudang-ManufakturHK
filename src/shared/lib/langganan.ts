@@ -38,6 +38,8 @@ export const FITUR: Fitur[] = [
     jalur: ['/pengajuan-diskon', '/monitor-salesman', '/target-komisi', '/api/pengajuan-diskon', '/api/target-komisi'],
   },
   { id: 'alat', label: 'Alat Sewa (Unit, Rencana Beli, Angsuran)', mode: [S], jalur: ['/alat', '/templat', '/api/alat', '/api/templat'] },
+  // /api/sewa/beranda tidak termasuk: Beranda tetap terbuka tanpa fitur ini
+  { id: 'sewa', label: 'Sewa Alat (Kontrak, Tagihan, Pengiriman)', mode: [S], jalur: ['/sewa', '/jadwal-kirim', '/api/sewa/kontrak', '/api/sewa/kalender', '/api/sewa/pilihan', '/api/sewa/foto', '/api/sewa/operator', '/api/sewa/jadwal', '/api/sewa/tagihan', '/api/sewa/rekap'] },
   { id: 'rak', label: 'Rak, Opname Rak & QR', mode: [S], jalur: ['/rak', '/api/rak'] },
   { id: 'mutasi', label: 'Mutasi Antar Cabang', mode: [M, F, S], jalur: ['/mutasi-barang', '/api/mutasi-barang'] },
   { id: 'akuntansi', label: 'Akuntansi (Jurnal, Neraca, Laporan)', mode: [M, F, S], jalur: ['/jurnal', '/neraca', '/laporan-keuangan', '/api/akuntansi'] },
@@ -268,7 +270,7 @@ const OPERASIONAL = [
   'Agen', 'Sales Agent', 'Admin Agen', 'Staff Admin Agen',
 ];
 
-const PERSEWAAN = [...PIMPINAN, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', ROLE_MEKANIK, 'Salesman', 'Admin Salesman'];
+const PERSEWAAN = [...PIMPINAN, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', ROLE_MEKANIK, 'Kepala Expedisi', 'Staff Expedisi', 'Salesman', 'Admin Salesman'];
 
 export const PILIHAN_MODE = ['ALL', 'MANUFAKTUR', 'FNB', 'UMKM', 'SEWA'] as const;
 export type PilihanMode = (typeof PILIHAN_MODE)[number];

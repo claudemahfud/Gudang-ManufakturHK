@@ -63,6 +63,8 @@ export const ROUTES = {
   SUPLIER: '/suplier',
 
   // Persewaan Alat & Material
+  SEWA: '/sewa',
+  JADWAL_KIRIM: '/jadwal-kirim',
   ALAT: '/alat',
   RAK: '/rak',
   TEMPLAT: '/templat',

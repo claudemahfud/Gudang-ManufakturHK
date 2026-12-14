@@ -6,6 +6,10 @@ import { useDivision } from '@/shared/context/DivisionContext';
 import { tombolKedua } from '@/views/sewa/bersama';
 import ProyekKontak from './ProyekKontak';
 import KreditKontak from '@/views/material/KreditKontak';
+import { useSession } from 'next-auth/react';
+import { punyaRole } from '@/shared/lib/auth/roles';
+import { RekapTagihan } from '@/views/sewa/Dokumen';
+import Operator from '@/views/sewa/Operator';
 
 // ============================================================
 // PAGE: Manajemen Kontak Mitra & Pelanggan
@@ -25,6 +29,12 @@ interface KontakItem {
 
 export default function Kontak() {
   const { division, isSewa } = useDivision();
+  const { data: sesi } = useSession();
+  const akun = sesi?.user as { role?: string; roles?: string[] } | undefined;
+  // Sama dengan ROLES_UANG_SEWA dan role GET /api/sewa/operator
+  const lihatUang = isSewa && punyaRole(akun, ['Direktur Utama', 'Manager', 'Manager Umum', 'Finance & Accounting']);
+  const [rekap, setRekap] = useState<string | null>(null);
+  const [operator, setOperator] = useState(false);
   const [proyek, setProyek] = useState<KontakItem | null>(null);
   const [kredit, setKredit] = useState<KontakItem | null>(null);
   const [data, setData] = useState<KontakItem[]>([]);
@@ -150,6 +160,7 @@ export default function Kontak() {
             Buku telepon dan direktori mitra bisnis (Pelanggan, Toko Grosir, dan Pabrik Supplier)
           </p>
         </div>
+        {isSewa && <button type="button" onClick={() => setOperator(true)} className={`${tombolKedua} sm:ml-auto`}>Operator alat</button>}
         <button
           onClick={() => setIsModalOpen(true)}
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition"
@@ -240,6 +251,7 @@ export default function Kontak() {
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       {isSewa && row.tipe !== 'supplier' && <button type="button" onClick={() => setProyek(row)} className={`${tombolKedua} mr-2`}>Proyek</button>}
                       {isSewa && row.tipe !== 'supplier' && <button type="button" onClick={() => setKredit(row)} className={`${tombolKedua} mr-2`}>Kredit</button>}
+                      {lihatUang && row.tipe !== 'supplier' && <button type="button" onClick={() => setRekap(row.id)} className={`${tombolKedua} mr-2`}>Tagihan</button>}
                       <button
                         onClick={() => handleDelete(row.id)}
                         className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded hover:bg-red-50 transition"
@@ -255,6 +267,8 @@ export default function Kontak() {
         </div>
       </div>
 
+      {rekap && <RekapTagihan kontakId={rekap} tutup={() => setRekap(null)} />}
+      {operator && <Operator tutup={() => setOperator(false)} />}
       {kredit && <KreditKontak kontak={kredit} tutup={() => setKredit(null)} />}
       {proyek && <ProyekKontak kontak={proyek} tutup={() => setProyek(null)} />}
       {isModalOpen && (

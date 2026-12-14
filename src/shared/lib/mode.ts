@@ -155,8 +155,11 @@ const IZIN_MEKANIK: readonly string[] = [
   '/pindai', '/api/pindai',
   '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang',
 ];
+/** Expedisi di Persewaan: daftar alat tanpa harga (seperti Mekanik), perjalanan, dan biayanya. */
+const IZIN_EXPEDISI: readonly string[] = [...IZIN_MEKANIK, '/jadwal-kirim', '/api/sewa/jadwal', '/api/sewa/foto', '/biaya-operasional', '/api/biaya-operasional'];
 const IZIN_SEWA: readonly string[] = [
   ...IZIN_MEKANIK,
+  '/sewa', '/api/sewa', '/jadwal-kirim',
   '/api/material', '/pengajuan-diskon', '/api/retur-pelanggan',
   '/rak', '/api/rak', '/templat', '/api/templat', '/api/proyek',
   '/inventory', '/api/inventory',
@@ -172,7 +175,7 @@ const IZIN_SEWA: readonly string[] = [
 ];
 
 /** Halaman yang hanya ada di Mode Persewaan. /pindai tidak termasuk: QR boleh dibuka dari Mode mana pun oleh yang berhak. */
-export const ruteKhususSewa = (pathname: string) => dalamDaftar(pathname, ['/alat', '/rak', '/templat']);
+export const ruteKhususSewa = (pathname: string) => dalamDaftar(pathname, ['/sewa', '/jadwal-kirim', '/alat', '/rak', '/templat']);
 
 export const ruteSewaDiizinkan = (pathname: string, role: string | null | undefined) =>
-  dalamDaftar(pathname, role === ROLE_MEKANIK ? IZIN_MEKANIK : IZIN_SEWA);
+  dalamDaftar(pathname, role === ROLE_MEKANIK ? IZIN_MEKANIK : role === 'Kepala Expedisi' || role === 'Staff Expedisi' ? IZIN_EXPEDISI : IZIN_SEWA);

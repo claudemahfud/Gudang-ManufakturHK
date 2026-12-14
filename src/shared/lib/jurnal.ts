@@ -96,6 +96,8 @@ export const LABEL_SUMBER: Record<string, string> = {
   SUSUT_ALAT: 'Penyusutan Alat',
   LEPAS_ALAT: 'Pelepasan Alat',
   OPNAME_RAK: 'Opname Rak',
+  TAGIHAN_SEWA: 'Tagihan Sewa',
+  TITIPAN_SEWA: 'Uang Titipan Sewa',
   MANUAL: 'Jurnal Manual',
   PEMBALIK: 'Jurnal Pembalik',
 };
