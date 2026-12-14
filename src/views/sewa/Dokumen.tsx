@@ -54,7 +54,7 @@ export function LembarCetak({ tutup, children }: { tutup: () => void; children: 
   );
 }
 
-export function Kertas({ toko, judul, nomor, children }: { toko: IdentitasPerusahaan; judul: string; nomor: string; children: ReactNode }) {
+export function Kertas({ toko, judul, nomor, children }: { toko: IdentitasPerusahaan; judul: string; nomor?: string; children: ReactNode }) {
   return (
     <article className="kertas mx-auto mb-4 min-h-[297mm] w-[210mm] p-[14mm] shadow-lg">
       <header className="flex items-center gap-[4mm] border-b-2 border-black pb-[3mm]">
@@ -67,7 +67,7 @@ export function Kertas({ toko, judul, nomor, children }: { toko: IdentitasPerusa
         </div>
       </header>
       <h1 className="mt-[5mm] text-center text-[13pt] font-bold uppercase">{judul}</h1>
-      <p className="mb-[4mm] text-center">Nomor: {nomor}</p>
+      <p className="mb-[4mm] text-center">{nomor && `Nomor: ${nomor}`}</p>
       {children}
     </article>
   );
@@ -93,7 +93,7 @@ export const Paraf = ({ kiri, kanan, meterai }: { kiri: readonly [string, string
 );
 
 const ttd = (s: Serah, jenis: string) => s.foto.find((f) => f.jenis === jenis)?.id;
-const FotoCetak = ({ foto, nama }: { foto: { id: string; jenis: string }[]; nama: string }) => {
+export const FotoCetak = ({ foto, nama }: { foto: { id: string; jenis: string }[]; nama: string }) => {
   const tampil = foto.filter((f) => f.jenis === 'foto');
   return tampil.length ? (
     <div className="utuh my-[3mm]">

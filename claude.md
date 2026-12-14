@@ -153,6 +153,12 @@ Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan 
   * Uang titipan dan sewa di muka adalah kewajiban, bukan pendapatan. PPN dan PPh 23 adalah sakelar di Pengaturan; bukti potong PPh 23 melunasi piutang tanpa kas.
   * Tarif, titipan, dan tagihan hanya dikirim bila `hakSewa(user).tarif`; gudang dan expedisi tidak menerimanya.
   * Foto dan tanda tangan diubah ke WebP sebelum transaksi dan hanya bisa dibuka setelah masuk.
+* **Servis** (`/servis`, `/servis/[id]`, dan kartu alat; API `/api/servis/*`, tampilan `src/views/servis/`, migrasi 042): rumus di `servis-hitung.ts`, aturan di `servis.ts`, surat berbiaya dan klaim di `surat-alat.ts`, bacaan di `servis-lihat.ts`.
+  * Status Servis hanya berubah lewat perintah kerja. Alat yang dikerjakan di tempat penyewa tetap Disewa.
+  * Jatuh tempo dihitung dari umur total (meter sekarang ditambah meter yang sudah diganti), jadi ganti meter tidak mengubah jadwal. Salah ketik dibetulkan pimpinan lewat `koreksiMeter`, bukan ganti meter.
+  * Suku cadang dan BBM dari stok lewat `stock.ts` dan langsung jadi beban. Surat berlaku lebih dari sebulan dibebankan bertahap per bulan (`dimuka_alat`).
+  * Servis yang ditanggung penyewa masuk tagihan kontrak; kontrak tidak selesai sebelum Finance mengisi nilainya (0 = ditanggung sendiri).
+  * Biaya tidak dikirim ke Mekanik dan gudang. Mekanik hanya bisa membuka foto perintah kerja dan klaim.
 * **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
 * Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
 * Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.

@@ -148,18 +148,19 @@ export const ROLE_MEKANIK = 'Mekanik';
 
 // Rute yang boleh dipakai akun Persewaan; hak per role tetap dijaga ROUTE_ROLES (middleware) dan API.
 // Sama seperti IZIN_UMKM: rute baru masuk daftar hanya setelah server-nya menyaring Mode.
-const IZIN_MEKANIK: readonly string[] = [
+const IZIN_DASAR: readonly string[] = [
   '/profile', '/api/profile', '/select-mode',
   '/dashboard', '/api/sewa/beranda',
   '/alat', '/api/alat',
   '/pindai', '/api/pindai',
   '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang',
 ];
+const IZIN_MEKANIK: readonly string[] = [...IZIN_DASAR, '/servis', '/api/servis', '/api/sewa/foto'];
 /** Expedisi di Persewaan: daftar alat tanpa harga (seperti Mekanik), perjalanan, dan biayanya. */
-const IZIN_EXPEDISI: readonly string[] = [...IZIN_MEKANIK, '/jadwal-kirim', '/api/sewa/jadwal', '/api/sewa/foto', '/biaya-operasional', '/api/biaya-operasional'];
+const IZIN_EXPEDISI: readonly string[] = [...IZIN_DASAR, '/jadwal-kirim', '/api/sewa/jadwal', '/api/sewa/foto', '/biaya-operasional', '/api/biaya-operasional'];
 const IZIN_SEWA: readonly string[] = [
-  ...IZIN_MEKANIK,
-  '/sewa', '/api/sewa', '/jadwal-kirim',
+  ...IZIN_DASAR,
+  '/sewa', '/api/sewa', '/jadwal-kirim', '/servis', '/api/servis',
   '/api/material', '/pengajuan-diskon', '/api/retur-pelanggan',
   '/rak', '/api/rak', '/templat', '/api/templat', '/api/proyek',
   '/inventory', '/api/inventory',
@@ -175,7 +176,7 @@ const IZIN_SEWA: readonly string[] = [
 ];
 
 /** Halaman yang hanya ada di Mode Persewaan. /pindai tidak termasuk: QR boleh dibuka dari Mode mana pun oleh yang berhak. */
-export const ruteKhususSewa = (pathname: string) => dalamDaftar(pathname, ['/sewa', '/jadwal-kirim', '/alat', '/rak', '/templat']);
+export const ruteKhususSewa = (pathname: string) => dalamDaftar(pathname, ['/sewa', '/jadwal-kirim', '/alat', '/servis', '/rak', '/templat']);
 
 export const ruteSewaDiizinkan = (pathname: string, role: string | null | undefined) =>
   dalamDaftar(pathname, role === ROLE_MEKANIK ? IZIN_MEKANIK : role === 'Kepala Expedisi' || role === 'Staff Expedisi' ? IZIN_EXPEDISI : IZIN_SEWA);

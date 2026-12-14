@@ -20,10 +20,10 @@ function tanggalWib(waktu: Date) {
  * BOP = biaya operasional, PKI = barang keluar bukan penjualan (UMKM),
  * SAW = hutang / bon lama dari Saldo Awal (UMKM), BAL = pembelian alat, PSN = pesanan material (Persewaan),
  * PNW = penawaran, KSW = kontrak sewa, BAK / BAM = serah terima keluar / masuk, TSH = timesheet, SWA = tagihan sewa,
- * DEP = uang titipan, BAR = kerusakan atau kehilangan (Persewaan).
+ * DEP = uang titipan, BAR = kerusakan, kehilangan, atau klaim, WO = perintah kerja servis (Persewaan).
  */
 export type SeriNomor = 'POS' | 'FKTR' | 'SJ' | 'PO' | 'BM' | 'PRD' | 'ORF' | 'MTS' | 'RTRN' | 'JRN' | 'STR' | 'BOP' | 'PKI' | 'SAW' | 'BAL' | 'PSN'
-  | 'PNW' | 'KSW' | 'BAK' | 'BAM' | 'TSH' | 'SWA' | 'DEP' | 'BAR';
+  | 'PNW' | 'KSW' | 'BAK' | 'BAM' | 'TSH' | 'SWA' | 'DEP' | 'BAR' | 'WO';
 
 /**
  * Nomor dokumen berurutan KODE + YYBBTTNNN (tahun 2 digit, bulan, tanggal, seri 3 digit),

@@ -1,5 +1,6 @@
 import { ROLES_EXPEDISI, ROLES_PEMBUKUAN, ROLES_UANG_SEWA, ROLES_WAREHOUSE } from '@/shared/lib/auth/rbac';
 import { punyaRole } from '@/shared/lib/auth/roles';
+import { ROLE_MEKANIK } from '@/shared/lib/mode';
 import { bacaBarisJual } from '@/shared/lib/material-api';
 import { angka, angkaAtauNol, angkaAtauNull, daftar, teks, teksAtauNull, wajibUuid, type Konteks } from '@/shared/lib/sewa-api';
 import type { Perlengkapan } from '@/shared/lib/sewa-hitung';
@@ -19,12 +20,21 @@ export const ROLES_GANTI: UserRole[] = [...ROLES_PEMBUKUAN, 'Kepala Gudang'];
 export const ROLES_OPERATOR: UserRole[] = [...ROLES_TARIF, 'Kepala Gudang'];
 export const ROLES_KIRIM: UserRole[] = [...new Set([...ROLES_EXPEDISI, ...ROLES_LAPANGAN])];
 
+/** Membuka dan menyelesaikan perintah kerja, menyiapkan alat, mengisi meter. Biayanya hanya pimpinan dan Finance. */
+export const ROLES_SERVIS_KERJA: UserRole[] = [...ROLES_PEMBUKUAN, 'Kepala Gudang', ROLE_MEKANIK];
+export const ROLES_SERVIS: UserRole[] = [...new Set<UserRole>([...ROLES_UANG_SEWA, ...ROLES_LAPANGAN, ROLE_MEKANIK])];
+
 export const hakSewa = (user: Konteks['user']) => ({
-  tarif: punyaRole(user, ROLES_TARIF), lapangan: punyaRole(user, ROLES_LAPANGAN), uang: punyaRole(user, ROLES_UANG_SEWA), pimpinan: punyaRole(user, ROLES_PEMBUKUAN), ganti: punyaRole(user, ROLES_GANTI), operator: punyaRole(user, ROLES_OPERATOR), kirim: punyaRole(user, ROLES_KIRIM),
+  tarif: punyaRole(user, ROLES_TARIF), lapangan: punyaRole(user, ROLES_LAPANGAN), uang: punyaRole(user, ROLES_UANG_SEWA), pimpinan: punyaRole(user, ROLES_PEMBUKUAN), ganti: punyaRole(user, ROLES_GANTI), operator: punyaRole(user, ROLES_OPERATOR), kirim: punyaRole(user, ROLES_KIRIM), servis: punyaRole(user, ROLES_SERVIS),
 });
 export type HakSewa = ReturnType<typeof hakSewa>;
 
 export const uuidAtauNull = (v: unknown, nama: string) => (v ? wajibUuid(v, nama) : null);
+export function bacaUuid(v: unknown, nama: string): string[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > 50) throw new BusinessError('Isian daftar tidak valid');
+  return v.map((x) => wajibUuid(x, nama));
+}
 export const bacaPerlengkapan = (v: unknown): Perlengkapan[] => daftar(v).slice(0, 50).map((x) => ({ nama: teks(x.nama, 100), jumlah: angka(x.jumlah), sku: x.sku ? normalizeSku(x.sku) : null }));
 
 export function bacaPenawaran(b: Record<string, unknown>): PenawaranInput {

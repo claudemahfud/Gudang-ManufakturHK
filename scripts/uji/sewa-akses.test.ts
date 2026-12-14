@@ -14,11 +14,11 @@ test('akun Persewaan ditolak di luar daftar izin', () => {
   for (const r of ['/piutang', '/uang', '/api/uang', '/hutang']) assert.equal(ruteSewaDiizinkan(r, 'Finance & Accounting'), true, r);
 });
 
-test('Mekanik hanya alat dan pindai', () => {
-  for (const r of ['/dashboard', '/alat', '/alat/EXC-001', '/api/alat', '/api/sewa/beranda', '/pindai/EXC-001', '/api/pindai/EXC-001', '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang', '/profile', '/api/profile']) {
+test('Mekanik hanya alat, servis, dan pindai', () => {
+  for (const r of ['/dashboard', '/alat', '/alat/EXC-001', '/api/alat', '/api/sewa/beranda', '/servis', '/api/servis', '/api/servis/barang', '/api/sewa/foto/x', '/pindai/EXC-001', '/api/pindai/EXC-001', '/api/notifikasi', '/api/pengaturan/identitas', '/api/cabang', '/profile', '/api/profile']) {
     assert.equal(ruteSewaDiizinkan(r, 'Mekanik'), true, r);
   }
-  for (const r of ['/uang', '/api/uang', '/hutang', '/inventory', '/api/inventory', '/jurnal', '/api/biaya-operasional', '/api/suppliers', '/api/pengaturan', '/api/material/barang', '/pengajuan-diskon']) {
+  for (const r of ['/uang', '/api/uang', '/hutang', '/inventory', '/api/inventory', '/jurnal', '/api/biaya-operasional', '/api/suppliers', '/api/pengaturan', '/api/material/barang', '/pengajuan-diskon', '/sewa', '/api/sewa', '/jadwal-kirim']) {
     assert.equal(ruteSewaDiizinkan(r, 'Mekanik'), false, r);
   }
 });
@@ -35,6 +35,11 @@ test('nama halaman baru bukan slug member', () => {
   assert.equal(slugTerlarang('tokomaju'), false);
 });
 
+test('Expedisi tidak masuk servis, gudang masuk', () => {
+  assert.equal(ruteSewaDiizinkan('/servis', 'Staff Expedisi'), false);
+  assert.equal(ruteSewaDiizinkan('/servis', 'Kepala Gudang'), true);
+});
+
 test('role Mekanik hanya di Mode Persewaan dan tidak bisa menjadi role tambahan', () => {
   assert.ok((PILIHAN_MODE as readonly string[]).includes('SEWA'));
   assert.ok(rolePerMode('SEWA').includes('Mekanik'));
@@ -46,4 +51,6 @@ test('kunci paket Persewaan', () => {
   assert.match(ditolakPaket(['FITUR:SEWA:alat'], '/api/alat', 'SEWA') ?? '', /belum aktif/);
   assert.match(ditolakPaket(['FITUR:SEWA:rak'], '/rak', 'ALL', 'SEWA') ?? '', /belum aktif/);
   assert.equal(ditolakPaket(['FITUR:SEWA:rak'], '/alat', 'SEWA'), null);
+  for (const r of ['/servis', '/api/servis']) assert.match(ditolakPaket(['FITUR:SEWA:alat'], r, 'SEWA') ?? '', /belum aktif/, r);
+  assert.equal(ditolakPaket(['FITUR:SEWA:sewa'], '/api/sewa/foto', 'SEWA'), null);
 });

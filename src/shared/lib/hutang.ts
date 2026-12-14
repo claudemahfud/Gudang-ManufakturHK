@@ -19,6 +19,19 @@ async function kunciHutang(tx: Tx, id: string) {
   return h;
 }
 
+/**
+ * Hapus hutang yang sumbernya dibatalkan. False = masih ada pembayaran yang berlaku.
+ * Bila pernah dibayar lalu dibatalkan, barisnya dinolkan agar riwayat pembayarannya tetap tersimpan.
+ */
+export async function hapusHutang(tx: Tx, id: string, catatan: string): Promise<boolean> {
+  const [h] = await tx.select().from(hutangSupplier).where(eq(hutangSupplier.id, id)).for('update').limit(1);
+  if (!h || Number(h.sisaHutang) + 0.009 < Number(h.totalHutang)) return false;
+  const [pernah] = await tx.select({ id: hutangBayar.id }).from(hutangBayar).where(eq(hutangBayar.hutangId, id)).limit(1);
+  if (pernah) await tx.update(hutangSupplier).set({ totalHutang: '0', sisaHutang: '0', status: 'lunas', catatan, updatedAt: new Date() }).where(eq(hutangSupplier.id, id));
+  else await tx.delete(hutangSupplier).where(eq(hutangSupplier.id, id));
+  return true;
+}
+
 export async function bayarHutang(
   tx: Tx,
   id: string,

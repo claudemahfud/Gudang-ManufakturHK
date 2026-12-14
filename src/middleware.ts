@@ -44,9 +44,10 @@ const ROUTE_ROLES: Record<string, string[]> = {
   '/hutang': [...PEMBUKUAN, 'Finance & Accounting'],
   '/uang': [...PEMBUKUAN, 'Finance & Accounting'],
   '/templat': PEMBUKUAN,
-  // Persewaan (sama dengan ROLES_SEWA dan ROLES_KIRIM di sewa-isian.ts)
+  // Persewaan (sama dengan ROLES_SEWA, ROLES_KIRIM, dan ROLES_SERVIS di sewa-isian.ts)
   [ROUTES.SEWA]: [...PEMBUKUAN, 'Finance & Accounting', 'Salesman', 'Admin Salesman', 'Staff Admin Salesman', 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang'],
   [ROUTES.JADWAL_KIRIM]: [...PEMBUKUAN, 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Kepala Expedisi', 'Staff Expedisi'],
+  [ROUTES.SERVIS]: [...PEMBUKUAN, 'Finance & Accounting', 'Kepala Gudang', 'Wakil Gudang', 'Staff Gudang', 'Mekanik'],
   [ROUTES.PIUTANG]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   [ROUTES.MONITOR_FRANCHISE]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Finance & Accounting'],
   [ROUTES.PRODUKSI_DAPUR]: ['Administrator', 'Manager', 'Manager Umum', 'Direktur Utama', 'Kepala Gudang'],

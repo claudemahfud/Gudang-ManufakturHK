@@ -63,7 +63,7 @@ async function pesananLain(tx: Tx, alatId: string, mulai: string, selesai: strin
 type AlatTerkunci = NonNullable<ReturnType<Awaited<ReturnType<typeof kunciAlat>>['get']>>;
 export async function wajibTersedia(tx: Tx, a: AlatTerkunci, jumlah: number, mulai: string, selesai: string, kecuali: string[] = []) {
   if (a.jumlah === 0 || ['dijual', 'rusak', 'hilang'].includes(a.status)) throw new BusinessError(`${a.kode} sudah tidak dimiliki (${a.status})`, 409);
-  if (a.status === 'disiapkan') throw new BusinessError(`${a.kode} belum siap disewakan. Tandai siap pakai di kartu alat.`, 409);
+  if (a.status === 'disiapkan' || (a.status === 'servis' && !a.siapPakaiPada)) throw new BusinessError(`${a.kode} belum siap disewakan. Tandai siap pakai di kartu alat.`, 409);
   const lain = await pesananLain(tx, a.id, mulai, selesai, kecuali);
   const sisa = a.jumlah - puncakTerpakai(lain, mulai, selesai);
   if (sisa >= jumlah) return;

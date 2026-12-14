@@ -29,7 +29,7 @@ export function jatuhTempoKe(pertama: string, ke: number): string {
 /** 'YYYY-MM-DD' menurut WIB. */
 export const tanggalWib = (t: Date) => new Date(t.getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
 export const bulanWib = (t: Date) => tanggalWib(t).slice(0, 7);
-const bulanBerikut = (bulan: string) => jatuhTempoKe(`${bulan}-01`, 2).slice(0, 7);
+export const bulanBerikut = (bulan: string) => jatuhTempoKe(`${bulan}-01`, 2).slice(0, 7);
 /** Hari terakhir bulan pukul 12.00 WIB: tanggal jurnal bulanan. */
 export const akhirBulanWib = (bulan: string) => new Date(`${jatuhTempoKe(`${bulan}-31`, 1)}T12:00:00+07:00`);
 

@@ -1,7 +1,8 @@
 // Pembelian, angsuran, penyusutan, pelepasan alat. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/038-alat.ts
 import { asc, eq, sql } from 'drizzle-orm';
 import { alat, angsuranAlat, pembelianAlat, pembelianAlatBaris, pengaturanPerusahaan, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
-import { ajukanPembelian, batalkanPembelian, bukukanPembelian, lepasAlat, siapPakai, tambahDokumen, terimaAlat, tolakPembelian, type AjuanBeli, type TerimaAlat } from '@/shared/lib/alat';
+import { ajukanPembelian, batalkanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat, tolakPembelian, type AjuanBeli, type TerimaAlat } from '@/shared/lib/alat';
+import { tambahDokumen } from '@/shared/lib/surat-alat';
 import { batalBayarAngsuran, bayarAngsuran, daftarPinjaman, lunasiPinjaman, ubahJadwal } from '@/shared/lib/angsuran-alat';
 import { rincianUnit } from '@/shared/lib/alat-lihat';
 import { bulanWib, jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
@@ -42,7 +43,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const EXC = await jenis(tx, 'EXC'), SCF = await jenis(tx, 'SCF');
 

@@ -37,9 +37,9 @@ export const FITUR: Fitur[] = [
     id: 'salesman', label: 'Salesman (Diskon, Monitor, Target)', mode: [M],
     jalur: ['/pengajuan-diskon', '/monitor-salesman', '/target-komisi', '/api/pengajuan-diskon', '/api/target-komisi'],
   },
-  { id: 'alat', label: 'Alat Sewa (Unit, Rencana Beli, Angsuran)', mode: [S], jalur: ['/alat', '/templat', '/api/alat', '/api/templat'] },
-  // /api/sewa/beranda tidak termasuk: Beranda tetap terbuka tanpa fitur ini
-  { id: 'sewa', label: 'Sewa Alat (Kontrak, Tagihan, Pengiriman)', mode: [S], jalur: ['/sewa', '/jadwal-kirim', '/api/sewa/kontrak', '/api/sewa/kalender', '/api/sewa/pilihan', '/api/sewa/foto', '/api/sewa/operator', '/api/sewa/jadwal', '/api/sewa/tagihan', '/api/sewa/rekap'] },
+  { id: 'alat', label: 'Alat Sewa (Unit, Servis, Rencana Beli, Angsuran)', mode: [S], jalur: ['/alat', '/servis', '/templat', '/api/alat', '/api/servis', '/api/templat'] },
+  // /api/sewa/beranda dan /api/sewa/foto tidak termasuk: Beranda dan foto servis tetap terbuka tanpa fitur ini
+  { id: 'sewa', label: 'Sewa Alat (Kontrak, Tagihan, Pengiriman)', mode: [S], jalur: ['/sewa', '/jadwal-kirim', '/api/sewa/kontrak', '/api/sewa/kalender', '/api/sewa/pilihan', '/api/sewa/operator', '/api/sewa/jadwal', '/api/sewa/tagihan', '/api/sewa/rekap'] },
   { id: 'rak', label: 'Rak, Opname Rak & QR', mode: [S], jalur: ['/rak', '/api/rak'] },
   { id: 'mutasi', label: 'Mutasi Antar Cabang', mode: [M, F, S], jalur: ['/mutasi-barang', '/api/mutasi-barang'] },
   { id: 'akuntansi', label: 'Akuntansi (Jurnal, Neraca, Laporan)', mode: [M, F, S], jalur: ['/jurnal', '/neraca', '/laporan-keuangan', '/api/akuntansi'] },
