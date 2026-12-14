@@ -1,39 +1,23 @@
 import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
-import { alat, dokumenAlat, fotoSewa, jadwalKirim, kontrakSewa, kontrakUnit, operatorAlat, serahTerima, serahUnit, temuanSewa, timesheetSewa } from '@/shared/lib/db/schema';
-import { lepasAlat, tanggalSah, wajibRupiah, type Executor, type Tx } from '@/shared/lib/alat';
+import { alat, dokumenAlat, jadwalKirim, kontrakSewa, kontrakUnit, operatorAlat, perintahKerja, serahTerima, serahUnit, temuanSewa, timesheetSewa } from '@/shared/lib/db/schema';
+import { lepasAlat, setMeter, tanggalSah, wajibAngkaMeter, wajibRupiah, type Executor, type Tx } from '@/shared/lib/alat';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { catatPindai } from '@/shared/lib/pindai';
 import { geserHari, GOLONGAN, SEBAB_HENTI, type Golongan, type SebabHenti } from '@/shared/lib/sewa-hitung';
 import { catat, hariIni, kunciAlat, kunciKontrak, mintaIzin, nomorKontrak, tulisAdendum, unitKontrak, wajibBelumDitagih, wajibBerjalan, wajibOperator, wajibTersedia, type PelakuSewa } from '@/shared/lib/sewa-kontrak';
+import { simpanFoto, type FotoSiap } from '@/shared/lib/foto-sewa';
+import { bukaWo, servisLewat } from '@/shared/lib/servis';
 import { saldoTitipan, siapkanAkhir } from '@/shared/lib/sewa-tagihan';
 import { BusinessError } from '@/shared/lib/stock';
 import { formatTanggal } from '@/shared/lib/utils';
-import { keWebp } from '@/shared/lib/webp';
 
 // ============================================================
 // Serah terima keluar dan masuk, inspeksi, timesheet, serta jadwal kirim dan jemput.
 // Fungsi tulis wajib di dalam db.transaction. Foto dikonversi lebih dulu dengan siapkanFoto, di luar transaksi.
 // ============================================================
 
-export interface FotoSiap { jenis: 'foto' | 'ttd_petugas' | 'ttd_penyewa'; data: Buffer }
-const MAKS_FOTO_UNIT = 4;
+export { daftarFoto, siapkanFoto, type FotoSiap } from '@/shared/lib/foto-sewa';
 export const MAKS_FOTO_SERAH = 20;
-
-/** Foto kondisi dan tanda tangan kiriman browser menjadi WebP kecil. Berurutan agar memori server tetap rendah. */
-export async function siapkanFoto(mentah: unknown, jenis: FotoSiap['jenis'], maks = MAKS_FOTO_UNIT): Promise<FotoSiap[]> {
-  const daftar = mentah === undefined || mentah === null ? [] : mentah;
-  if (!Array.isArray(daftar) || daftar.length > maks) throw new BusinessError(`Paling banyak ${maks} foto`);
-  const hasil: FotoSiap[] = [];
-  for (const f of daftar) {
-    if (typeof f !== 'string' || f.length > 1_500_000) throw new BusinessError('Foto tidak valid atau terlalu besar');
-    const w = await keWebp(f, jenis === 'foto' ? { lebar: 1000, tinggi: 1000, fit: 'inside', mutu: 70 } : { lebar: 500, tinggi: 250, fit: 'inside', mutu: 80 });
-    hasil.push({ jenis, data: Buffer.from(w.slice(w.indexOf(',') + 1), 'base64') });
-  }
-  return hasil;
-}
-const simpanFoto = async (tx: Tx, refId: string, foto: FotoSiap[]) => {
-  if (foto.length) await tx.insert(fotoSewa).values(foto.map((f) => ({ refId, ...f })));
-};
 
 // ---------- Serah terima ----------
 
@@ -46,8 +30,7 @@ export interface BarisSerah {
 export interface SerahInput { tanggal: string; penerima: string; catatan: string; ttd: FotoSiap[]; baris: BarisSerah[]; izin: string | null }
 
 function wajibMeter(b: BarisSerah) {
-  if (b.hourMeter !== null && !(b.hourMeter >= 0 && b.hourMeter <= 10_000_000)) throw new BusinessError('Hour meter tidak valid');
-  if (b.kilometer !== null && !(Number.isInteger(b.kilometer) && b.kilometer >= 0 && b.kilometer <= 10_000_000)) throw new BusinessError('Kilometer tidak valid');
+  wajibAngkaMeter(b);
   if (b.bbm !== null && !(Number.isInteger(b.bbm) && b.bbm >= 0 && b.bbm <= 100)) throw new BusinessError('Isi BBM harus 0 sampai 100 persen');
 }
 function wajibIsi(p: SerahInput) {
@@ -95,6 +78,8 @@ export async function serahKeluar(tx: Tx, kontrakId: string, p: SerahInput, pela
       const [k3] = await tx.select({ t: sql<string | null>`MAX(${dokumenAlat.berlakuSampai})::text` }).from(dokumenAlat).where(and(eq(dokumenAlat.alatId, a.id), sql`${dokumenAlat.jenis} ILIKE '%K3%'`));
       if (!k3.t || k3.t < p.tanggal) await mintaIzin(tx, `${a.kode}: surat K3 ${k3.t ? `habis ${formatTanggal(k3.t)}` : 'belum dicatat'}`, p.izin, pelaku, dokumen);
     }
+    const lewat = u.tunggal ? await servisLewat(tx, a.id, p.tanggal, b) : '';
+    if (lewat) await mintaIzin(tx, `${a.kode}: servis belum dikerjakan (${lewat})`, p.izin, pelaku, dokumen);
     if (u.denganOperator && a.jenis.wajibLisensi) {
       const [o] = u.operatorId ? await tx.select().from(operatorAlat).where(eq(operatorAlat.id, u.operatorId)).limit(1) : [];
       const masalah = !o ? 'operator belum ditentukan' : !o.lisensiSampai ? `lisensi ${o.nama} belum dicatat` : o.lisensiSampai < p.tanggal ? `lisensi ${o.nama} habis ${formatTanggal(o.lisensiSampai)}` : '';
@@ -111,7 +96,7 @@ export async function serahKeluar(tx: Tx, kontrakId: string, p: SerahInput, pela
     await tx.update(kontrakUnit).set({ status: 'keluar', keluarPada: p.tanggal, tagihDari, selesai, ...(p.tanggal < u.mulai ? { mulai: p.tanggal } : {}) }).where(eq(kontrakUnit.id, u.id));
     if (u.tunggal) {
       await catatPindai(tx, { kode: a.kode, kejadian: 'keluar', lokasiKode: null, proyekId: k.proyekId, tempat: k.alamat || k.pelanggan, titik: null }, pelaku);
-      await tx.update(alat).set({ status: 'disewa', ...(b.hourMeter !== null ? { hourMeter: b.hourMeter } : {}), ...(b.kilometer !== null ? { kilometer: b.kilometer } : {}) }).where(eq(alat.id, a.id));
+      await tx.update(alat).set({ status: 'disewa', ...setMeter(b, p.tanggal) }).where(eq(alat.id, a.id));
     }
   }
   await tx.update(kontrakSewa).set({ status: 'berjalan' }).where(eq(kontrakSewa.id, kontrakId));
@@ -178,7 +163,7 @@ export async function serahMasuk(tx: Tx, kontrakId: string, p: SerahInput, pelak
     }
     if (u.tunggal) {
       if (b.jumlah > 0) await catatPindai(tx, { kode: a.kode, kejadian: 'kembali', lokasiKode: null, proyekId: null, tempat: 'Gudang', titik: null }, pelaku);
-      await tx.update(alat).set({ status: 'inspeksi', ...(b.hourMeter !== null ? { hourMeter: b.hourMeter } : {}), ...(b.kilometer !== null ? { kilometer: b.kilometer } : {}) }).where(eq(alat.id, a.id));
+      await tx.update(alat).set({ status: 'inspeksi', ...setMeter(b, p.tanggal) }).where(eq(alat.id, a.id));
     }
   }
   await catat(tx, pelaku, 'SERAH_MASUK_SEWA', `${s.nomor} ${nomorKontrak(k)} ${k.pelanggan}: ${p.baris.map((b) => `${semua.get(unit.find((u) => u.id === b.kontrakUnitId)!.alatId)!.kode} ${b.jumlah}${b.hilang ? `, hilang ${b.hilang}` : ''}`).join(', ')}`);
@@ -214,7 +199,18 @@ export async function periksaKembali(tx: Tx, serahUnitId: string, p: InspeksiInp
     await simpanFoto(tx, baru.id, foto);
   }
   await tx.update(serahUnit).set({ inspeksiPada: new Date(), inspeksiOleh: pelaku.nama.slice(0, 100), jumlahHilang: p.jumlahHilang, noBar }).where(eq(serahUnit.id, serahUnitId));
-  if (r.u.tunggal && p.jumlahHilang === 0) await tx.update(alat).set({ status: p.perluServis ? 'servis' : 'tersedia' }).where(eq(alat.id, r.u.alatId));
+  if (r.u.tunggal && p.jumlahHilang === 0) {
+    await kunciAlat(tx, [r.u.alatId]); // perintah kerja tidak boleh dibuka atau ditutup di tengah pemeriksaan
+    // Perintah kerja yang dibuka selama disewa diteruskan; kalau belum ada, hasil pemeriksaan ini yang membukanya
+    let [wo] = await tx.select({ id: perintahKerja.id }).from(perintahKerja).where(and(eq(perintahKerja.alatId, r.u.alatId), eq(perintahKerja.status, 'buka'))).limit(1);
+    if (!wo && p.perluServis) {
+      wo = await bukaWo(tx, {
+        alatId: r.u.alatId, jenis: 'perbaikan', keluhan: temuan.map((t) => t.uraian).join('; ') || 'Perlu servis setelah kembali dari sewa', mekanik: '', mulai: hariIni(), jadwalId: [], foto: [],
+        penanggung: temuan.some((t) => t.golongan === 'baru') ? 'penyewa' : 'pemilik',
+      }, pelaku, { kontrakUnitId: r.u.id });
+    }
+    await tx.update(alat).set({ status: wo ? 'servis' : 'tersedia' }).where(eq(alat.id, r.u.alatId));
+  }
   await catat(tx, pelaku, 'INSPEKSI_SEWA', `${nomorKontrak(k)} ${r.kode}: ${temuan.length ? temuan.map((t) => `${t.uraian} (${GOLONGAN[t.golongan]}${t.biaya ? `, Rp ${t.biaya.toLocaleString('id-ID')}` : ''})`).join('; ') : 'tanpa temuan'}${p.perluServis ? ', perlu servis' : ''}`);
   await siapkanAkhir(tx, k.id, pelaku.nama);
   return { noBar };
@@ -299,6 +295,3 @@ export async function tutupJadwal(tx: Tx, id: string, p: { batal: boolean; pener
   await tx.update(jadwalKirim).set(p.batal ? { status: 'batal' } : { status: 'selesai', penerima: p.penerima.slice(0, 100), selesaiPada: new Date() }).where(eq(jadwalKirim.id, id));
   await catat(tx, pelaku, p.batal ? 'BATAL_JADWAL_KIRIM' : 'SELESAI_JADWAL_KIRIM', `${j.noSj} ${j.tujuan}${p.batal ? '' : `, diterima ${p.penerima}`}`);
 }
-
-export const daftarFoto = (ex: Executor, refId: string[]) =>
-  refId.length ? ex.select({ id: fotoSewa.id, refId: fotoSewa.refId, jenis: fotoSewa.jenis }).from(fotoSewa).where(inArray(fotoSewa.refId, refId)).orderBy(asc(fotoSewa.createdAt), asc(fotoSewa.id)) : Promise.resolve([]);

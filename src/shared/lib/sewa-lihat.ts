@@ -1,13 +1,14 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
-import { adendumSewa, alat, fakturPenjualan, inventory, jadwalKirim, jenisAlat, kontak, kontrakSewa, kontrakUnit, operatorAlat, pesananJual, proyek, serahTerima, serahUnit, tagihanSewa, tagihanSewaBaris, temuanSewa, timesheetSewa, titipanSewa } from '@/shared/lib/db/schema';
+import { adendumSewa, alat, fakturPenjualan, inventory, jadwalKirim, jenisAlat, kontak, kontrakSewa, kontrakUnit, operatorAlat, pesananJual, perintahKerja, proyek, serahTerima, serahUnit, tagihanSewa, tagihanSewaBaris, temuanSewa, timesheetSewa, titipanSewa } from '@/shared/lib/db/schema';
 import type { Executor } from '@/shared/lib/alat';
 import { daftarProyek } from '@/shared/lib/pindai';
 import { getPengaturan } from '@/shared/lib/pengaturan';
 import { geserHari, langkahBerikut, perkiraan, PERIKSA_BAWAAN } from '@/shared/lib/sewa-hitung';
 import type { HakSewa } from '@/shared/lib/sewa-isian';
 import { hariIni } from '@/shared/lib/sewa-kontrak';
+import { keadaanServis } from '@/shared/lib/servis';
 import { daftarFoto } from '@/shared/lib/sewa-serah';
-import { isiRancangan, saldoTitipan, timesheetKurang } from '@/shared/lib/sewa-tagihan';
+import { belumDitagih, isiRancangan, saldoTitipan, timesheetKurang } from '@/shared/lib/sewa-tagihan';
 
 // Bacaan transaksi sewa. Tarif, titipan, dan tagihan hanya dikirim bila `lihatTarif`; disaring di server, bukan di layar.
 
@@ -30,7 +31,7 @@ export async function pilihanSewa(ex: Executor) {
     ex.select({
       id: alat.id, kode: alat.kode, jenis: jenisAlat.nama, pola: jenisAlat.pola, merek: alat.merek, tipe: alat.tipe, jumlah: alat.jumlah, status: alat.status, hourMeter: alat.hourMeter,
       tarif: jenisAlat.tarif, satuan: jenisAlat.tarifSatuan, minimum: jenisAlat.minPakai, denganOperator: jenisAlat.denganOperator, perlengkapan: jenisAlat.perlengkapan,
-    }).from(alat).innerJoin(jenisAlat, eq(jenisAlat.id, alat.jenisId)).where(and(gt(alat.jumlah, 0), sql`${alat.status} <> 'disiapkan'`)).orderBy(asc(alat.kode)),
+    }).from(alat).innerJoin(jenisAlat, eq(jenisAlat.id, alat.jenisId)).where(and(gt(alat.jumlah, 0), sql`${alat.status} <> 'disiapkan' AND NOT (${alat.status} = 'servis' AND ${alat.siapPakaiPada} IS NULL)`)).orderBy(asc(alat.kode)),
     ex.select({ id: kontak.id, nama: kontak.nama, alamat: kontak.alamat }).from(kontak).where(and(eq(kontak.divisi, 'SEWA'), inArray(kontak.tipe, ['pelanggan', 'keduanya']))).orderBy(asc(kontak.nama)),
     ex.select({ id: operatorAlat.id, nama: operatorAlat.nama }).from(operatorAlat).where(eq(operatorAlat.aktif, true)).orderBy(asc(operatorAlat.nama)),
     daftarProyek(ex, { hanyaAktif: true }),
@@ -78,14 +79,17 @@ export async function rincianKontrak(ex: Executor, id: string, lihatTarif: boole
   const fotoDari = (ref: string) => foto.filter((f) => f.refId === ref).map((f) => ({ id: f.id, jenis: f.jenis }));
   const masuk = (unitId: string) => isiSerah.filter((x) => x.su.kontrakUnitId === unitId && serah.find((s) => s.id === x.su.serahId)?.arah === 'masuk');
   const hari = hariIni();
+  const servis = k.status === 'dipesan' || k.status === 'berjalan' ? await keadaanServis(ex, { alatId: barisUnit.filter((x) => x.u.tunggal && (x.u.status === 'dipesan' || x.u.status === 'keluar')).map((x) => x.a.id) }) : [];
 
   const unit = barisUnit.map(({ u, a, jenis, operator, lisensiSampai }) => {
     const kembali = masuk(u.id);
     const { tarif, mobilisasi, demobilisasi, ...umum } = u;
+    const s = u.status === 'dipesan' || u.status === 'keluar' ? servis.find((x) => x.id === a.id) : undefined;
     return {
       ...umum, kode: a.kode, jenis: jenis.nama, pola: jenis.pola, merek: a.merek, tipe: a.tipe, noSeri: a.noSeri, tahun: a.tahun, statusAlat: a.status, hourMeter: a.hourMeter, kilometer: a.kilometer, operator, lisensiSampai,
       periksa: jenis.periksa.length ? jenis.periksa : PERIKSA_BAWAAN, sisa: u.jumlah - kembali.reduce((s, x) => s + x.su.jumlah, 0), belumInspeksi: kembali.some((x) => !x.su.inspeksiPada),
       timesheetHariIni: jam.some((t) => t.kontrakUnitId === u.id && t.tanggal === hari), terlambat: u.status === 'keluar' && u.selesai < hari,
+      servis: s?.jadwal.length ? { keadaan: s.keadaan, teks: s.jadwal.filter((j) => j.status === s.keadaan).map((j) => `${j.nama} ${j.teks}`).join(', ') } : null,
       ...(lihatTarif ? { tarif, mobilisasi, demobilisasi } : {}),
     };
   });
@@ -196,11 +200,26 @@ export async function pekerjaanSewa(ex: Executor, hak: HakSewa) {
       for (const u of periksa) kerja.push({ judul: 'Periksa alat kembali', isi: u.kode, href: bukaKontrak(u.id), genting: false });
     }
   }
+  if (hak.servis) {
+    const unit = await keadaanServis(ex);
+    const di = (u: (typeof unit)[number]) => (u.pelanggan ? `, di ${[u.pelanggan, u.tempat].filter(Boolean).join(', ')}` : '');
+    for (const u of unit.filter((x) => x.woId).slice(0, 10)) kerja.push({ judul: 'Selesaikan servis', isi: `${u.kode}, ${u.woNomor}${di(u)}`, href: `/servis/${u.woId}`, genting: false });
+    for (const keadaan of ['lewat', 'segera'] as const) {
+      for (const u of unit.filter((x) => !x.woId && x.keadaan === keadaan).slice(0, 10)) {
+        kerja.push({ judul: keadaan === 'lewat' ? 'Servis lewat' : 'Servis segera', isi: `${u.kode}, ${u.jadwal.filter((j) => j.status === keadaan).map((j) => `${j.nama} ${j.teks}`).join(', ')}${di(u)}`, href: '/servis', genting: keadaan === 'lewat' });
+      }
+    }
+    const meter = unit.filter((x) => x.meterLama || (x.keadaan === 'tanpa-meter' && x.pola === 'unit'));
+    if (meter.length) kerja.push({ judul: 'Isi meter alat', isi: meter.slice(0, 5).map((u) => u.kode).join(', '), href: '/servis', genting: false });
+  }
   if (hak.tarif) {
     const tawar = await ex.select({ id: kontrakSewa.id, no: kontrakSewa.noPenawaran, pelanggan: kontrakSewa.pelanggan, sampai: kontrakSewa.berlakuSampai }).from(kontrakSewa).where(eq(kontrakSewa.status, 'penawaran')).orderBy(asc(kontrakSewa.createdAt)).limit(5);
     for (const t of tawar) kerja.push({ judul: t.sampai && t.sampai < hari ? 'Penawaran lewat masa berlaku' : 'Penawaran menunggu jawaban', isi: `${t.no}, ${t.pelanggan}`, href: bukaKontrak(t.id), genting: false });
   }
   if (hak.uang) {
+    const servis = await ex.select({ id: perintahKerja.id, nomor: perintahKerja.nomor, kode: alat.kode, pelanggan: kontrakSewa.pelanggan }).from(perintahKerja).innerJoin(alat, eq(alat.id, perintahKerja.alatId)).innerJoin(kontrakUnit, eq(kontrakUnit.id, perintahKerja.kontrakUnitId)).innerJoin(kontrakSewa, eq(kontrakSewa.id, kontrakUnit.kontrakId))
+      .where(and(eq(kontrakSewa.status, 'berjalan'), eq(perintahKerja.status, 'selesai'), belumDitagih)).orderBy(asc(perintahKerja.selesai)).limit(10);
+    for (const s of servis) kerja.push({ judul: 'Tagih servis ke penyewa', isi: `${s.kode}, ${s.nomor}, ${s.pelanggan}`, href: `/servis/${s.id}`, genting: false });
     const tagihan = await ex.select({ id: kontrakSewa.id, no: kontrakSewa.noKontrak, pelanggan: kontrakSewa.pelanggan }).from(tagihanSewa).innerJoin(kontrakSewa, eq(kontrakSewa.id, tagihanSewa.kontrakId)).where(eq(tagihanSewa.status, 'rancangan')).orderBy(asc(tagihanSewa.sampai)).limit(10);
     for (const t of tagihan) kerja.push({ judul: 'Terbitkan tagihan sewa', isi: `${t.no}, ${t.pelanggan}`, href: bukaKontrak(t.id), genting: false });
     const titipan = await ex.select({ id: kontrakSewa.id, no: kontrakSewa.noKontrak, pelanggan: kontrakSewa.pelanggan }).from(kontrakSewa).where(and(eq(kontrakSewa.status, 'dipesan'), gt(kontrakSewa.deposit, 0),

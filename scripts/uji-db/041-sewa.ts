@@ -1,7 +1,7 @@
 // Transaksi sewa alat dari penawaran sampai titipan kembali. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/041-sewa.ts
 import { and, eq, sql } from 'drizzle-orm';
 import { alat, fakturPenjualan, inventory, kontak, kontrakSewa, kontrakUnit, masterCabang, pembelianAlatBaris, pengaturanPerusahaan, piutangMutasi, proyek, serahUnit, tagihanSewa } from '@/shared/lib/db/schema';
-import { ajukanPembelian, bukukanPembelian, lepasAlat, siapPakai, tambahDokumen, terimaAlat } from '@/shared/lib/alat';
+import { ajukanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat } from '@/shared/lib/alat';
 import { rincianUnit } from '@/shared/lib/alat-lihat';
 import { jatuhTempoKe } from '@/shared/lib/alat-hitung';
 import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
@@ -12,6 +12,7 @@ import { batalkanKontrak, gantiUnit, hariIni, laporSelesai, perpanjang, pindahLo
 import { daftarKontrak, daftarOperator, kalender, papanKirim, pekerjaanSewa, rekapTagihan, rincianKontrak, tagihanTerbit } from '@/shared/lib/sewa-lihat';
 import { batalkanAlat, buatJadwal, catatTimesheet, periksaKembali, serahKeluar, serahMasuk, tutupJadwal, type BarisSerah, type FotoSiap, type SerahInput, type TimesheetInput } from '@/shared/lib/sewa-serah';
 import { batalkanTagihan, batalkanTitipan, kejarTagihan, kembalikanTitipan, pakaiTitipan, saldoTitipan, simpanRancangan, terbitkanTagihan, terimaTitipan } from '@/shared/lib/sewa-tagihan';
+import { tambahDokumen } from '@/shared/lib/surat-alat';
 import { baris, cek, ditolak, jalankan, selesai, type Tx } from './alat';
 
 const bos: PelakuSewa = { nama: 'Bos', username: 'bos', pimpinan: true, lihatModal: true };
@@ -38,7 +39,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
     await tx.insert(masterCabang).values({ namaCabang: 'Pusat', kodeCabang: 'PST', tipe: 'PUSAT', divisi: 'ALL' } as typeof masterCabang.$inferInsert).onConflictDoNothing();
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const [pl] = await tx.insert(kontak).values({ nama: 'PT Bangun', tipe: 'pelanggan', divisi: 'SEWA', alamat: 'Jl. Kantor 1' }).returning();
@@ -186,7 +187,7 @@ async function utama() {
       await ditolak(sp, 'hour meter mundur ditolak', 'tidak boleh mundur', (x) => serahKeluar(x, k.id, keluar({}, { hourMeter: 999 }), gudang));
       await sp.update(alat).set({ status: 'servis' }).where(eq(alat.id, exc1));
       await ditolak(sp, 'alat servis ditolak walau pimpinan', 'sedang servis', (x) => serahKeluar(x, k.id, keluar({ izin: 'paksa' }), bos));
-      await siapPakai(sp, exc1, kini, bos);
+      await sp.update(alat).set({ status: 'tersedia' }).where(eq(alat.id, exc1));
       await serahKeluar(sp, k.id, keluar(), gudang);
       const a = await unit(exc1, sp);
       cek('keluar: status disewa, pindai tercatat, kontrak berjalan', a.status === 'disewa' && (await rincianKontrak(sp, k.id, false))!.status === 'berjalan' && Number((await baris<{ n: string }>(sp, sql`SELECT COUNT(*) AS n FROM pindai_alat WHERE alat_id = ${exc1}`))[0].n) === 1);
@@ -361,7 +362,7 @@ async function utama() {
       await tugas(sp, k2.unit[0], null);
       await tugas(sp, k.unit[0], andi);
       cek('operator ditetapkan setelah disetujui tanpa adendum', (await rincianKontrak(sp, k.id, true))!.unit.some((x) => x.operator === 'Andi') && (await rincianKontrak(sp, k.id, true))!.adendum.length === 0);
-      const semua = { tarif: true, lapangan: true, uang: true, pimpinan: true, ganti: true, operator: true, kirim: true }, tidak = { tarif: false, lapangan: false, uang: false, pimpinan: false, ganti: false, operator: false, kirim: false };
+      const semua = { tarif: true, lapangan: true, uang: true, pimpinan: true, ganti: true, operator: true, kirim: true, servis: false }, tidak = { tarif: false, lapangan: false, uang: false, pimpinan: false, ganti: false, operator: false, kirim: false, servis: false };
       const judul = async (hak: typeof semua) => (await pekerjaanSewa(sp, hak)).map((x) => x.judul);
       cek('titipan yang belum diterima muncul di Finance', (await judul({ ...tidak, uang: true })).join() === 'Terima uang titipan', await judul({ ...tidak, uang: true }));
       await terimaTitipan(sp, k.id, { jenis: 'deposit', jumlah: 1e6, metode: 'transfer', tanggal: kini }, bos);
@@ -509,7 +510,7 @@ async function utama() {
     await ditolak(tx, 'truk bentrok ditolak', 'sudah dijadwalkan', (x) => buatJadwal(x, j('B  1234 XX', '10:00', '12:00'), gudang));
     await buatJadwal(tx, j('B 1234 XX', '11:00', '12:00'), gudang);
     const papan = await papanKirim(tx, hari);
-    cek('expedisi hanya melihat perjalanan', (await pekerjaanSewa(tx, { tarif: false, lapangan: false, uang: false, pimpinan: false, ganti: false, operator: false, kirim: true })).every((x) => x.judul === 'Kirim' && x.href === '/jadwal-kirim'));
+    cek('expedisi hanya melihat perjalanan', (await pekerjaanSewa(tx, { tarif: false, lapangan: false, uang: false, pimpinan: false, ganti: false, operator: false, kirim: true, servis: false })).every((x) => x.judul === 'Kirim' && x.href === '/jadwal-kirim'));
     cek('papan harian: dua perjalanan, truk tanpa ganda', papan.jadwal.length === 2 && papan.truk.length === 1 && (await papanKirim(tx, h(1))).jadwal.length === 0, papan.truk);
     await ditolak(tx, 'selesai tanpa foto ditolak', 'Foto bukti', (x) => tutupJadwal(x, papan.jadwal[0].id, { batal: false, penerima: 'Budi', foto: [] }, gudang));
     await tutupJadwal(tx, papan.jadwal[0].id, { batal: false, penerima: 'Budi', foto: [titik] }, gudang);

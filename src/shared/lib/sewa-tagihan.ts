@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { alat, fakturPenjualan, jurnalBaris, kontak, kontrakSewa, kontrakUnit, serahTerima, serahUnit, tagihanSewa, tagihanSewaBaris, temuanSewa, timesheetSewa, titipanSewa } from '@/shared/lib/db/schema';
+import { alat, fakturPenjualan, jurnalBaris, kontak, kontrakSewa, kontrakUnit, perintahKerja, serahTerima, serahUnit, tagihanSewa, tagihanSewaBaris, temuanSewa, timesheetSewa, titipanSewa } from '@/shared/lib/db/schema';
 import { rupiah, tanggalSah, wajibMetode, wajibRupiah, wajibTanggal, type Executor, type Tx } from '@/shared/lib/alat';
 import { jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
 import { AKUN, akunKas, balikJurnal, balikSatuJurnal, penerimaKas, posting } from '@/shared/lib/jurnal';
@@ -44,10 +44,12 @@ async function muatHitung(ex: Executor, kontrakId: string) {
     .from(timesheetSewa).where(inArray(timesheetSewa.kontrakUnitId, id)) : [];
   const temuan = kembali.length ? await ex.select({ serah: temuanSewa.serahUnitId, uraian: temuanSewa.uraian, golongan: temuanSewa.golongan, biaya: temuanSewa.biaya })
     .from(temuanSewa).where(and(inArray(temuanSewa.serahUnitId, kembali.map((x) => x.id)), sql`${temuanSewa.biaya} > 0`)) : [];
+  const servis = id.length ? await ex.select({ unit: perintahKerja.kontrakUnitId, nomor: perintahKerja.nomor, keluhan: perintahKerja.keluhan, biaya: perintahKerja.ditagih }).from(perintahKerja)
+    .where(and(inArray(perintahKerja.kontrakUnitId, id), sql`${perintahKerja.ditagih} > 0`)).orderBy(asc(perintahKerja.createdAt)) : [];
   const ditagih = await ex.select({ unit: tagihanSewaBaris.kontrakUnitId, jenis: tagihanSewaBaris.jenis, total: sql<number>`SUM(${tagihanSewaBaris.total})::float8`, qty: sql<number>`SUM(${tagihanSewaBaris.qty})::float8`, sampai: sql<string>`MAX(${tagihanSewa.sampai})::text` })
     .from(tagihanSewaBaris).innerJoin(tagihanSewa, eq(tagihanSewa.id, tagihanSewaBaris.tagihanId))
     .where(and(eq(tagihanSewa.kontrakId, kontrakId), eq(tagihanSewa.status, 'terbit'), eq(tagihanSewaBaris.manual, false))).groupBy(tagihanSewaBaris.kontrakUnitId, tagihanSewaBaris.jenis);
-  return { k, unit, serah, kembali, jam, temuan, ditagih };
+  return { k, unit, serah, kembali, jam, temuan, servis, ditagih };
 }
 type DataHitung = Awaited<ReturnType<typeof muatHitung>>;
 
@@ -94,8 +96,10 @@ function barisOtomatis(d: DataHitung, sampai: string, akhir: boolean): BarisTagi
     if (u.status === 'kembali' && !lalu(u.id, 'demobilisasi').total) tambah(u.id, 'demobilisasi', `Demobilisasi ${kode}`, u.demobilisasi);
     const milik = d.temuan.filter((t) => d.kembali.some((x) => x.id === t.serah && x.unit === u.id));
     for (const [golongan, jenis, judul] of [['baru', 'ganti', 'Ganti rugi kerusakan'], ['hilang', 'hilang', 'Ganti rugi kehilangan']] as const) {
-      const t = milik.filter((x) => x.golongan === golongan);
-      tambah(u.id, jenis, `${judul} ${kode}: ${t.map((x) => x.uraian).join(', ')}`, t.reduce((s, x) => s + x.biaya, 0) - lalu(u.id, jenis).total);
+      const servis = golongan === 'baru' ? d.servis.filter((x) => x.unit === u.id).map((x) => ({ uraian: x.keluhan ? `${x.keluhan} (${x.nomor})` : x.nomor, biaya: x.biaya })) : [];
+      const t = [...milik.filter((x) => x.golongan === golongan), ...servis];
+      // Yang sudah terbit disebut lagi di uraian, jadi jelaskan bahwa nilainya hanya tambahannya
+      tambah(u.id, jenis, `${lalu(u.id, jenis).total > 0 ? `Tambahan ${judul.toLowerCase()}` : judul} ${kode}: ${t.map((x) => x.uraian).join(', ')}`, t.reduce((s, x) => s + x.biaya, 0) - lalu(u.id, jenis).total);
     }
     // Alat yang baru kita antar sesudah tanggal selesai tidak dihitung terlambat sejak tanggal itu
     telat = Math.max(telat, hariAntara(u.keluarPada > k.selesai ? u.keluarPada : k.selesai, batas) - 1);
@@ -123,6 +127,9 @@ export async function isiRancangan(ex: Executor, t: { id: string; kontrakId: str
 }
 
 // ---------- Rancangan ----------
+
+/** Servis yang ditanggung penyewa tetapi nilainya belum diputuskan Finance. Kerusakan dari pemeriksaan sudah ditagih lewat berita acaranya. */
+export const belumDitagih = and(eq(perintahKerja.penanggung, 'penyewa'), eq(perintahKerja.dariInspeksi, false), ne(perintahKerja.status, 'batal'), eq(perintahKerja.ditagih, 0));
 
 /** Semua alat sudah kembali dan diperiksa. */
 const tuntas = (d: DataHitung) => d.unit.some((x) => x.u.status === 'kembali') && d.unit.every((x) => ['kembali', 'batal'].includes(x.u.status)) && d.kembali.every((x) => x.inspeksi);
@@ -162,6 +169,8 @@ export async function siapkanAkhir(tx: Tx, kontrakId: string, oleh: string) {
   }
   if (ada) await tx.delete(tagihanSewa).where(eq(tagihanSewa.id, ada.id));
   if (jamKurang(d, terbit).length) return; // menunggu timesheet; tanpa ini jamnya tidak pernah tertagih
+  const [servis] = await tx.select({ id: perintahKerja.id }).from(perintahKerja).innerJoin(kontrakUnit, eq(kontrakUnit.id, perintahKerja.kontrakUnitId)).where(and(eq(kontrakUnit.kontrakId, kontrakId), belumDitagih)).limit(1);
+  if (servis) return; // nota bengkel sering menyusul
   const s = await saldoTitipan(tx, kontrakId);
   if (s.deposit + s.dimuka === 0) await tx.update(kontrakSewa).set({ status: 'selesai' }).where(eq(kontrakSewa.id, kontrakId));
 }

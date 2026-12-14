@@ -10,9 +10,10 @@ import { formatRupiah } from '@/shared/lib/utils';
 import { pilihanBarang, type Katalog } from '@/views/material/bersama';
 import { Centang, IsianLain, TombolHapus } from '@/views/sewa/potongan';
 
+interface Jadwal { id: string; nama: string; tiapJam: number | null; tiapKm: number | null; tiapHari: number | null }
 interface Sewa { tarifSatuan: string; denganOperator: boolean; periksa: string[] }
-interface Jenis extends Sewa { tarif: number | null; minPakai: number; perlengkapan: Perlengkapan[]; id: number; nama: string; awalan: string; pola: string; umurBulan: number | null; wajibK3: boolean; wajibLisensi: boolean }
-interface Isi extends Sewa { tarif: string; minPakai: string; perlengkapan: { nama: string; jumlah: string; sku: string | null }[]; id: number | null; nama: string; awalan: string; pola: string; umurBulan: string; wajibK3: boolean; wajibLisensi: boolean }
+interface Jenis extends Sewa { jadwal: Jadwal[]; tarif: number | null; minPakai: number; perlengkapan: Perlengkapan[]; id: number; nama: string; awalan: string; pola: string; umurBulan: number | null; wajibK3: boolean; wajibLisensi: boolean }
+interface Isi extends Sewa { jadwal: { id: string | null; nama: string; tiapJam: string; tiapKm: string; tiapHari: string }[]; tarif: string; minPakai: string; perlengkapan: { nama: string; jumlah: string; sku: string | null }[]; id: number | null; nama: string; awalan: string; pola: string; umurBulan: string; wajibK3: boolean; wajibLisensi: boolean }
 
 export default function Templat() {
   const { beri, tampil } = usePesan();
@@ -42,15 +43,15 @@ export default function Templat() {
     <div className="space-y-4">
       {tampil}
       <HeaderHalaman judul="Templat Jenis Alat" sub="Isian bawaan saat alat baru diterima." />
-      <button type="button" onClick={() => setF({ id: null, nama: '', awalan: '', pola: 'unit', umurBulan: '', wajibK3: false, wajibLisensi: false, tarif: '', tarifSatuan: 'hari', minPakai: '', denganOperator: false, periksa: PERIKSA_BAWAAN, perlengkapan: [] })} className={tombolUtama}>Tambah jenis</button>
+      <button type="button" onClick={() => setF({ id: null, nama: '', awalan: '', pola: 'unit', umurBulan: '', wajibK3: false, wajibLisensi: false, tarif: '', tarifSatuan: 'hari', minPakai: '', denganOperator: false, periksa: PERIKSA_BAWAAN, perlengkapan: [], jadwal: [] })} className={tombolUtama}>Tambah jenis</button>
       {data.jenis.length === 0 && <Kosong>Belum ada jenis alat.</Kosong>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.jenis.map((j) => (
           <article key={j.id} className={`${kartu} space-y-2`}>
             <p className="text-sm"><span className="block font-black text-slate-900">{j.nama}</span><span className="text-slate-600">Kode {j.awalan}-001, {j.pola === 'unit' ? 'dicatat per unit' : 'dicatat per jumlah'}{j.umurBulan ? `, umur ${j.umurBulan} bulan` : ''}{j.tarif ? `. Sewa ${formatRupiah(j.tarif)} ${SATUAN_TARIF[j.tarifSatuan as SatuanTarif]}` : ''}</span></p>
-            <div className="flex flex-wrap gap-1">{j.wajibK3 && <Lencana warna="biru">Wajib surat K3</Lencana>}{j.wajibLisensi && <Lencana warna="biru">Operator wajib lisensi</Lencana>}</div>
+            <div className="flex flex-wrap gap-1">{j.wajibK3 && <Lencana warna="biru">Wajib surat K3</Lencana>}{j.wajibLisensi && <Lencana warna="biru">Operator wajib lisensi</Lencana>}{j.jadwal.length > 0 && <Lencana warna="abu">{j.jadwal.length} jadwal servis</Lencana>}</div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setF({ ...j, umurBulan: String(j.umurBulan ?? ''), tarif: j.tarif ? String(j.tarif) : '', minPakai: j.minPakai ? String(j.minPakai) : '', periksa: j.periksa.length || j.pola === 'jumlah' ? j.periksa : PERIKSA_BAWAAN, perlengkapan: j.perlengkapan.map((p) => ({ nama: p.nama, jumlah: String(p.jumlah), sku: p.sku ?? null })) })} className={tombolKedua}>Ubah</button>
+              <button type="button" onClick={() => setF({ ...j, umurBulan: String(j.umurBulan ?? ''), tarif: j.tarif ? String(j.tarif) : '', minPakai: j.minPakai ? String(j.minPakai) : '', periksa: j.periksa.length || j.pola === 'jumlah' ? j.periksa : PERIKSA_BAWAAN, perlengkapan: j.perlengkapan.map((p) => ({ nama: p.nama, jumlah: String(p.jumlah), sku: p.sku ?? null })), jadwal: j.jadwal.map((x) => ({ id: x.id, nama: x.nama, tiapJam: String(x.tiapJam ?? ''), tiapKm: String(x.tiapKm ?? ''), tiapHari: String(x.tiapHari ?? '') })) })} className={tombolKedua}>Ubah</button>
               <button type="button" disabled={sibuk} onClick={() => confirm(`Hapus jenis ${j.nama}?`) && void simpan({ id: j.id }, `${j.nama} dihapus`, 'DELETE')} className="h-11 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-50">Hapus</button>
             </div>
           </article>
@@ -87,6 +88,23 @@ export default function Templat() {
             <label className="block text-xs font-bold text-slate-700">Yang diperiksa saat keluar dan kembali, satu per baris
               <textarea rows={6} value={f.periksa.join('\n')} onChange={(e) => setF({ ...f, periksa: e.target.value.split('\n') })} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-200" />
             </label>
+          </IsianLain>
+          <IsianLain judul={`Jadwal servis (${f.jadwal.length})`}>
+            <p className="text-sm text-slate-700">Isi salah satu atau lebih. Yang lebih dulu tercapai yang diingatkan.</p>
+            {f.jadwal.map((x, i) => {
+              const ubah = (isi: Partial<typeof x>) => setF({ ...f, jadwal: f.jadwal.map((y, j) => (j === i ? { ...y, ...isi } : y)) });
+              return (
+                <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-3">
+                  <div className="flex items-end gap-2"><div className="min-w-0 flex-1"><Isian nama="Nama servis" wajib nilai={x.nama} ubah={(v) => ubah({ nama: v })} petunjuk="Contoh: Ganti oli" /></div><TombolHapus nama={x.nama || 'jadwal servis'} hapus={() => setF({ ...f, jadwal: f.jadwal.filter((_, j) => j !== i) })} /></div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {f.pola === 'unit' && <Isian nama="Tiap jam" jenis="number" min={1} nilai={x.tiapJam} ubah={(v) => ubah({ tiapJam: v })} />}
+                    {f.pola === 'unit' && <Isian nama="Tiap km" jenis="number" min={1} nilai={x.tiapKm} ubah={(v) => ubah({ tiapKm: v })} />}
+                    <Isian nama="Tiap hari" jenis="number" min={1} nilai={x.tiapHari} ubah={(v) => ubah({ tiapHari: v })} />
+                  </div>
+                </div>
+              );
+            })}
+            <button type="button" onClick={() => setF({ ...f, jadwal: [...f.jadwal, { id: null, nama: '', tiapJam: '', tiapKm: '', tiapHari: '' }] })} className={tombolKedua}>Tambah jadwal servis</button>
           </IsianLain>
           {sakelar('wajibK3', 'Wajib surat K3')}
           {sakelar('wajibLisensi', 'Operator wajib lisensi')}

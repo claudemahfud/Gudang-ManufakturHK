@@ -2,7 +2,9 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alat, dokumenAlat, jenisAlat, jurnal, pembelianAlat, pembelianAlatBaris, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
 import type { Executor } from '@/shared/lib/alat';
 import { riwayatPindai } from '@/shared/lib/pindai';
+import { riwayatAlat } from '@/shared/lib/servis-lihat';
 import { pendapatanAlat } from '@/shared/lib/sewa-lihat';
+import { SURAT_TERBARU } from '@/shared/lib/surat-alat';
 
 // Bacaan Alat. Harga beli, nilai buku, dan hutang hanya dikirim bila `lihatHarga`; disaring di server, bukan di layar.
 
@@ -19,18 +21,17 @@ export async function daftarUnit(ex: Executor, lihatHarga: boolean) {
   return ex.select({ ...kolomUnit, ...kolomHarga }).from(alat).innerJoin(jenisAlat, eq(jenisAlat.id, alat.jenisId)).orderBy(asc(alat.kode));
 }
 
+/** Surat yang masih dipakai; yang sudah diperpanjang hanya tampil di kartu alatnya. */
 export const daftarDokumen = (ex: Executor) =>
   ex.select({ id: dokumenAlat.id, kode: alat.kode, jenisAlat: jenisAlat.nama, jenis: dokumenAlat.jenis, nomor: dokumenAlat.nomor, berlakuSampai: dokumenAlat.berlakuSampai })
     .from(dokumenAlat).innerJoin(alat, eq(alat.id, dokumenAlat.alatId)).innerJoin(jenisAlat, eq(jenisAlat.id, alat.jenisId))
-    .where(sql`${alat.jumlah} > 0`).orderBy(sql`${dokumenAlat.berlakuSampai} ASC NULLS LAST`, asc(alat.kode));
+    .where(and(sql`${alat.jumlah} > 0`, SURAT_TERBARU)).orderBy(sql`${dokumenAlat.berlakuSampai} ASC NULLS LAST`, asc(alat.kode));
 
 export async function rincianUnit(ex: Executor, kode: string, lihatHarga: boolean) {
   const [u] = await ex.select({ ...kolomUnit, ...kolomHarga, barisId: alat.barisId }).from(alat).innerJoin(jenisAlat, eq(jenisAlat.id, alat.jenisId)).where(eq(alat.kode, kode)).limit(1);
   if (!u) return null;
   const { perolehan, nilaiSisa, akumulasi, umurBulan, sisaBulan, barisId, ...umum } = u;
-  const dokumen = await ex.select({ id: dokumenAlat.id, jenis: dokumenAlat.jenis, nomor: dokumenAlat.nomor, berlakuSampai: dokumenAlat.berlakuSampai })
-    .from(dokumenAlat).where(eq(dokumenAlat.alatId, u.id)).orderBy(asc(dokumenAlat.berlakuSampai));
-  const dasar = { ...umum, dokumen, riwayat: await riwayatPindai(ex, u.id) };
+  const dasar = { ...umum, ...(await riwayatAlat(ex, u.id, lihatHarga)), riwayat: await riwayatPindai(ex, u.id) };
   if (!lihatHarga) return dasar;
   const [beli] = await ex.select({ nomor: pembelianAlat.nomor, penjual: pembelianAlat.penjual, tanggal: pembelianAlat.tanggal, id: pembelianAlat.id })
     .from(pembelianAlatBaris).innerJoin(pembelianAlat, eq(pembelianAlat.id, pembelianAlatBaris.pembelianId)).where(eq(pembelianAlatBaris.id, barisId)).limit(1);

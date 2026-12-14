@@ -66,6 +66,7 @@ export const ROUTES = {
   SEWA: '/sewa',
   JADWAL_KIRIM: '/jadwal-kirim',
   ALAT: '/alat',
+  SERVIS: '/servis',
   RAK: '/rak',
   TEMPLAT: '/templat',
   PINDAI: '/pindai',

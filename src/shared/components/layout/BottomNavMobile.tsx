@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useJalur } from '@/shared/lib/tenant-klien';
-import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Construction, LayoutDashboard, Menu, QrCode, Truck } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Boxes, ClipboardList, Construction, LayoutDashboard, Menu, QrCode, Truck, Wrench } from 'lucide-react';
 import { ROUTES } from '@/router/routes';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { ruteSewaDiizinkan } from '@/shared/lib/mode';
@@ -32,6 +32,7 @@ const ITEMS_SEWA = [
   { label: 'Sewa', href: ROUTES.SEWA, ikon: ClipboardList },
   { label: 'Pindai QR', href: ROUTES.PINDAI, ikon: QrCode },
 ] as const;
+const ITEMS_MEKANIK = [ITEMS_SEWA[0], { label: 'Servis', href: ROUTES.SERVIS, ikon: Wrench }, ITEMS_SEWA[1], ITEMS_SEWA[3]] as const;
 const ITEMS_EXPEDISI = [ITEMS_SEWA[0], { label: 'Kirim', href: ROUTES.JADWAL_KIRIM, ikon: Truck }, ITEMS_SEWA[3]] as const;
 
 /**
@@ -41,7 +42,7 @@ const ITEMS_EXPEDISI = [ITEMS_SEWA[0], { label: 'Kirim', href: ROUTES.JADWAL_KIR
 export default function BottomNavMobile({ onOpenMenu, role }: BottomNavMobileProps) {
   const pathname = useJalur();
   const { isUmkm, isSewa } = useDivision();
-  const items = isSewa ? (ruteSewaDiizinkan(ROUTES.SEWA, role) || !ruteSewaDiizinkan(ROUTES.JADWAL_KIRIM, role) ? ITEMS_SEWA : ITEMS_EXPEDISI).filter((i) => ruteSewaDiizinkan(i.href, role)) : isUmkm ? ITEMS_UMKM : ITEMS;
+  const items = isSewa ? (ruteSewaDiizinkan(ROUTES.SEWA, role) ? ITEMS_SEWA : ruteSewaDiizinkan(ROUTES.JADWAL_KIRIM, role) ? ITEMS_EXPEDISI : ITEMS_MEKANIK).filter((i) => ruteSewaDiizinkan(i.href, role)) : isUmkm ? ITEMS_UMKM : ITEMS;
 
   return (
     <nav

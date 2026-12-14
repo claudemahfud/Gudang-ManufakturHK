@@ -103,6 +103,10 @@ keluar.push(jenis[0]);
 const sewa = readFileSync('supabase/migrations/041_sewa.sql', 'utf8').replace(/\r/g, '').match(/^UPDATE jenis_alat .*;$/m);
 if (!sewa) throw new Error('Isian awal sewa tidak ditemukan di migrasi 041');
 keluar.push(sewa[0]);
+// Jadwal servis bawaan (sama dengan migrasi 042)
+const servis = readFileSync('supabase/migrations/042_servis.sql', 'utf8').replace(/\r/g, '').match(/^INSERT INTO jadwal_servis .*;$/m);
+if (!servis) throw new Error('Jadwal servis bawaan tidak ditemukan di migrasi 042');
+keluar.push(servis[0]);
 
 writeFileSync('supabase/skema-dasar.sql', keluar.join('\n') + '\n');
 console.log(`skema-dasar.sql: ${tabel.length} tabel, ${akun.length} akun, sampai migrasi ${sampai}`);

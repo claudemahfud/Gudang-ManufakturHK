@@ -9,16 +9,19 @@ import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { formatRupiah, formatTanggal, formatTanggalWaktu } from '@/shared/lib/utils';
 import { KEJADIAN, tempatCatatan, type Catatan } from '@/views/pindai/Pindai';
 import { Formulir, Galat, hariIni, Isian, IsianRupiah, kartu, kirim, Pilihan, StatusUnit, tombolKedua, tombolUtama, useMuat, usePesan } from '@/views/sewa/bersama';
+import type { RiwayatAlat } from '@/shared/lib/servis-lihat';
+import { IsianLain, type Kiriman } from '@/views/sewa/potongan';
 import { MasaBerlaku } from './Alat';
+import ServisAlat from './ServisAlat';
 
-interface DataUnit {
+export interface DataUnit extends Kiriman<RiwayatAlat> {
   kode: string; jenis: string; pola: string; wajibK3: boolean; merek: string; tipe: string; noSeri: string | null; noMesin: string | null; tahun: number | null; kondisi: string; jumlah: number;
   siapPakaiPada: string | null; hourMeter: number | null; kilometer: number | null; lokasiKode: string | null; status: string;
-  dokumen: { id: string; jenis: string; nomor: string; berlakuSampai: string | null }[]; riwayat: Catatan[];
+  riwayat: Catatan[];
   perolehan?: number; akumulasi?: number; nilaiSisa?: number; umurBulan?: number; sisaBulan?: number; modalKembali?: number;
   pembelian?: { nomor: string; penjual: string; tanggal: string }; pinjaman?: { pemberi: string; jaminan: string | null; status: string; sisaPokok: number } | null;
   catatan?: { tanggal: string; keterangan: string }[];
-  hak: { harga: boolean; siap: boolean; dokumen: boolean; lepas: boolean; izin: boolean };
+  hak: { uang: boolean; kerja: boolean; catat: boolean; lepas: boolean; izin: boolean };
 }
 const Rinci = ({ nama, isi }: { nama: string; isi: React.ReactNode }) => (isi === null || isi === undefined || isi === '' ? null : <div className="flex justify-between gap-3 py-2 text-sm"><dt className="text-slate-600">{nama}</dt><dd className="text-right font-bold tabular-nums text-slate-900">{isi}</dd></div>);
 
@@ -47,7 +50,7 @@ export default function KartuAlat({ kode }: { kode: string }) {
   };
   const kirimDialog = () => {
     if (dialog === 'siap') return simpan({ aksi: 'siap', tanggal: f.tanggal }, `${u.kode} siap dipakai`);
-    if (dialog === 'dokumen') return simpan({ aksi: 'dokumen', jenis: f.jenis, nomor: f.nomor, berlakuSampai: f.berlakuSampai || null }, 'Surat tersimpan');
+    if (dialog === 'dokumen') return simpan({ aksi: 'dokumen', ...f }, 'Surat tersimpan');
     return simpan({ aksi: 'lepas', cara: f.cara, jumlah: Number(f.jumlah), hargaJual: Number(f.hargaJual) || 0, metode: f.metode, tanggal: f.tanggal, izin: f.izin || null }, `${u.kode} dicatat`);
   };
 
@@ -57,9 +60,9 @@ export default function KartuAlat({ kode }: { kode: string }) {
       <Link href="/alat" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-800 underline">Semua alat</Link>
       <HeaderHalaman judul={u.kode} sub={[u.jenis, u.merek, u.tipe].filter(Boolean).join(' ')} />
       <div className="flex flex-wrap items-center gap-2">
-        {u.status === 'disiapkan' && u.hak.siap && <button type="button" onClick={() => buka('siap', { tanggal: hariIni() })} className={tombolUtama}>Siap dipakai</button>}
-        {u.status === 'servis' && u.hak.siap && <button type="button" disabled={sibuk} onClick={() => confirm(`Servis ${u.kode} sudah selesai?`) && void simpan({ aksi: 'siap', tanggal: hariIni() }, `${u.kode} tersedia lagi`)} className={tombolUtama}>Selesai servis</button>}
-        {ada && <Link href={`/pindai/${u.kode}`} className={`${u.status === 'disiapkan' && u.hak.siap ? tombolKedua : tombolUtama} inline-flex items-center`}>Catat tempat</Link>}
+        {u.status === 'disiapkan' && u.hak.kerja && <button type="button" onClick={() => buka('siap', { tanggal: hariIni() })} className={tombolUtama}>Siap dipakai</button>}
+        {u.status === 'servis' && u.servis.keadaan?.woId && <Link href={`/servis/${u.servis.keadaan.woId}`} className={`${tombolUtama} inline-flex items-center`}>{u.hak.kerja ? 'Selesaikan servis' : 'Lihat servis'}</Link>}
+        {ada && <Link href={`/pindai/${u.kode}`} className={`${(u.status === 'disiapkan' && u.hak.kerja) || u.status === 'servis' ? tombolKedua : tombolUtama} inline-flex items-center`}>Catat tempat</Link>}
         {ada && <button type="button" onClick={() => setLabel([{ kode: u.kode, teks: [u.jenis, u.merek, u.tipe].filter(Boolean).join(' ') }])} className={tombolKedua}>Cetak label</button>}
         {ada && u.hak.lepas && <button type="button" onClick={() => buka('lepas', { cara: 'dijual', jumlah: String(u.jumlah), hargaJual: '', metode: 'transfer', tanggal: hariIni(), izin: '' })} className="h-11 rounded-xl px-3 text-sm font-bold text-red-700 hover:bg-red-50">Jual, rusak, atau hilang</button>}
       </div>
@@ -72,7 +75,7 @@ export default function KartuAlat({ kode }: { kode: string }) {
         <Rinci nama="Nomor seri" isi={u.noSeri} />
         <Rinci nama="Nomor mesin" isi={u.noMesin} />
         <Rinci nama="Tahun" isi={u.tahun} />
-        <Rinci nama="Hour meter" isi={u.hourMeter?.toLocaleString('id-ID')} />
+        <Rinci nama="Hour meter" isi={(u.servis.keadaan?.meter ?? u.hourMeter)?.toLocaleString('id-ID')} />
         <Rinci nama="Kilometer" isi={u.kilometer?.toLocaleString('id-ID')} />
         <Rinci nama="Siap pakai sejak" isi={u.siapPakaiPada && formatTanggal(u.siapPakaiPada)} />
       </dl>
@@ -97,14 +100,17 @@ export default function KartuAlat({ kode }: { kode: string }) {
         </section>
       )}
 
+      <ServisAlat u={u} url={url} beri={beri} muat={muat} />
+
       <section aria-label="Surat alat" className={`${kartu} space-y-2`}>
-        <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-black text-slate-900">Surat alat</h2>{u.hak.dokumen && ada && <button type="button" onClick={() => buka('dokumen', { jenis: '', nomor: '', berlakuSampai: '' })} className={tombolKedua}>Tambah surat</button>}</div>
+        <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-black text-slate-900">Surat alat</h2>{u.hak.catat && ada && <button type="button" onClick={() => buka('dokumen', { jenis: '', nomor: '', berlakuSampai: '', mulai: '', penerbit: '', cakupan: '', biaya: '', metode: 'transfer', dibayarPada: hariIni() })} className={tombolKedua}>Tambah surat</button>}</div>
         {u.wajibK3 && !u.dokumen.length && <p className="text-sm font-semibold text-amber-900">Jenis alat ini wajib punya surat K3, tetapi belum ada yang dicatat.</p>}
         {!u.dokumen.length && !u.wajibK3 && <p className="text-sm text-slate-600">Belum ada surat.</p>}
         {u.dokumen.map((d) => (
           <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-sm">
-            <p><span className="block font-bold text-slate-900">{d.jenis}</span><span className="text-slate-600">{d.nomor && `No. ${d.nomor}`}{d.berlakuSampai && ` sampai ${formatTanggal(d.berlakuSampai)}`}</span></p>
-            <div className="flex items-center gap-1"><MasaBerlaku sampai={d.berlakuSampai} />{u.hak.dokumen && <button type="button" disabled={sibuk} aria-label={`Hapus ${d.jenis}`} onClick={() => confirm(`Hapus ${d.jenis}?`) && void simpan({ aksi: 'hapus-dokumen', id: d.id }, 'Surat dihapus')} className="h-11 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">Hapus</button>}</div>
+            <p><span className="block font-bold text-slate-900">{d.jenis}</span><span className="text-slate-600">{[d.penerbit, d.nomor && `No. ${d.nomor}`, d.berlakuSampai && `sampai ${formatTanggal(d.berlakuSampai)}`, d.cakupan].filter(Boolean).join(', ')}</span>
+              {!!d.biaya && <span className="block text-slate-600">{formatRupiah(d.biaya)}{(d.bulan ?? 0) > 1 && `, sudah dibebankan ${d.terbeban} dari ${d.bulan} bulan`}</span>}</p>
+            <div className="flex items-center gap-1"><MasaBerlaku sampai={d.berlakuSampai} />{u.hak.catat && (!d.berbiaya || u.hak.uang) && <button type="button" disabled={sibuk} aria-label={`Hapus ${d.jenis}`} onClick={() => confirm(`Hapus ${d.jenis}?${d.berbiaya ? ' Pembayarannya ikut dibatalkan.' : ''}`) && void simpan({ aksi: 'hapus-dokumen', id: d.id }, 'Surat dihapus')} className="h-11 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">Hapus</button>}</div>
           </div>
         ))}
       </section>
@@ -131,6 +137,13 @@ export default function KartuAlat({ kode }: { kode: string }) {
               <datalist id="nama-surat">{['Surat K3', 'STNK', 'KIR', 'Asuransi', 'BPKB'].map((s) => <option key={s} value={s} />)}</datalist>
               <Isian nama="Nomor (boleh kosong)" nilai={f.nomor} ubah={isi('nomor')} />
               <Isian nama="Berlaku sampai (boleh kosong)" nilai={f.berlakuSampai} ubah={isi('berlakuSampai')} jenis="date" />
+              {u.hak.uang && <IsianRupiah nama="Biaya (boleh kosong)" nilai={f.biaya} ubah={isi('biaya')} bantuan="Biaya untuk beberapa bulan dibebankan sedikit demi sedikit tiap bulan" />}
+              {u.hak.uang && Number(f.biaya) > 0 && <div className="grid grid-cols-2 gap-3"><Pilihan nama="Dibayar dari" nilai={f.metode} ubah={isi('metode')} opsi={[['transfer', 'Bank'], ['tunai', 'Tunai']]} /><Isian nama="Tanggal bayar" nilai={f.dibayarPada} ubah={isi('dibayarPada')} jenis="date" maks={hariIni()} wajib /></div>}
+              <IsianLain>
+                <Isian nama="Mulai berlaku" nilai={f.mulai} ubah={isi('mulai')} jenis="date" />
+                <Isian nama="Penerbit" nilai={f.penerbit} ubah={isi('penerbit')} petunjuk="Contoh: nama perusahaan asuransi" />
+                <Isian nama="Yang ditanggung" nilai={f.cakupan} ubah={isi('cakupan')} petunjuk="Contoh: rusak total dan hilang" />
+              </IsianLain>
             </>
           )}
           {dialog === 'lepas' && (

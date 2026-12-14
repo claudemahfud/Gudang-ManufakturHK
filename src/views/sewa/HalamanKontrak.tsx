@@ -116,6 +116,7 @@ export default function HalamanKontrak({ id }: { id: string }) {
                 {u.tarif !== undefined && `, ${formatRupiah(u.tarif)} ${SATUAN_TARIF[u.satuan]}`}{u.minimum > 0 && `, minimum ${u.minimum.toLocaleString('id-ID')} ${u.satuan}`}
                 {u.denganOperator && `, operator ${u.operator ?? 'belum ditentukan'}`}{u.jumlah > 1 && u.status === 'keluar' && `, masih di penyewa ${u.sisa.toLocaleString('id-ID')}`}
               </p>
+              {u.servis && <p className={u.servis.keadaan === 'lewat' ? 'font-semibold text-red-800' : u.servis.keadaan === 'segera' ? 'font-semibold text-amber-900' : 'text-slate-600'}>Servis: {u.servis.keadaan === 'aman' ? 'aman' : u.servis.teks}</p>}
               {u.perlengkapan.length > 0 && <p className="text-slate-600">Perlengkapan: {u.perlengkapan.map((p) => `${p.nama} ${p.jumlah}`).join(', ')}</p>}
             </li>
           ))}

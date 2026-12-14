@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { fakturPenjualan, hutangBayar, hutangSupplier, inventory, logs, saldoAwal } from '@/shared/lib/db/schema';
+import { fakturPenjualan, hutangSupplier, inventory, logs, saldoAwal } from '@/shared/lib/db/schema';
+import { hapusHutang } from '@/shared/lib/hutang';
 import { BusinessError, decrementStock, incrementStock, wajibSkuMode } from '@/shared/lib/stock';
 import { AKUN, akunKas, balikSatuJurnal, posting, type BarisJurnal } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -113,12 +114,7 @@ export async function batalSaldoAwal(tx: Tx, id: string, user: string) {
       throw new BusinessError('Tidak bisa dibatalkan: sebagian stoknya sudah keluar. Perbaiki lewat Stock Balancing.');
     }
   } else if (r.jenis === 'hutang') {
-    const [h] = await tx.select().from(hutangSupplier).where(eq(hutangSupplier.id, r.rujukan!)).for('update').limit(1);
-    if (!h || Number(h.sisaHutang) + 0.009 < Number(h.totalHutang)) throw new BusinessError('Batalkan dulu pembayaran hutangnya di menu Hutang');
-    const [pernah] = await tx.select({ id: hutangBayar.id }).from(hutangBayar).where(eq(hutangBayar.hutangId, h.id)).limit(1);
-    // riwayat pembayaran yang sudah dibatalkan tetap disimpan, hutangnya dinolkan
-    if (pernah) await tx.update(hutangSupplier).set({ totalHutang: '0', sisaHutang: '0', status: 'lunas', catatan: 'Saldo awal dibatalkan', updatedAt: new Date() }).where(eq(hutangSupplier.id, h.id));
-    else await tx.delete(hutangSupplier).where(eq(hutangSupplier.id, h.id));
+    if (!(await hapusHutang(tx, r.rujukan!, 'Saldo awal dibatalkan'))) throw new BusinessError('Batalkan dulu pembayaran hutangnya di menu Hutang');
   } else if (r.jenis === 'bon') {
     const [f] = await tx.select().from(fakturPenjualan).where(eq(fakturPenjualan.noFaktur, r.rujukan!)).for('update').limit(1);
     if (!f || Number(f.dibayar) > 0.009) throw new BusinessError('Batalkan dulu pembayaran bonnya di menu Hutang Pelanggan');

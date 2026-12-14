@@ -4,7 +4,7 @@ import { PO_STATUS } from '@/shared/lib/po-status';
 import { HARI_RIWAYAT } from '@/shared/lib/restok';
 
 /**
- * Per SKU: pcs yang keluar HARI_RIWAYAT hari terakhir (penjualan, bahan menu saat dipesan, bahan produksi)
+ * Per SKU: pcs yang keluar HARI_RIWAYAT hari terakhir (penjualan, bahan menu saat dipesan, bahan produksi, suku cadang dan BBM alat)
  * dan jumlah PO yang belum diterima, dipisah per satuan.
  */
 export async function pemakaianDanPesanan(cabang?: string) {
@@ -21,6 +21,10 @@ export async function pemakaianDanPesanan(cabang?: string) {
       union all
       select b.bahan_sku, b.qty::numeric from produksi_bahan b join produksi p on p.id = b.produksi_id
         where p.tanggal >= ${sejak} ${diCabang('p.cabang')}
+      union all
+      select s.sku, s.qty_dasar::numeric from wo_suku s where s.batal_pada is null and s.created_at >= ${sejak} ${diCabang('s.cabang')}
+      union all
+      select b.sku, b.qty_dasar::numeric from bbm_alat b where b.sku is not null and b.batal_pada is null and b.created_at >= ${sejak} ${diCabang('b.cabang')}
     ) t group by sku`);
 
   const pesanan = await db.execute<{ sku: string; satuan: string; qty: string }>(sql`

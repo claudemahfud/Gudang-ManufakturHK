@@ -3,6 +3,7 @@ import { db } from '@/shared/lib/db';
 import { barangMasuk, hargaPabrik, hutangSupplier, inventory, keuangan, kontak, logs, poLoading, poLoadingItems, satuanBarang, sertifikatMaterial } from '@/shared/lib/db/schema';
 import { tanggalWib } from '@/shared/lib/alat-hitung';
 import { catatBarangMasuk, catatPembayaranPembelian, resolveJatuhTempo, type MetodeBeli } from '@/shared/lib/barang-masuk';
+import { hapusHutang } from '@/shared/lib/hutang';
 import { AKUN, akunKas, posting } from '@/shared/lib/jurnal';
 import { daftarSatuan, keDasar, tulisJumlah } from '@/shared/lib/material-hitung';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
@@ -251,10 +252,9 @@ export async function batalkanPembelianLangsung(tx: Tx, fakturJual: string, user
   if (total <= 0) return;
   let akunLawan: string = akunKas(r.metodeBayar);
   if (r.skemaBayar === 'hutang') {
-    const [h] = await tx.delete(hutangSupplier)
-      .where(and(eq(hutangSupplier.divisi, 'SEWA'), eq(hutangSupplier.supplier, r.supplier), eq(hutangSupplier.noFaktur, r.noFaktur ?? ''), gt(hutangSupplier.totalHutang, '0'), sql`${hutangSupplier.sisaHutang} = ${hutangSupplier.totalHutang}`))
-      .returning({ id: hutangSupplier.id });
-    if (!h) throw new BusinessError(`Hutang ke ${r.supplier} untuk kiriman ini sudah dibayar. Batalkan pembayarannya dulu di menu Hutang.`);
+    const [h] = await tx.select({ id: hutangSupplier.id }).from(hutangSupplier)
+      .where(and(eq(hutangSupplier.divisi, 'SEWA'), eq(hutangSupplier.supplier, r.supplier), eq(hutangSupplier.noFaktur, r.noFaktur ?? ''), gt(hutangSupplier.totalHutang, '0'))).limit(1);
+    if (!h || !(await hapusHutang(tx, h.id, 'Penerimaan dibatalkan'))) throw new BusinessError(`Hutang ke ${r.supplier} untuk kiriman ini sudah dibayar. Batalkan pembayarannya dulu di menu Hutang.`);
     akunLawan = AKUN.HUTANG_USAHA;
   } else {
     await tx.insert(keuangan).values({

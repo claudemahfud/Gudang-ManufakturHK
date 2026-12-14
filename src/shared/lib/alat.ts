@@ -1,11 +1,11 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { alat, angsuranAlat, dokumenAlat, jenisAlat, kontrakUnit, logs, pembelianAlat, pembelianAlatBaris, penyusutanAlat, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
+import { alat, angsuranAlat, jenisAlat, kontrakUnit, logs, pembelianAlat, pembelianAlatBaris, penyusutanAlat, perintahKerja, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
 import { bagiNilai, bulanWib, jadwalAngsuran, jatuhTempoKe, tanggalWib } from '@/shared/lib/alat-hitung';
 import { AKUN, akunKas, balikJurnal, posting } from '@/shared/lib/jurnal';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { getPengaturan } from '@/shared/lib/pengaturan';
-import { kejarPenyusutan } from '@/shared/lib/penyusutan-alat';
+import { habiskanDimuka, kejarDimuka, kejarPenyusutan } from '@/shared/lib/penyusutan-alat';
 import { BusinessError } from '@/shared/lib/stock';
 import { puncakTerpakai } from '@/shared/lib/sewa-hitung';
 import { formatTanggal } from '@/shared/lib/utils';
@@ -55,6 +55,19 @@ export function tanggalSah(v: unknown): v is string {
   const t = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(v);
 }
+
+export const bulatJam = (n: number) => Math.round(n * 10) / 10;
+export function wajibAngkaMeter(b: { hourMeter: number | null; kilometer: number | null }) {
+  if (b.hourMeter !== null && !(b.hourMeter >= 0 && b.hourMeter <= 10_000_000)) throw new BusinessError('Hour meter tidak valid');
+  if (b.kilometer !== null && !(Number.isInteger(b.kilometer) && b.kilometer >= 0 && b.kilometer <= 10_000_000)) throw new BusinessError('Kilometer tidak valid');
+}
+/** Kolom alat setelah meternya dibaca. Pembacaan pertama menjadi titik awal jadwal servis. */
+export const setMeter = (b: { hourMeter: number | null; kilometer: number | null }, tanggal: string) =>
+  b.hourMeter === null && b.kilometer === null ? {} : {
+    ...(b.hourMeter !== null ? { hourMeter: b.hourMeter, hmAwal: sql`COALESCE(${alat.hmAwal}, ${b.hourMeter}::numeric + ${alat.hmTambah})` } : {}),
+    ...(b.kilometer !== null ? { kilometer: b.kilometer, kmAwal: sql`COALESCE(${alat.kmAwal}, ${b.kilometer}::int + ${alat.kmTambah})` } : {}),
+    meterPada: sql`GREATEST(${alat.meterPada}, ${tanggal}::date)`,
+  };
 
 export async function ajukanPembelian(tx: Tx, p: AjuanBeli, user: Pelaku): Promise<{ id: string; nomor: string }> {
   const penjual = p.penjual.trim().slice(0, 150);
@@ -235,7 +248,7 @@ export async function terimaAlat(tx: Tx, p: TerimaAlat, user: Pelaku): Promise<{
     kode, barisId: p.barisId, urutan: p.urutan, jenisId: r.baris.jenisId, merek: r.baris.merek, tipe: r.baris.tipe,
     noSeri: p.noSeri?.trim().slice(0, 100) || null, noMesin: p.noMesin?.trim().slice(0, 100) || null, tahun: p.tahun, kondisi: p.kondisi,
     jumlah: r.pola === 'jumlah' ? r.baris.jumlah : 1, perolehan, nilaiSisa: p.nilaiSisa, umurBulan: p.umurBulan, sisaBulan: p.umurBulan,
-    hourMeter: p.hourMeter, kilometer: p.kilometer, cabang: CABANG,
+    hourMeter: p.hourMeter, kilometer: p.kilometer, hmAwal: p.hourMeter, kmAwal: p.kilometer, meterPada: p.hourMeter === null && p.kilometer === null ? null : tanggalWib(new Date()), cabang: CABANG,
   }).returning({ id: alat.id });
   await tx.insert(logs).values({ user: user.nama, aksi: 'TERIMA_ALAT', detail: `${kode} dari ${r.nomor}` });
   return { id: baru.id, kode };
@@ -252,11 +265,7 @@ async function wajibSesudahBeli(tx: Tx, barisId: string, tanggal: Date) {
 export async function siapPakai(tx: Tx, alatId: string, pada: Date, user: Pelaku): Promise<void> {
   const [a] = await tx.select().from(alat).where(eq(alat.id, alatId)).for('update').limit(1);
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
-  if (a.status === 'servis') { // selesai servis: umur pakai dan penyusutannya tidak berubah
-    await tx.update(alat).set({ status: 'tersedia' }).where(eq(alat.id, alatId));
-    await tx.insert(logs).values({ user: user.nama, aksi: 'SELESAI_SERVIS_ALAT', detail: `${a.kode} selesai servis, tersedia lagi` });
-    return;
-  }
+  if (a.status === 'servis') throw new BusinessError(`${a.kode} sedang servis. Selesaikan perintah kerjanya di menu Servis.`, 409);
   if (a.status !== 'disiapkan') throw new BusinessError(`${a.kode} sudah tidak dalam persiapan`, 409);
   await wajibSesudahBeli(tx, a.barisId, wajibTanggal(pada));
   await tx.update(alat).set({ status: 'tersedia', siapPakaiPada: pada }).where(eq(alat.id, alatId));
@@ -276,10 +285,17 @@ export async function lepasAlat(
   wajibTanggal(p.tanggal);
   const harga = p.cara === 'dijual' ? wajibRupiah(p.hargaJual, 'Harga jual', 1) : 0;
   await kejarPenyusutan(tx); // nilai buku harus terkini
+  await kejarDimuka(tx);
   const [a] = await tx.select().from(alat).where(eq(alat.id, p.alatId)).for('update').limit(1);
   if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
   if (a.jumlah === 0) throw new BusinessError(`${a.kode} sudah ${a.status}`, 409);
   if (!Number.isInteger(p.jumlah) || p.jumlah < 1 || p.jumlah > a.jumlah) throw new BusinessError(`Jumlah harus 1 sampai ${a.jumlah}`);
+  const [wo] = p.jumlah === a.jumlah ? await tx.select().from(perintahKerja).where(and(eq(perintahKerja.alatId, a.id), eq(perintahKerja.status, 'buka'))).for('update').limit(1) : [];
+  if (wo && !p.dariSewa) throw new BusinessError(`${a.kode} masih dikerjakan di ${wo.nomor}. Selesaikan atau batalkan dulu di menu Servis.`, 409);
+  if (wo) { // alatnya tidak ada lagi, biaya yang sudah keluar tetap tercatat
+    const hari = tanggalWib(new Date());
+    await tx.update(perintahKerja).set({ status: 'selesai', selesai: wo.mulai > hari ? wo.mulai : hari, tindakan: 'Ditutup otomatis: alat hilang', ditutupOleh: user.nama.slice(0, 100) }).where(eq(perintahKerja.id, wo.id));
+  }
   if (!p.dariSewa) {
     const pesanan = await tx.select({ mulai: kontrakUnit.mulai, selesai: kontrakUnit.selesai, jumlah: JUMLAH_DI_PENYEWA, status: kontrakUnit.status }).from(kontrakUnit)
       .where(and(eq(kontrakUnit.alatId, a.id), inArray(kontrakUnit.status, ['dipesan', 'keluar'])));
@@ -318,19 +334,10 @@ export async function lepasAlat(
     jumlah: a.jumlah - p.jumlah, perolehan: a.perolehan - perolehan, akumulasi: a.akumulasi - akumulasi, nilaiSisa: a.nilaiSisa - bagian(a.nilaiSisa),
     ...(habis ? { status: p.cara, sisaBulan: 0, lokasiKode: null } : {}),
   }).where(eq(alat.id, a.id));
+  if (habis) await habiskanDimuka(tx, a, p.tanggal, user.nama);
   const izin = p.izin?.trim() ? `. Izin jaminan: ${p.izin.trim().slice(0, 250)}` : '';
   await tx.insert(logs).values({
     user: user.nama, aksi: 'LEPAS_ALAT',
     detail: `${a.kode} ${p.cara} ${p.jumlah}, harga ${rupiah(harga)}, ${laba < 0 ? 'rugi' : 'laba'} ${rupiah(Math.abs(laba))}${izin}`,
   });
-}
-
-export async function tambahDokumen(tx: Tx, p: { alatId: string; jenis: string; nomor: string; berlakuSampai: string | null }, user: Pelaku) {
-  const jenis = p.jenis.trim().slice(0, 50);
-  if (!jenis) throw new BusinessError('Nama dokumen wajib diisi');
-  if (p.berlakuSampai !== null && !tanggalSah(p.berlakuSampai)) throw new BusinessError('Tanggal berlaku tidak valid');
-  const [a] = await tx.select({ kode: alat.kode }).from(alat).where(eq(alat.id, p.alatId)).limit(1);
-  if (!a) throw new BusinessError('Unit tidak ditemukan', 404);
-  await tx.insert(dokumenAlat).values({ alatId: p.alatId, jenis, nomor: p.nomor.trim().slice(0, 100), berlakuSampai: p.berlakuSampai });
-  await tx.insert(logs).values({ user: user.nama, aksi: 'DOKUMEN_ALAT', detail: `${a.kode}: ${jenis}` });
 }
