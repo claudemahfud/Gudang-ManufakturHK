@@ -1,13 +1,15 @@
 'use client';
 
-// Laba material Mode Persewaan: omset, HPP, dan laba per barang, tingkat harga, pabrik, atau pelanggan.
+// Laba material Mode Persewaan: omset, HPP, dan laba per barang, tingkat harga, pabrik, atau pelanggan; ekspor Excel.
 import { useState } from 'react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import { exportToCsv } from '@/shared/lib/export';
 import { formatRupiah } from '@/shared/lib/utils';
-import { BarisTab, Galat, input, Kosong, useMuat } from '@/views/sewa/bersama';
+import { BarisTab, Galat, input, Kosong, tombolKedua, useMuat } from '@/views/sewa/bersama';
 import { hariWib } from '@/views/sewa/potongan';
 
 type Menurut = 'barang' | 'tingkat' | 'pabrik' | 'pelanggan';
+type Baris = Data['material']['baris'][number];
 interface Data {
   material: {
     dari: string; sampai: string; menurut: Menurut;
@@ -18,6 +20,8 @@ interface Data {
 
 const MENURUT = [['barang', 'Barang'], ['tingkat', 'Tingkat harga'], ['pabrik', 'Pabrik'], ['pelanggan', 'Pelanggan']] as const;
 const pct = (n: number | null) => (n === null ? '-' : `${n.toLocaleString('id-ID')}%`);
+// Excel berbahasa Indonesia membaca koma sebagai desimal; titik membuat 6.3 terbaca sebagai tanggal
+const angka = (n: number | null) => (n === null ? '' : n.toLocaleString('id-ID', { useGrouping: false, maximumFractionDigits: 2 }));
 
 export default function LabaMaterial() {
   const hari = hariWib();
@@ -28,6 +32,18 @@ export default function LabaMaterial() {
   const { data, galat, memuat, muat } = useMuat<Data>(sah ? `/api/sewa/laporan?material=${menurut}&dari=${dari}&sampai=${sampai}` : '');
   const m = memuat ? undefined : data?.material; // angka periode lama tidak tampil di bawah tanggal baru
   const judul = MENURUT.find(([k]) => k === menurut)![1];
+  const ekspor = () => m && exportToCsv({
+    filename: `laba-material-per-${m.menurut}_${m.dari}_${m.sampai}.csv`,
+    data: [...m.baris, { kunci: '', nama: 'Total', satuan: null, qty: null, ...m.total }],
+    columns: [
+      { header: judul, accessor: (b) => b.nama },
+      ...(m.menurut === 'barang' ? [{ header: 'SKU', accessor: (b: Baris) => b.kunci }, { header: 'Terjual', accessor: (b: Baris) => angka(b.qty) }, { header: 'Satuan', accessor: (b: Baris) => b.satuan }] : []),
+      { header: 'Omset', accessor: (b) => angka(b.omset) },
+      { header: 'HPP', accessor: (b) => angka(b.hpp) },
+      { header: 'Laba', accessor: (b) => angka(b.laba) },
+      { header: 'Margin (%)', accessor: (b) => angka(b.margin) },
+    ],
+  });
 
   return (
     <section aria-label="Laba material" className="space-y-3">
@@ -38,10 +54,11 @@ export default function LabaMaterial() {
         <label className="text-xs font-bold text-slate-700">Sampai
           <input type="date" className={`${input} mt-1 w-44`} value={sampai} min={dari} max={hari} onChange={(e) => setSampai(e.target.value)} />
         </label>
+        <button type="button" className={tombolKedua} disabled={!m || m.baris.length === 0} onClick={ekspor}>Ekspor Excel</button>
       </div>
       <BarisTab daftar={MENURUT} tab={menurut} pilih={setMenurut} nama="Kelompokkan menurut" />
       {!sah ? <Kosong>Tanggal awal harus sebelum tanggal akhir.</Kosong>
-        : !m ? (galat && !memuat ?<Galat teks={galat} ulang={muat} /> : <MemuatProgres teks="Menghitung laba..." />)
+        : !m ? (galat && !memuat ? <Galat teks={galat} ulang={muat} /> : <MemuatProgres teks="Menghitung laba..." />)
         : (
           <>
             <p className="text-sm text-slate-700">Omset {formatRupiah(m.total.omset)}, HPP {formatRupiah(m.total.hpp)}, laba <strong className={m.total.laba < 0 ? 'text-red-700' : ''}>{formatRupiah(m.total.laba)}</strong> ({pct(m.total.margin)}).</p>
