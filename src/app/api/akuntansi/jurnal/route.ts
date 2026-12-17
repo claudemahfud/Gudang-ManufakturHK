@@ -45,6 +45,7 @@ export async function POST(req: Request) {
     if (!keterangan) throw new BusinessError('Keterangan jurnal wajib diisi');
     const tanggal = body.tanggal ? new Date(`${String(body.tanggal).slice(0, 10)}T12:00:00+07:00`) : new Date();
     if (Number.isNaN(tanggal.getTime())) throw new BusinessError('Tanggal tidak valid');
+    if (tanggal.getTime() > Date.now() + 86_400_000) throw new BusinessError('Tanggal jurnal tidak boleh di masa depan');
 
     const masuk: BarisMasuk[] = Array.isArray(body.baris) ? body.baris : [];
     const baris = masuk

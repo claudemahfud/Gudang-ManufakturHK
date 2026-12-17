@@ -11,6 +11,7 @@ import { tulisJumlah, tulisSisa } from '@/shared/lib/material-hitung';
 import { PO_STATUS } from '@/shared/lib/po-status';
 import { lokasiTerakhir } from '@/shared/lib/pindai';
 import { antreanOpname, belumDitempatkan } from '@/shared/lib/rak';
+import { cekBersih, periksaBuku } from '@/shared/lib/kunci-buku';
 import { ruteSewa } from '@/shared/lib/sewa-api';
 import { pekerjaanSewa } from '@/shared/lib/sewa-lihat';
 import { hakSewa } from '@/shared/lib/sewa-isian';
@@ -76,6 +77,8 @@ export const GET = ruteSewa('BERANDA_SEWA', undefined, async ({ user }) => {
   if (pimpinan) {
     const [n] = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM diskon_request WHERE divisi = 'SEWA' AND status = 'pending'`)) as unknown as Baris[];
     if (Number(n.n) > 0) kerja.push({ judul: 'Pengajuan harga menunggu', isi: `${n.n} pengajuan`, href: '/pengajuan-diskon', genting: false });
+    const beda = (await periksaBuku(db, 'SEWA')).filter((c) => !cekBersih([c]));
+    if (beda.length) kerja.push({ judul: 'Buku tidak cocok dengan rinciannya', isi: beda.map((c) => c.nama).join(', '), href: '/jurnal', genting: true });
   }
   if (punyaRole(user, ROLES_MATERIAL)) {
     const kirim = (await daftarPesanan(db, { cabang: cabangLihat(user) })).filter((p) => p.status === 'menunggu' || p.status === 'sebagian');

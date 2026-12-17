@@ -15,7 +15,7 @@ const user = { nama: 'Uji', username: 'uji' };
 const kini = new Date();
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
     const mutasi = (sp: Tx, mode: 'UMKM' | 'SEWA', jenis: 'modal' | 'prive' | 'pindah', jumlah: number, dari?: 'tunai' | 'transfer', ke?: 'tunai' | 'transfer') =>
       catatMutasiUang(sp, { mode, jenis, dari, ke, jumlah, tanggal: kini, keterangan: null, user: 'uji' });
 

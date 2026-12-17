@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
-import { akun, jurnal, jurnalBaris, masterCabang, users } from '@/shared/lib/db/schema';
+import { akun, jurnal, jurnalBaris, kunciBuku, masterCabang, users } from '@/shared/lib/db/schema';
+import { bulanBerikut, bulanWib } from '@/shared/lib/alat-hitung';
 import { BusinessError } from '@/shared/lib/stock';
 import { nomorUrut } from '@/shared/lib/nomor-urut';
 import { modeDari, type ModeUsaha } from '@/shared/lib/mode';
@@ -216,6 +217,25 @@ function rapikan(baris: BarisJurnal[], gabung: boolean) {
     .map((x) => ({ akun: x.akun, debit: x.net > 0 ? x.net : 0, kredit: x.net < 0 ? rp(-x.net) : 0, keterangan: null, sales: x.sales }));
 }
 
+export const namaBulan = (bulan: string) => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${bulan}-01T00:00:00Z`));
+
+/**
+ * Bulan yang sudah dikunci tidak boleh berubah; koreksinya masuk ke bulan berjalan.
+ * FOR SHARE: penguncian bulan (UPDATE baris yang sama) menunggu transaksi yang sedang menulis jurnal.
+ */
+export async function wajibBulanTerbuka(tx: Tx, entitas: ModeUsaha, tanggal: Date) {
+  const [k] = await tx.select({ sampai: kunciBuku.sampai }).from(kunciBuku).where(eq(kunciBuku.entitas, entitas)).for('share').limit(1);
+  if (k?.sampai && bulanWib(tanggal) <= k.sampai) {
+    throw new BusinessError(`Pembukuan sampai ${namaBulan(k.sampai)} sudah dikunci. Pakai tanggal sesudahnya.`, 409);
+  }
+}
+
+/** Jurnal otomatis untuk bulan yang sudah dikunci (mis. penyusutan yang tertinggal) masuk ke awal bulan terbuka pertama. */
+export async function tanggalTerbuka(tx: Tx, entitas: ModeUsaha, tanggal: Date): Promise<Date> {
+  const [k] = await tx.select({ sampai: kunciBuku.sampai }).from(kunciBuku).where(eq(kunciBuku.entitas, entitas)).for('share').limit(1);
+  return k?.sampai && bulanWib(tanggal) <= k.sampai ? new Date(`${bulanBerikut(k.sampai)}-01T12:00:00+07:00`) : tanggal;
+}
+
 /**
  * Catat satu jurnal seimbang. Return id jurnal, atau null bila tidak ada yang perlu dijurnal
  * (semua baris nol / cabang franchise). Tidak seimbang = kesalahan program: dilempar.
@@ -231,6 +251,7 @@ export async function posting(tx: Tx, j: JurnalInput): Promise<string | null> {
     throw new Error(`Jurnal ${j.sumber} ${j.referensi ?? ''} tidak seimbang: debit ${d} kredit ${k}`);
   }
   if (baris.length < 2) return null; // debit & kredit di akun yang sama: tidak ada mutasi
+  await wajibBulanTerbuka(tx, entitasDari(j.divisi), j.tanggal);
 
   const noJurnal = await nomorUrut(tx, 'JRN', j.tanggal);
   const [h] = await tx

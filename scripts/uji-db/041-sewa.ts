@@ -1,4 +1,5 @@
 // Transaksi sewa alat dari penawaran sampai titipan kembali. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/041-sewa.ts
+import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
 import { and, eq, sql } from 'drizzle-orm';
 import { alat, fakturPenjualan, inventory, kontak, kontrakSewa, kontrakUnit, masterCabang, pembelianAlatBaris, pengaturanPerusahaan, piutangMutasi, proyek, serahUnit, tagihanSewa } from '@/shared/lib/db/schema';
 import { ajukanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat } from '@/shared/lib/alat';
@@ -39,7 +40,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
     await tx.insert(masterCabang).values({ namaCabang: 'Pusat', kodeCabang: 'PST', tipe: 'PUSAT', divisi: 'ALL' } as typeof masterCabang.$inferInsert).onConflictDoNothing();
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const [pl] = await tx.insert(kontak).values({ nama: 'PT Bangun', tipe: 'pelanggan', divisi: 'SEWA', alamat: 'Jl. Kantor 1' }).returning();
@@ -516,6 +517,8 @@ async function utama() {
     await tutupJadwal(tx, papan.jadwal[0].id, { batal: false, penerima: 'Budi', foto: [titik] }, gudang);
     await ditolak(tx, 'jadwal selesai tidak bisa dibatalkan', 'sudah selesai', (x) => tutupJadwal(x, papan.jadwal[0].id, { batal: true, penerima: '', foto: [] }, gudang));
     cek('bukti terima tersimpan', (await papanKirim(tx, hari)).jadwal[0].foto.length === 1);
+    const buku = await periksaBuku(tx, 'SEWA');
+    cek('buku cocok dengan rinciannya', cekBersih(buku), buku.filter((x) => x.selisih));
   });
   selesai();
 }

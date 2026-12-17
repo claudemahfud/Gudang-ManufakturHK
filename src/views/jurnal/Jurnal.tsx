@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Ban, ListTree, Plus, RefreshCw, Search, Trash2, Undo2, Library } from 'lucide-react';
+import { BookOpen, Ban, ListTree, Lock, Plus, RefreshCw, Search, Trash2, Undo2, Library } from 'lucide-react';
 import { MODE_LABEL } from '@/shared/lib/langganan';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import { useDivision } from '@/shared/context/DivisionContext';
 import { AksiHeader, GrupIkon, TombolIkon, TombolUtama } from '@/shared/components/ui/AksiHeader';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
+import TutupBulan from './TutupBulan';
 import {
   ambil,
   kirimJson,
@@ -86,12 +87,14 @@ const LABEL_TIPE: Record<Akun['tipe'], string> = {
   BEBAN: 'Beban',
 };
 
-type Tab = 'jurnal' | 'buku-besar' | 'bagan';
+type Tab = 'jurnal' | 'buku-besar' | 'bagan' | 'tutup';
 const TAB: { kunci: Tab; label: string; ikon: typeof BookOpen }[] = [
   { kunci: 'jurnal', label: 'Jurnal Umum', ikon: BookOpen },
   { kunci: 'buku-besar', label: 'Buku Besar', ikon: Library },
   { kunci: 'bagan', label: 'Bagan Akun', ikon: ListTree },
 ];
+// Kunci bulan baru tersedia di Mode Persewaan
+const TAB_SEWA = [...TAB, { kunci: 'tutup' as Tab, label: 'Tutup bulan', ikon: Lock }];
 
 type Notify = (message: string, type: 'success' | 'error') => void;
 
@@ -623,7 +626,8 @@ export default function Jurnal() {
   }, [notify]);
 
   const muatUlang = () => setVersi((v) => v + 1);
-  const panel = useMemo(() => TAB.find((t) => t.kunci === tab)!, [tab]);
+  const daftarTab = division === 'SEWA' ? TAB_SEWA : TAB;
+  const panel = useMemo(() => daftarTab.find((t) => t.kunci === tab) ?? TAB[0], [daftarTab, tab]);
 
   if (terlarang) return <KotakTerlarang />;
 
@@ -651,7 +655,7 @@ export default function Jurnal() {
       </p>
 
       <div role="tablist" aria-label="Bagian pembukuan" className="flex gap-1.5 overflow-x-auto">
-        {TAB.map((t) => (
+        {daftarTab.map((t) => (
           <button
             key={t.kunci}
             type="button"
@@ -672,6 +676,7 @@ export default function Jurnal() {
         {tab === 'jurnal' && <TabJurnal entitas={division} versi={versi} notify={notify} onBatal={setBatal} />}
         {tab === 'buku-besar' && <TabBukuBesar entitas={division} akun={akun} versi={versi} notify={notify} />}
         {tab === 'bagan' && <TabBagan akun={akun} />}
+        {tab === 'tutup' && division === 'SEWA' && <TutupBulan notify={notify} />}
       </div>
 
       {modalManual && (

@@ -1,5 +1,5 @@
 -- Skema dasar aplikasi (dibuat otomatis oleh scripts/skema-dasar.mjs; jangan diubah tangan).
--- BASELINE-SAMPAI: 042
+-- BASELINE-SAMPAI: 043
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -622,6 +622,13 @@ CREATE TABLE IF NOT EXISTS "kontrak_unit" (
   "tagih_dari" date,
   "henti_pada" date,
   "pengganti_dari" uuid
+);
+
+CREATE TABLE IF NOT EXISTS "kunci_buku" (
+  "entitas" character varying(12) NOT NULL,
+  "sampai" character(7),
+  "diubah_oleh" character varying(100),
+  "diubah_pada" timestamp without time zone
 );
 
 CREATE TABLE IF NOT EXISTS "langganan" (
@@ -1691,6 +1698,8 @@ ALTER TABLE "klaim_alat" ADD CONSTRAINT "klaim_alat_jumlah_check" CHECK ((jumlah
 ALTER TABLE "klaim_alat" ADD CONSTRAINT "klaim_alat_nomor_key" UNIQUE (nomor);
 ALTER TABLE "klaim_alat" ADD CONSTRAINT "klaim_alat_pkey" PRIMARY KEY (id);
 ALTER TABLE "klaim_alat" ADD CONSTRAINT "klaim_alat_status_check" CHECK (((status)::text = ANY ((ARRAY['diajukan'::character varying, 'disetujui'::character varying, 'ditolak'::character varying, 'dibayar'::character varying])::text[])));
+ALTER TABLE "kunci_buku" ADD CONSTRAINT "kunci_buku_pkey" PRIMARY KEY (entitas);
+ALTER TABLE "kunci_buku" ADD CONSTRAINT "kunci_buku_sampai_check" CHECK ((sampai ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text));
 ALTER TABLE "barang_masuk" ADD CONSTRAINT "barang_masuk_po_item_id_fkey" FOREIGN KEY (po_item_id) REFERENCES po_loading_items(id) ON DELETE SET NULL;
 ALTER TABLE "barang_keluar" ADD CONSTRAINT "barang_keluar_pesanan_baris_id_fkey" FOREIGN KEY (pesanan_baris_id) REFERENCES pesanan_jual_baris(id);
 ALTER TABLE "barang_keluar" ADD CONSTRAINT "barang_keluar_shift_id_fkey" FOREIGN KEY (shift_id) REFERENCES cash_opname(id) ON DELETE SET NULL;
@@ -1933,6 +1942,7 @@ ALTER TABLE "klaim_alat" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "kontak" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "kontrak_sewa" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "kontrak_unit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "kunci_buku" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "langganan" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "lokasi_rak" ENABLE ROW LEVEL SECURITY;

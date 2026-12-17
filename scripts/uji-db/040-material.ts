@@ -1,4 +1,5 @@
 // Material: satuan, harga, kredit, pesanan, kirim langsung, pembelian. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/040-material.ts
+import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
 import { eq, sql } from 'drizzle-orm';
 import { barangMasuk, diskonRequest, fakturPenjualan, hutangSupplier, inventory, kontak, masterCabang, proyek, sertifikatMaterial } from '@/shared/lib/db/schema';
 import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
@@ -25,7 +26,7 @@ const stok = async (tx: Tx, sku: string) => (await tx.select({ s: inventory.stok
 const saldo = async (tx: Tx, akun: string) => Number((await baris<{ s: string }>(tx, sql`SELECT COALESCE(SUM(b.debit - b.kredit), 0) AS s FROM jurnal_baris b JOIN jurnal j ON j.id = b.jurnal_id WHERE j.entitas = 'SEWA' AND b.akun_kode = ${akun}`))[0].s);
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
     await tx.insert(masterCabang).values({ namaCabang: 'Pusat', kodeCabang: 'PST', tipe: 'PUSAT', divisi: 'ALL' } as typeof masterCabang.$inferInsert).onConflictDoNothing();
     const [pl] = await tx.insert(kontak).values({ nama: 'PT Bangun', tipe: 'pelanggan', divisi: 'SEWA' }).returning();
     const [pl2] = await tx.insert(kontak).values({ nama: 'CV Lain', tipe: 'pelanggan', divisi: 'SEWA' }).returning();
@@ -224,6 +225,8 @@ async function utama() {
     const [pu] = await baris<{ n: number }>(tx, sql`SELECT SUM(sisa_piutang)::float8 AS n FROM faktur_penjualan WHERE divisi = 'SEWA'`);
     const [bp] = await baris<{ s: number }>(tx, sql`SELECT SUM(b.debit - b.kredit)::float8 AS s FROM jurnal_baris b JOIN akun a ON a.kode = b.akun_kode WHERE a.nama ILIKE 'piutang usaha%' OR a.nama ILIKE 'piutang dagang%'`);
     cek('piutang di buku = sisa faktur', Math.abs((bp.s ?? 0) - pu.n) < 0.01, { bp, pu });
+    const cekBuku = await periksaBuku(tx, 'SEWA');
+    cek('buku cocok dengan rinciannya', cekBersih(cekBuku), cekBuku.filter((x) => x.selisih));
   });
   selesai();
 }

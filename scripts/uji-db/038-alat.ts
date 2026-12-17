@@ -1,4 +1,5 @@
 // Pembelian, angsuran, penyusutan, pelepasan alat. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/038-alat.ts
+import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
 import { asc, eq, sql } from 'drizzle-orm';
 import { alat, angsuranAlat, pembelianAlat, pembelianAlatBaris, pengaturanPerusahaan, pinjamanAlat, rencanaBeli } from '@/shared/lib/db/schema';
 import { ajukanPembelian, batalkanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat, tolakPembelian, type AjuanBeli, type TerimaAlat } from '@/shared/lib/alat';
@@ -43,7 +44,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const EXC = await jenis(tx, 'EXC'), SCF = await jenis(tx, 'SCF');
 
@@ -187,6 +188,8 @@ async function utama() {
     const n = await neraca('SEWA', '2035-12-31', tx);
     cek('neraca seimbang', n.seimbang, n);
     cek('status pembelian akhir benar', (await tx.select().from(pembelianAlat)).every((p) => ['dibukukan', 'ditolak', 'dibatalkan'].includes(p.status)));
+    const buku = await periksaBuku(tx, 'SEWA');
+    cek('buku cocok dengan rinciannya', cekBersih(buku), buku.filter((x) => x.selisih));
   });
   selesai();
 }

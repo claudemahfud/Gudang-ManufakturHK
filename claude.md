@@ -159,6 +159,10 @@ Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan 
   * Suku cadang dan BBM dari stok lewat `stock.ts` dan langsung jadi beban. Surat berlaku lebih dari sebulan dibebankan bertahap per bulan (`dimuka_alat`).
   * Servis yang ditanggung penyewa masuk tagihan kontrak; kontrak tidak selesai sebelum Finance mengisi nilainya (0 = ditanggung sendiri).
   * Biaya tidak dikirim ke Mekanik dan gudang. Mekanik hanya bisa membuka foto perintah kerja dan klaim.
+* **Laporan dan tutup bulan** (migrasi 043): Laporan Alat dan daftar titipan/bukti potong ada di tab Laporan Penjualan & Laba (`laporan-alat.ts`, API `/api/sewa/laporan`); tutup bulan ada di tab Jurnal (`kunci-buku.ts`, API `/api/sewa/tutup-bulan`).
+  * `posting()` menolak jurnal bertanggal bulan yang sudah dikunci. Jurnal otomatis susulan (penyusutan, surat) memakai `tanggalTerbuka` agar pindah ke bulan terbuka pertama.
+  * Bulan hanya bisa dikunci berurutan, sesudah tagihan bulan itu terbit dan semua akun cocok dengan rinciannya (`periksaBuku`). Membuka kunci hanya Direktur Utama, wajib beralasan.
+  * Biaya per unit diambil dari jurnal lewat referensinya; bunga pinjaman dibagi sebanding harga beli. Modal kembali di kartu unit sama dengan di laporan.
 * **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
 * Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
 * Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.
