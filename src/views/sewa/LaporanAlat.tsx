@@ -1,12 +1,13 @@
 'use client';
 
-// Laporan Mode Persewaan: Penjualan & Laba yang sudah ada, ditambah Laporan Alat (utilisasi, laba per unit, modal kembali),
+// Laporan Mode Persewaan: Penjualan & Laba yang sudah ada, ditambah laba material, Laporan Alat (utilisasi, laba per unit, modal kembali),
 // uang titipan yang belum dikembalikan, dan potongan PPh 23 yang bukti potongnya belum diterima.
 import { useState } from 'react';
 import Link from 'next/link';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
 import { formatRupiah, formatTanggal } from '@/shared/lib/utils';
 import LaporanPenjualanView from '@/views/laporan-penjualan';
+import LabaMaterial from './LabaMaterial';
 import { BarisTab, Galat, input, kartu, Kosong, tombolUtama, useMuat, usePesan, useTab } from '@/views/sewa/bersama';
 import { useAksi } from '@/views/sewa/potongan';
 
@@ -21,7 +22,7 @@ interface Data {
   bukti: { id: string; noFaktur: string; pelanggan: string; tanggal: string; pph23: number }[];
 }
 
-const TAB = [['penjualan', 'Penjualan & Laba'], ['alat', 'Alat'], ['titipan', 'Titipan & bukti potong']] as const;
+const TAB = [['penjualan', 'Penjualan & Laba'], ['material', 'Material'], ['alat', 'Alat'], ['titipan', 'Titipan & bukti potong']] as const;
 const jumlahBiaya = (b: Biaya) => b.servis + b.bbm + b.surat + b.susut + b.bunga;
 const pct = (n: number | null) => (n === null ? '-' : `${n.toLocaleString('id-ID')}%`);
 
@@ -30,7 +31,7 @@ export default function LaporanSewa() {
   return (
     <div className="space-y-4">
       <BarisTab daftar={TAB} tab={tab} pilih={pilih} nama="Bagian laporan" />
-      {tab === 'penjualan' ? <LaporanPenjualanView /> : <BagianUang tab={tab} />}
+      {tab === 'penjualan' ? <LaporanPenjualanView /> : tab === 'material' ? <LabaMaterial /> : <BagianUang tab={tab} />}
     </div>
   );
 }

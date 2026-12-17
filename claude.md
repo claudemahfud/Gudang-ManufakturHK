@@ -163,6 +163,7 @@ Pembukuan, barang, kontak, dan akun terpisah dari Mode lain. Daftar halaman dan 
   * `posting()` menolak jurnal bertanggal bulan yang sudah dikunci. Jurnal otomatis susulan (penyusutan, surat) memakai `tanggalTerbuka` agar pindah ke bulan terbuka pertama.
   * Bulan hanya bisa dikunci berurutan, sesudah tagihan bulan itu terbit dan semua akun cocok dengan rinciannya (`periksaBuku`). Membuka kunci hanya Direktur Utama, wajib beralasan.
   * Biaya per unit diambil dari jurnal lewat referensinya; bunga pinjaman dibagi sebanding harga beli. Modal kembali di kartu unit sama dengan di laporan.
+  * Laba material (tab Material, `laba-material.ts`) dihitung dari `barang_keluar` dan `retur_barang` SEWA, dan jumlahnya wajib sama dengan jurnal penjualan barang dikurangi retur, potongan, dan HPP (diuji di `040-material.ts`).
 * **Uang** (`/uang`): dipakai bersama Mode UMKM lewat `uang.ts`.
 * Modul bersama di Mode ini memakai `modeModulUmum()`, bukan `modeNonUmkm()`.
 * Harga beli yang dicatat akun gudang diambil server dari Master Barang (`hargaDariMaster`), karena harga modal tidak dikirim ke mereka.
