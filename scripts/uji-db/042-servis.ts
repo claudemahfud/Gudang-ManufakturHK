@@ -1,5 +1,6 @@
 // Servis alat: jatuh tempo, perintah kerja, suku cadang, jasa, meter, BBM, surat berbiaya, klaim. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/042-servis.ts
 import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
+import { laporanAlat } from '../../src/shared/lib/laporan-alat';
 import { and, eq, sql } from 'drizzle-orm';
 import { alat, dokumenAlat, hutangSupplier, inventory, jadwalServis, klaimAlat, kontak, kontrakSewa, kontrakUnit, masterCabang, pembelianAlatBaris, pengaturanPerusahaan, perintahKerja, stokCabang, woJadwal, woJasa, woSuku } from '@/shared/lib/db/schema';
 import { ajukanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat } from '@/shared/lib/alat';
@@ -333,11 +334,15 @@ async function utama() {
       await ditolak(sp, 'klaim tidak bisa langsung dibayar', 'sudah diajukan', (x) => ubah(x, 'dibayar', { jumlah: 1 }));
       await ditolak(sp, 'penolakan wajib beralasan', 'Alasan penolakan', (x) => ubah(x, 'ditolak'));
       await ubah(sp, 'disetujui');
+      const servisUnit = async () => (await laporanAlat(sp, Number(hari.slice(0, 4)))).baris.find((x) => x.id === exc)!.biaya.servis;
+      const servisAwal = await servisUnit();
       await ubah(sp, 'dibayar', { jumlah: 25e6 });
+      cek('uang klaim mengurangi biaya servis unit di Laporan Alat', (await servisUnit()) === servisAwal - 25e6, { servisAwal, kini: await servisUnit() });
       cek('uang klaim masuk pendapatan lain, nomor BAR', c.nomor.startsWith('BAR') && (await saldo(sp, '4-9000')) === -25e6);
       await ditolak(sp, 'polis yang sudah dipakai klaim tidak bisa dihapus', 'dipakai klaim', (x) => hapusDokumen(x, exc, p.id, bos, true));
       await ubah(sp, 'disetujui');
       cek('salah catat uang klaim bisa dibalik', (await saldo(sp, '4-9000')) === 0 && (await sp.select().from(klaimAlat))[0].jumlah === 0);
+      cek('klaim dibalik: biaya servis unit kembali', (await servisUnit()) === servisAwal);
 
       await lepasAlat(sp, { alatId: exc, cara: 'rusak', jumlah: 1, hargaJual: 0, metode: 'tunai', tanggal: kini, izin: null }, bos);
       cek('alat dilepas: sisa biaya di muka langsung jadi beban', (await saldo(sp, '1-1700')) === 0 && (await saldo(sp, '6-1900')) === 12_300_000, await saldo(sp, '6-1900'));
