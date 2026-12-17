@@ -1,5 +1,6 @@
 // Material: satuan, harga, kredit, pesanan, kirim langsung, pembelian. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/040-material.ts
 import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
+import { labaMaterial } from '../../src/shared/lib/laba-material';
 import { eq, sql } from 'drizzle-orm';
 import { barangMasuk, diskonRequest, fakturPenjualan, hutangSupplier, inventory, kontak, masterCabang, proyek, sertifikatMaterial } from '@/shared/lib/db/schema';
 import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
@@ -204,6 +205,10 @@ async function utama() {
     cek('retur 40 kg memotong piutang', rt.potong === 600_000 && (await stok(tx, 'BSI')).s === sBsi + 40, rt);
     await batalkanReturPelanggan(tx, rt.retur.id, 'Gud');
     cek('batal retur', (await stok(tx, 'BSI')).s === sBsi);
+    // Retur yang tetap tercatat, untuk laporan laba material: rusak, dan kiriman langsung dengan HPP per liter pecahan
+    await catatReturPelanggan(tx, { tanggal: kini, sku: 'BSI', qty: 10, kondisi: 'rusak', alasan: 'Patah', noFaktur: j4.noFaktur, pelanggan: null, nilaiRefund: 0, metodeRefund: 'tunai', cabang: 'Pusat', divisi: 'SEWA' }, 'Gud');
+    const j5 = await jualMaterial(tx, { ...lgs, langsung: { ...lgs.langsung!, supplier: 'Pabrik B', noFaktur: 'A-10', harga: { BTN: 820_001 } } }, keu);
+    await catatReturPelanggan(tx, { tanggal: kini, sku: 'BTN', qty: 2500, kondisi: 'layak', alasan: 'Lebih', noFaktur: j5.noFaktur, pelanggan: null, nilaiRefund: 0, metodeRefund: 'tunai', cabang: 'Pusat', divisi: 'SEWA' }, 'Gud');
 
     // --- Umur stok ---
     cek('stok baru: tidak ada yang lewat umur', (await stokTua(tx)).length === 0);
@@ -225,6 +230,18 @@ async function utama() {
     const [pu] = await baris<{ n: number }>(tx, sql`SELECT SUM(sisa_piutang)::float8 AS n FROM faktur_penjualan WHERE divisi = 'SEWA'`);
     const [bp] = await baris<{ s: number }>(tx, sql`SELECT SUM(b.debit - b.kredit)::float8 AS s FROM jurnal_baris b JOIN akun a ON a.kode = b.akun_kode WHERE a.nama ILIKE 'piutang usaha%' OR a.nama ILIKE 'piutang dagang%'`);
     cek('piutang di buku = sisa faktur', Math.abs((bp.s ?? 0) - pu.n) < 0.01, { bp, pu });
+    // Laba material: semua pengelompokan berjumlah sama, dan sama dengan penjualan barang dikurangi retur, potongan, dan HPP di jurnal
+    const lm = await Promise.all((['barang', 'tingkat', 'pabrik', 'pelanggan'] as const).map((menurut) => labaMaterial(tx, { dari: '2000-01-01', sampai: '2999-12-31', menurut })));
+    const [jb] = await baris<{ omset: number; hpp: number }>(tx, sql`SELECT -SUM(CASE WHEN b.akun_kode IN ('4-1100', '4-1200', '4-2100', '4-2200') THEN b.debit - b.kredit ELSE 0 END)::float8 AS omset,
+      SUM(CASE WHEN b.akun_kode = '5-1100' THEN b.debit - b.kredit ELSE 0 END)::float8 AS hpp FROM jurnal_baris b JOIN jurnal j ON j.id = b.jurnal_id WHERE j.entitas = 'SEWA'`);
+    cek('laba material sama di semua pengelompokan', lm.every((x) => Math.abs(x.total.laba - lm[0].total.laba) < 0.01 && Math.abs(x.total.omset - lm[0].total.omset) < 0.01), lm.map((x) => x.total));
+    cek('laba material = jurnal penjualan barang', Math.abs(lm[0].total.omset - jb.omset) < 1 && Math.abs(lm[0].total.hpp - jb.hpp) < 1, { lap: lm[0].total, jurnal: jb });
+    const beda = await baris(tx, sql`SELECT r.no_retur FROM retur_barang r JOIN barang_masuk bm ON bm.id = r.barang_masuk_id
+      WHERE r.divisi = 'SEWA' AND bm.total_beli <> (SELECT COALESCE(SUM(b.kredit), 0) FROM jurnal_baris b JOIN jurnal j ON j.id = b.jurnal_id WHERE j.referensi = r.no_retur AND b.akun_kode = '5-1100')`);
+    const [nr] = await baris<{ n: number }>(tx, sql`SELECT COUNT(*)::int AS n FROM retur_barang WHERE divisi = 'SEWA' AND barang_masuk_id IS NOT NULL`);
+    cek('retur layak: nilai barang masuk = HPP kembali di jurnal', nr.n > 0 && beda.length === 0, { nr, beda });
+    cek('kiriman langsung tercatat ke pabriknya', lm[2].baris.some((x) => x.kunci === 'Pabrik A'), lm[2].baris.map((x) => x.kunci));
+    cek('tingkat harga terpisah', lm[1].baris.length >= 2, lm[1].baris.map((x) => x.kunci));
     const cekBuku = await periksaBuku(tx, 'SEWA');
     cek('buku cocok dengan rinciannya', cekBersih(cekBuku), cekBuku.filter((x) => x.selisih));
   });

@@ -290,7 +290,7 @@ export async function catatReturPelanggan(tx: Tx, p: ReturInput, user: string) {
       .insert(barangMasuk)
       .values({
         tanggal: p.tanggal, sku: p.sku, namaBarang: inv.namaBarang, qty: p.qty, satuan,
-        hargaBeli: String(hpp), totalBeli: String(rp(hpp * p.qty)), supplier: pelanggan,
+        hargaBeli: String(hpp), totalBeli: String(rp(hppSatuan * p.qty)), supplier: pelanggan, // total sama dengan HPP kembali di jurnal
         noFaktur: p.noFaktur, skemaBayar: 'retur', jenis: 'RETUR_PELANGGAN', divisi, cabang, keterangan, createdBy: user,
       })
       .returning({ id: barangMasuk.id });

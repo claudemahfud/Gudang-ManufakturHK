@@ -1,7 +1,7 @@
 'use client';
 
 // Potongan bersama layar Mode Persewaan: muat data, tab di alamat, isian rupiah, lencana status.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Bingkai from '@/shared/components/ui/Bingkai';
 import { ambil } from '@/views/laporan-keuangan/util';
@@ -14,9 +14,12 @@ export const tombolKedua =
 /** Memuat satu alamat API; `muat` dipanggil ulang sesudah menyimpan. Alamat kosong = belum ada yang dimuat. */
 export function useMuat<T>(url: string) {
   const [hasil, setHasil] = useState<{ url: string; data: T | null; galat: string | null }>({ url: '', data: null, galat: null });
+  const kini = useRef(url);
+  useEffect(() => { kini.current = url; }, [url]);
   const muat = useCallback(async () => {
     if (!url) return;
     const h = await ambil<T>(url);
+    if (kini.current !== url) return; // jawaban alamat lama yang datang terlambat
     setHasil((lama) => (h.ok ? { url, data: h.data, galat: null } : { url, data: lama.url === url ? lama.data : null, galat: h.pesan }));
   }, [url]);
   useEffect(() => {
