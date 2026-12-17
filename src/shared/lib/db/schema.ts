@@ -1,4 +1,4 @@
-import { pgTable, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb, date, numeric, unique, customType } from 'drizzle-orm/pg-core';
+import { pgTable, char, text, integer, boolean, timestamp, decimal, uuid, varchar, serial, primaryKey, jsonb, date, numeric, unique, customType } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 import type { SatuanTarif, Perlengkapan, Golongan, SebabHenti } from '@/shared/lib/sewa-hitung';
 import type { AsalBbm, JenisWo, StatusKlaim, StatusWo } from '@/shared/lib/servis-hitung';
@@ -1460,4 +1460,12 @@ export const klaimAlat = pgTable('klaim_alat', {
   jurnalId: uuid('jurnal_id'),
   oleh: varchar('oleh', { length: 100 }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
+});
+
+// Kunci bulan per Mode (migrasi 043): jurnal bertanggal sampai bulan ini ditolak
+export const kunciBuku = pgTable('kunci_buku', {
+  entitas: varchar('entitas', { length: 12 }).primaryKey(),
+  sampai: char('sampai', { length: 7 }), // 'YYYY-MM' WIB
+  diubahOleh: varchar('diubah_oleh', { length: 100 }),
+  diubahPada: timestamp('diubah_pada'),
 });

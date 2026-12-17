@@ -1,4 +1,5 @@
 // Servis alat: jatuh tempo, perintah kerja, suku cadang, jasa, meter, BBM, surat berbiaya, klaim. Pakai: DATABASE_URL=<postgres lokal> npx tsx scripts/uji-db/042-servis.ts
+import { cekBersih, periksaBuku } from '../../src/shared/lib/kunci-buku';
 import { and, eq, sql } from 'drizzle-orm';
 import { alat, dokumenAlat, hutangSupplier, inventory, jadwalServis, klaimAlat, kontak, kontrakSewa, kontrakUnit, masterCabang, pembelianAlatBaris, pengaturanPerusahaan, perintahKerja, stokCabang, woJadwal, woJasa, woSuku } from '@/shared/lib/db/schema';
 import { ajukanPembelian, bukukanPembelian, lepasAlat, siapPakai, terimaAlat } from '@/shared/lib/alat';
@@ -34,7 +35,7 @@ async function terpisah(tx: Tx, kerja: (sp: Tx) => Promise<void>) {
 }
 
 async function utama() {
-  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+  await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
     await tx.insert(masterCabang).values({ namaCabang: 'Pusat', kodeCabang: 'PST', tipe: 'PUSAT', divisi: 'ALL' } as typeof masterCabang.$inferInsert).onConflictDoNothing();
     await tx.insert(pengaturanPerusahaan).values({ id: 1 }).onConflictDoNothing();
     const [pl] = await tx.insert(kontak).values({ nama: 'PT Bangun', tipe: 'pelanggan', divisi: 'SEWA', alamat: 'Jl. Kantor 1' }).returning();
@@ -344,6 +345,9 @@ async function utama() {
       cek('alat yang sudah dilepas masih bisa diklaim', k2.nomor !== c.nomor);
       cek('jurnal seimbang di akhir', await seimbang(sp));
     });
+    // Stok suku cadang diisi langsung oleh persiapan uji, tanpa jurnal pembelian
+    const buku = (await periksaBuku(tx, 'SEWA')).filter((x) => x.kode !== 'persediaan');
+    cek('buku cocok dengan rinciannya', cekBersih(buku), buku.filter((x) => x.selisih));
   });
   selesai();
 }

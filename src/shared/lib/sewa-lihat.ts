@@ -230,9 +230,3 @@ export async function pekerjaanSewa(ex: Executor, hak: HakSewa) {
   return kerja;
 }
 
-/** Pendapatan sewa per alat, dari tagihan yang sudah terbit. */
-export async function pendapatanAlat(ex: Executor, alatId: string): Promise<number> {
-  const [r] = await ex.select({ n: sql<number>`COALESCE(SUM(${tagihanSewaBaris.total}), 0)::float8` }).from(tagihanSewaBaris).innerJoin(tagihanSewa, eq(tagihanSewa.id, tagihanSewaBaris.tagihanId)).innerJoin(kontrakUnit, eq(kontrakUnit.id, tagihanSewaBaris.kontrakUnitId))
-    .where(and(eq(kontrakUnit.alatId, alatId), eq(tagihanSewa.status, 'terbit'), inArray(tagihanSewaBaris.jenis, ['sewa', 'minimum'])));
-  return r.n;
-}

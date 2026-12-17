@@ -2,7 +2,7 @@ import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 import { alat, dimukaAlat, dokumenAlat, penyusutanAlat } from '@/shared/lib/db/schema';
 import { akhirBulanWib, bulanBerikut, bulanTertunda, bulanWib, nilaiPenyusutan, tanggalWib } from '@/shared/lib/alat-hitung';
-import { AKUN, posting } from '@/shared/lib/jurnal';
+import { AKUN, posting, tanggalTerbuka } from '@/shared/lib/jurnal';
 import { bulanDimuka } from '@/shared/lib/servis-hitung';
 
 // Penyusutan dan biaya surat di muka, bulanan tanpa jadwal server: bulan yang tertinggal dibukukan saat data keuangan dibuka.
@@ -33,7 +33,7 @@ export async function kejarPenyusutan(tx: Tx, kini = new Date()): Promise<number
       const [baru] = await tx.insert(penyusutanAlat).values({ alatId: id, bulan, nilai }).onConflictDoNothing().returning();
       if (!baru) continue;
       const jurnalId = await posting(tx, {
-        tanggal: akhirBulanWib(bulan), divisi: 'SEWA', cabang: a.cabang, sumber: 'SUSUT_ALAT', referensi: a.kode, keterangan: `Penyusutan ${a.kode} ${bulan}`, user: 'Otomatis',
+        tanggal: await tanggalTerbuka(tx, 'SEWA', akhirBulanWib(bulan)), divisi: 'SEWA', cabang: a.cabang, sumber: 'SUSUT_ALAT', referensi: a.kode, keterangan: `Penyusutan ${a.kode} ${bulan}`, user: 'Otomatis',
         baris: [{ akun: AKUN.BEBAN_SUSUT, debit: nilai }, { akun: AKUN.AKUMULASI_SUSUT, kredit: nilai }],
       });
       await tx.update(penyusutanAlat).set({ jurnalId }).where(and(eq(penyusutanAlat.alatId, id), eq(penyusutanAlat.bulan, bulan)));
@@ -62,7 +62,7 @@ async function bebankan(tx: Tx, d: Surat, bulan: string, nilai: number, tanggal:
   const [baru] = await tx.insert(dimukaAlat).values({ dokumenId: d.id, bulan, nilai }).onConflictDoNothing().returning();
   if (!baru) return false;
   const jurnalId = await posting(tx, {
-    tanggal, divisi: 'SEWA', cabang: d.cabang, sumber: 'SURAT_ALAT', referensi: d.kode, keterangan: `${d.jenis} ${d.kode} ${bulan}`, user,
+    tanggal: await tanggalTerbuka(tx, 'SEWA', tanggal), divisi: 'SEWA', cabang: d.cabang, sumber: 'SURAT_ALAT', referensi: d.kode, keterangan: `${d.jenis} ${d.kode} ${bulan}`, user,
     baris: [{ akun: AKUN.BEBAN_LAIN, debit: nilai }, { akun: AKUN.BAYAR_DIMUKA, kredit: nilai }],
   });
   await tx.update(dimukaAlat).set({ jurnalId }).where(and(eq(dimukaAlat.dokumenId, d.id), eq(dimukaAlat.bulan, bulan)));

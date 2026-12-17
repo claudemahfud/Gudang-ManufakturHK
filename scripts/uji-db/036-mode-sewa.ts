@@ -27,7 +27,7 @@ const jual = (tx: Tx, sku: string, divisi: ModeUsaha, no: string) => buatFakturP
 });
 
 async function utama() {
-await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql'], async (tx) => {
+await jalankan(['036_mode_sewa.sql', '037_gudang_rak.sql', '038_alat.sql', '039_pindai_proyek.sql', '040_material.sql', '041_sewa.sql', '042_servis.sql', '043_kunci_buku.sql'], async (tx) => {
   const [a] = await baris<{ n: number }>(tx, sql`SELECT count(*)::int AS n FROM akun WHERE kode IN ('1-1750','1-2150','2-1600','2-1650','2-2200','4-1600','4-1650','4-1700','4-9100','6-2300') AND posting AND induk IN (SELECT kode FROM akun)`);
   cek('10 akun baru, induknya ada', a.n === 10, a);
   const [p] = await baris<{ ada: boolean; m: boolean }>(tx, sql`SELECT paket ? 'SEWA' AS ada, paket ? 'MANUFAKTUR' AS m FROM langganan WHERE id = 1`);

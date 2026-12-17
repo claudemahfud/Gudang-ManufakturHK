@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import LaporanPenjualanView from '@/views/laporan-penjualan';
 import LaporanUmkm from '@/views/umkm/Laporan';
+import LaporanSewa from '@/views/sewa/LaporanAlat';
 import { SesuaiMode } from '@/views/umkm/bersama';
 
 export const metadata: Metadata = {
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function LaporanPenjualanPage() {
-  return <SesuaiMode umkm={<LaporanUmkm />} lain={<LaporanPenjualanView />} />;
+  return <SesuaiMode umkm={<LaporanUmkm />} sewa={<LaporanSewa />} lain={<LaporanPenjualanView />} />;
 }

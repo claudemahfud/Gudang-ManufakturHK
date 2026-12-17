@@ -3,7 +3,7 @@ import { alat, dokumenAlat, jenisAlat, jurnal, pembelianAlat, pembelianAlatBaris
 import type { Executor } from '@/shared/lib/alat';
 import { riwayatPindai } from '@/shared/lib/pindai';
 import { riwayatAlat } from '@/shared/lib/servis-lihat';
-import { pendapatanAlat } from '@/shared/lib/sewa-lihat';
+import { modalKembaliAlat } from '@/shared/lib/laporan-alat';
 import { SURAT_TERBARU } from '@/shared/lib/surat-alat';
 
 // Bacaan Alat. Harga beli, nilai buku, dan hutang hanya dikirim bila `lihatHarga`; disaring di server, bukan di layar.
@@ -44,7 +44,7 @@ export async function rincianUnit(ex: Executor, kode: string, lihatHarga: boolea
   return {
     ...dasar, perolehan, nilaiSisa, akumulasi, umurBulan, sisaBulan, pembelian: { nomor: beli.nomor, penjual: beli.penjual, tanggal: beli.tanggal },
     pinjaman: pinjaman ?? null, catatan,
-    modalKembali: await pendapatanAlat(ex, u.id),
+    modalKembali: await modalKembaliAlat(ex, u.id),
   };
 }
 
