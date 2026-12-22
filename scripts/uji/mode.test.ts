@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bolehDiUsaha, punyaRole } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM, divisiKelompok, kelompokUsaha, modeDari, modeDiizinkan, modeModulUmum, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { ROLE_UMKM, divisiKelompok, kelompokUsaha, modeDari, modeDiizinkan, modeModulUmum, modeNonUmkm, modeSaringan, peranUmkmBerubah, ruteKhususSewa, ruteUmkmDiizinkan } from '@/shared/lib/mode';
 
 const pengelola = { role: ROLE_UMKM };
 
@@ -150,4 +150,12 @@ test('gabungan semua Mode tidak memuat SEWA, dan modul lama tertutup', () => {
 test('kelompok usaha', () => {
   assert.deepEqual(['MANUFAKTUR', 'FNB', 'SEMUA', 'UMKM', 'SEWA'].map(kelompokUsaha), ['UTAMA', 'UTAMA', 'UTAMA', 'UMKM', 'SEWA']);
   assert.deepEqual([divisiKelompok('FNB'), divisiKelompok('UMKM'), divisiKelompok('SEWA')], [['MANUFAKTUR', 'FNB'], ['UMKM'], ['SEWA']]);
+});
+
+test('halaman khusus Persewaan hanya untuk akun yang boleh memakai Mode itu', () => {
+  assert.ok(['/alat', '/alat/EXC-001', '/pindai', '/pindai/EXC-001', '/rak', '/templat', '/sewa'].every(ruteKhususSewa));
+  assert.ok(!['/dashboard', '/inventory', '/alatan', '/api/alat'].some(ruteKhususSewa));
+  assert.equal(modeDiizinkan({ role: 'Kepala Gudang', divisiAssigned: 'MANUFAKTUR' }, 'SEWA'), null);
+  assert.equal(modeDiizinkan({ role: 'Kepala Gudang', divisiAssigned: 'SEWA' }, 'SEWA'), 'SEWA');
+  assert.equal(modeDiizinkan({ role: 'Direktur Utama', divisiAssigned: 'ALL' }, 'SEWA'), 'SEWA');
 });
