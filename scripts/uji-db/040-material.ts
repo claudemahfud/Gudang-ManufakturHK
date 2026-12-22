@@ -7,7 +7,7 @@ import { batalkanFakturPenjualan } from '@/shared/lib/faktur-penjualan';
 import { aturanBarang, ajukanHarga, batalkanPesanan, buatPesanan, daftarPesanan, jualMaterial, katalog, kirimPesanan, putuskanHarga, ringkasanKredit, simpanAturan, stokTua, tambahHargaKhusus, ubahKredit, type AturanInput, type JualInput } from '@/shared/lib/material';
 import { bandingPabrik, buatPo, catatHargaPabrik, daftarPo, kurangiTerimaPo, terimaMaterial, type PelakuMaterial, type TerimaInput } from '@/shared/lib/material-beli';
 import { barisReturFaktur, batalkanReturPelanggan, catatReturPelanggan, daftarFakturRetur } from '@/shared/lib/retur-pelanggan';
-import { baris, cek, ditolak, jalankan, selesai, type Tx } from './alat';
+import { baris, cek, diSavepoint, ditolak, jalankan, selesai, type Tx } from './alat';
 
 const bos: PelakuMaterial = { nama: 'Bos', username: 'bos', pimpinan: true, lihatModal: true };
 const keu: PelakuMaterial = { nama: 'Keu', username: 'keu', pimpinan: false, lihatModal: true };
@@ -113,6 +113,14 @@ async function utama() {
     const [k1] = await baris<{ qty: number; satuan: string; satuan_input: string; qty_input: number; hpp: number; total: number; harga_jual: number }>(tx, sql`SELECT qty, satuan, satuan_input, qty_input::float8, hpp::float8, total::float8, harga_jual::float8 FROM barang_keluar WHERE trx_id = ${j1.noFaktur}`);
     cek('1,5 m3 = 1.500 liter, total dan HPP tepat', k1.qty === 1500 && k1.satuan === 'liter' && k1.satuan_input === 'm3' && k1.qty_input === 1.5 && k1.total === 1_425_000 && k1.hpp === 1_332_000 && k1.harga_jual === 950 && (await stok(tx, 'BTN')).s === sBtn - 1500, k1);
     cek('surat jalan bernomor', j1.noSj.startsWith('SJ'), j1);
+    // Kriteria PRD: penjualan 2,5 m3 pasir mengurangi stok 2.500 liter
+    await diSavepoint(tx, 'jual 2,5 m3 pasir', async (sp) => {
+      await terimaMaterial(sp, terima({ noFaktur: 'A-PRD', baris: [{ sku: 'BTN', qty: 3, satuan: 'm3', harga: 888_000 }] }), keu);
+      const s0 = (await stok(sp, 'BTN')).s;
+      const j = await jualMaterial(sp, jual({ baris: [{ sku: 'BTN', qty: 2.5, satuan: 'm3', harga: null }] }), sales);
+      const [k] = await baris<{ qty: number }>(sp, sql`SELECT qty FROM barang_keluar WHERE trx_id = ${j.noFaktur}`);
+      cek('2,5 m3 = 2.500 liter, stok berkurang 2.500', k.qty === 2500 && (await stok(sp, 'BTN')).s === s0 - 2500, { k, s0 });
+    });
     cek('peringatan rugi hanya untuk yang melihat modal', j1.rugi.length === 0);
 
     // --- Harga nego: sekali pakai ---
@@ -135,7 +143,7 @@ async function utama() {
     await ditolak(tx, 'batas Rp50 jt, piutang Rp45 jt: tagihan Rp10 jt ditolak', 'Batas piutang', (sp) => jualMaterial(sp, sepuluh, sales));
     await ditolak(tx, 'sales tidak bisa memberi izin sendiri', 'Perlu izin', (sp) => jualMaterial(sp, { ...sepuluh, izin: 'tolong' }, sales));
     await ditolak(tx, 'pimpinan tanpa alasan ditolak', 'Isi alasan izin', (sp) => jualMaterial(sp, sepuluh, bos));
-    await tx.transaction(async (sp) => { await jualMaterial(sp as unknown as Tx, { ...sepuluh, izin: 'Proyek lancar' }, bos); cek('izin pimpinan tercatat di log', (await baris(sp as unknown as Tx, sql`SELECT 1 FROM logs WHERE aksi = 'IZIN_KREDIT'`)).length === 1); sp.rollback(); }).catch(() => {});
+    await diSavepoint(tx, 'izin kredit pimpinan', async (sp) => { await jualMaterial(sp, { ...sepuluh, izin: 'Proyek lancar' }, bos); cek('izin pimpinan tercatat di log', (await baris(sp, sql`SELECT 1 FROM logs WHERE aksi = 'IZIN_KREDIT'`)).length === 1); });
     await jualMaterial(tx, jual({ kontakId: pl.id, baris: [{ sku: 'BSI', qty: 10, satuan: 'kg', harga: null }] }), sales);
     cek('tunai tidak terhalang batas', true);
     await ditolak(tx, 'tempo tanpa kontak ditolak', 'wajib memakai pelanggan', (sp) => jualMaterial(sp, jual({ ...tempo, baris: [{ sku: 'BSI', qty: 1, satuan: 'kg', harga: null }] }), sales));
@@ -147,6 +155,15 @@ async function utama() {
     await ditolak(tx, 'kredit kontak Mode lain tidak bisa diubah', 'tidak ditemukan', (sp) => ubahKredit(sp, luar.id, { batas: 1, status: 'normal', catatan: null }, bos));
 
     // --- Pesanan dan kirim bertahap ---
+    // Kriteria PRD: pesanan 1.000 sak terkirim 250, sisa 750, kirim 751 ditolak
+    await diSavepoint(tx, 'pesanan 1.000 sak', async (t) => {
+      const p =await buatPesanan(t, { tanggal: kini, kontakId: pl.id, proyekId: null, alamat: '', salesman: null, cabang: 'Pusat', catatan: null, baris: [{ sku: 'SMN', qty: 1000, satuan: 'sak', harga: null }] }, sales);
+      const b = (await daftarPesanan(t, { cabang: null, id: p.id }))[0].baris[0];
+      const kirimPrd = { tanggal: kini, alamat: '', salesman: null, catatan: null, ongkir: 0, metodeBayar: 'tunai' as const, metodeUangMuka: 'tunai' as const, jatuhTempo: null, izin: null, langsung: null };
+      await kirimPesanan(t, p.id, { ...kirimPrd, baris: [{ barisId: b.id, qty: 250, satuan: 'sak' }] }, sales);
+      cek('pesanan 1.000 sak, terkirim 250: sisa 750', (await daftarPesanan(t, { cabang: null, id: p.id }))[0].baris[0].sisa === 750);
+      await ditolak(t, 'kirim 751 dari sisa 750 ditolak', 'sisa pesanan 750 sak', (s2) => kirimPesanan(s2, p.id, { ...kirimPrd, baris: [{ barisId: b.id, qty: 751, satuan: 'sak' }] }, sales));
+    });
     const ps = await buatPesanan(tx, { tanggal: kini, kontakId: pl.id, proyekId: null, alamat: '', salesman: null, cabang: 'Pusat', catatan: null, baris: [{ sku: 'SMN', qty: 900, satuan: 'sak', harga: null }] }, sales);
     const sSmn = (await stok(tx, 'SMN')).s;
     const psBaris = (await daftarPesanan(tx, { cabang: null, id: ps.id }))[0].baris[0];

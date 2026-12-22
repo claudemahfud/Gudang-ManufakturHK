@@ -26,6 +26,14 @@ export async function ditolak(tx: Tx, nama: string, isi: string, kerja: (sp: Tx)
     return cek(nama, !(e instanceof Batalkan) && pesan.includes(isi), pesan.slice(0, 200));
   }
 }
+/** Skenario sampingan di savepoint yang selalu dibatalkan; galat selain pembatalan dicatat GAGAL, tidak ditelan. */
+export async function diSavepoint(tx: Tx, nama: string, kerja: (sp: Tx) => Promise<unknown>) {
+  try {
+    await tx.transaction(async (sp) => { await kerja(sp as unknown as Tx); throw new Batalkan(); });
+  } catch (e) {
+    if (!(e instanceof Batalkan)) cek(nama, false, `${(e as Error).message}`.slice(0, 200));
+  }
+}
 export const baris = async <T>(tx: Tx, q: ReturnType<typeof sql>) => (await tx.execute(q)) as unknown as T[];
 
 export async function jalankan(migrasi: string[], skenario: (tx: Tx) => Promise<void>) {

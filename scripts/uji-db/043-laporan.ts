@@ -92,6 +92,9 @@ async function utama() {
     cek('penyusutan bulan lalu dibukukan sebelum dikunci', susut[0].n === 3, susut);
     await ditolak(tx, 'jurnal bertanggal bulan terkunci ditolak', 'sudah dikunci', (sp) => posting(sp, jurnalUji(siang(akhirLalu))));
     await ditolak(tx, 'angsuran bertanggal bulan terkunci ditolak', 'sudah dikunci', (sp) => bayarAngsuran(sp, { pinjamanId: pj.id, ke: 1, denda: 0, metode: 'transfer', tanggal: siang(akhirLalu) }, bos));
+    // Kriteria PRD: bila jurnal gagal dibuat, transaksinya tidak tersimpan
+    const [a1] = await baris<{ dibayar: string | null; jurnal: string | null }>(tx, sql`SELECT dibayar_pada AS dibayar, jurnal_id AS jurnal FROM angsuran_alat WHERE pinjaman_id = ${pj.id} AND ke = 1`);
+    cek('jurnal angsuran gagal: angsuran tetap belum dibayar', a1.dibayar === null && a1.jurnal === null, a1);
     await ditolak(tx, 'kunci yang sama tidak bisa diulang', 'Belum ada bulan yang bisa dikunci', (sp) => kunciBulan(sp, 'SEWA', bulanLalu, bos));
     cek('jurnal bulan berjalan tetap bisa', (await posting(tx, jurnalUji(kini))) !== null);
     await posting(tx, { ...jurnalUji(kini), baris: [{ akun: '1-1200', debit: 1000 }, { akun: '6-1900', kredit: 1000 }] });
