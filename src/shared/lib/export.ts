@@ -11,6 +11,9 @@ export interface ExportColumn<T> {
   accessor: (item: T, index: number) => string | number | null | undefined;
 }
 
+/** Angka untuk sel CSV: Excel berbahasa Indonesia membaca koma sebagai desimal; titik membuat 6.3 terbaca sebagai tanggal. */
+export const angkaExcel = (n: number | null) => (n === null ? '' : n.toLocaleString('id-ID', { useGrouping: false, maximumFractionDigits: 2 }));
+
 export function exportToCsv<T>(options: {
   filename: string;
   data: T[];

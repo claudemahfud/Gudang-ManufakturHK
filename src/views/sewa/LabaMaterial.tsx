@@ -3,7 +3,7 @@
 // Laba material Mode Persewaan: omset, HPP, dan laba per barang, tingkat harga, pabrik, atau pelanggan; ekspor Excel.
 import { useState } from 'react';
 import MemuatProgres from '@/shared/components/ui/MemuatProgres';
-import { exportToCsv } from '@/shared/lib/export';
+import { angkaExcel as angka, exportToCsv } from '@/shared/lib/export';
 import { formatRupiah } from '@/shared/lib/utils';
 import { BarisTab, Galat, input, Kosong, tombolKedua, useMuat } from '@/views/sewa/bersama';
 import { hariWib } from '@/views/sewa/potongan';
@@ -20,8 +20,6 @@ interface Data {
 
 const MENURUT = [['barang', 'Barang'], ['tingkat', 'Tingkat harga'], ['pabrik', 'Pabrik'], ['pelanggan', 'Pelanggan']] as const;
 const pct = (n: number | null) => (n === null ? '-' : `${n.toLocaleString('id-ID')}%`);
-// Excel berbahasa Indonesia membaca koma sebagai desimal; titik membuat 6.3 terbaca sebagai tanggal
-const angka = (n: number | null) => (n === null ? '' : n.toLocaleString('id-ID', { useGrouping: false, maximumFractionDigits: 2 }));
 
 export default function LabaMaterial() {
   const hari = hariWib();
