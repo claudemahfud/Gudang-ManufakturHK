@@ -3,7 +3,7 @@ import { authConfig } from '@/shared/lib/auth/auth.config';
 import { NextResponse } from 'next/server';
 import { ROUTES } from '@/router/routes';
 import { punyaRole } from '@/shared/lib/auth/roles';
-import { ROLE_UMKM, ruteSewaDiizinkan, ruteUmkmDiizinkan } from '@/shared/lib/mode';
+import { modeDiizinkan, ROLE_UMKM, ruteKhususSewa, ruteSewaDiizinkan, ruteUmkmDiizinkan, type PemilikRole } from '@/shared/lib/mode';
 import { ruteAdminDiizinkan, uraiJalur } from '@/shared/lib/langganan';
 import { HEADER_TENANT, tandaiSlug } from '@/shared/lib/tenant-tanda';
 
@@ -156,6 +156,11 @@ export default auth(async (req: any) => {
     if (isApiRoute) {
       return NextResponse.json({ success: false, message: 'Akses ditolak. Menu ini tidak ada di Mode Persewaan.' }, { status: 403 });
     }
+    return ke(`${awalan}${ROUTES.DASHBOARD}`);
+  }
+
+  // Halaman khusus Persewaan untuk akun yang tidak boleh memakai Mode itu (API-nya dijaga ruteSewa per Mode)
+  if (!isApiRoute && ruteKhususSewa(pathname) && !modeDiizinkan(session.user as PemilikRole, 'SEWA')) {
     return ke(`${awalan}${ROUTES.DASHBOARD}`);
   }
 
