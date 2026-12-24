@@ -198,6 +198,26 @@ h1 {
   --tw-enter-translate-x: -100%;
 }
 
+/* Scroll reveal: kartu terluar di konten halaman muncul memudar dari bawah saat masuk layar.
+   Murni CSS (scroll-driven): kartu yang sudah terlihat saat halaman dibuka langsung utuh.
+   transform (bukan translate) agar hover yang memakai translate tetap jalan; berakhir di none.
+   Kartu yang memuat elemen fixed (modal) dilewati agar modal tidak terkurung atau ikut transparan.
+   shortcut: browser tanpa animation-timeline (Firefox) tampil biasa tanpa efek. */
+@keyframes reveal-naik {
+  from { opacity: 0; transform: translateY(1.5rem); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    main :is(div, section, article, form, a)[class*="rounded-"][class*="border"]:not([class*="rounded-"][class*="border"] *):not(:has(.fixed, .sticky)):not(.fixed, .sticky) {
+      /* backwards, bukan both: lewat rentangnya efek dilepas, transform tidak tertinggal (stacking context dropdown) */
+      animation: reveal-naik linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 7rem;
+    }
+  }
+}
+
 /* Kartu / tautan menu: terangkat tegas saat hover (hanya perangkat ber-mouse) */
 @utility hover-lift {
   transition:
